@@ -427,7 +427,7 @@ export function getEmailLoginErrorPresentation(err: unknown, fallbackTitle = '�
   ) {
     return {
       title: '无法使用邮箱登录',
-      description: '该邮箱暂时无法用于登录。请检查邮箱是否正确；首次使用邮箱登录，请先通过手机号或 GitHub 登录，并在账号设置中绑定邮箱。',
+      description: '该邮箱暂时无法用于登录。请检查邮箱是否正确；首次使用邮箱登录，请先用已绑定的手机号或 GitHub 登录，并在账号设置中绑定邮箱。',
       code,
     }
   }

@@ -331,7 +331,7 @@ function openResetPassword() {
           label="手机号"
           name="login-phone"
           :error="phoneInvalid ? '请输入正确的手机号' : undefined"
-          :hint="smsRegistrationEnabled ? '仅支持中国大陆手机号，首次验证自动创建账号' : '仅限已绑定的中国大陆手机号'"
+          :hint="smsRegistrationEnabled ? '仅支持中国大陆（+86）手机号，首次验证自动创建账号' : '仅限已绑定的中国大陆手机号'"
         >
           <AppInput
             id="login-phone"
