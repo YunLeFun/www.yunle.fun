@@ -283,6 +283,7 @@ export function useTcbAuthCore() {
   }
 
   return {
+    smsRegistrationEnabled: useSmsRegistrationEnabled(),
     app,
     auth,
     router,

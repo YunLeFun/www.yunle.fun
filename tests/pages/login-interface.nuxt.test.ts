@@ -74,6 +74,7 @@ describe('login interface', () => {
     expect(wrapper.find('input[name="username"]').exists()).toBe(false)
     expect(wrapper.find('input[autocomplete="tel-national"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('+86')
+    expect(wrapper.text()).toContain('短信注册已暂停')
     expect(button(wrapper, '短信登录').attributes('data-state')).toBe('on')
   })
 
@@ -82,6 +83,7 @@ describe('login interface', () => {
     const wrapper = await mount()
 
     expect(button(wrapper, '邮箱登录').attributes('data-state')).toBe('on')
+    expect(wrapper.get('a[href="/docs/getting-started/account"]').text()).toContain('注册方式')
     expect(wrapper.get<HTMLInputElement>('input[type="email"]').element.value).toBe('')
     expect(wrapper.find('input[autocomplete="current-password"]').exists()).toBe(false)
   })

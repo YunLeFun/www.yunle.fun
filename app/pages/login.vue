@@ -23,6 +23,7 @@ useSeoMeta({
 
 const { loading, runAuthAction } = useLazyLoginAuth()
 const user = useState<{ id?: string } | null>('auth_user', () => null)
+const smsRegistrationEnabled = useSmsRegistrationEnabled()
 const router = useRouter()
 const toast = useAppToast()
 const { entry, ssoClient } = useAuthEntry()
@@ -330,7 +331,7 @@ function openResetPassword() {
           label="手机号"
           name="login-phone"
           :error="phoneInvalid ? '请输入正确的手机号' : undefined"
-          hint="仅支持中国大陆（+86）手机号，首次验证自动创建账号"
+          :hint="smsRegistrationEnabled ? '仅支持中国大陆（+86）手机号，首次验证自动创建账号' : '仅限已绑定的中国大陆手机号'"
         >
           <AppInput
             id="login-phone"
@@ -530,7 +531,7 @@ function openResetPassword() {
 
         <div class="flex items-center justify-between">
           <AppButton
-            label="短信注册"
+            label="短信验证码登录"
             color="primary"
             variant="link"
             size="xs"
@@ -586,7 +587,7 @@ function openResetPassword() {
 
     <!-- 注册说明与条款共用一组次要文字。 -->
     <p class="text-center text-xs leading-5 text-dimmed">
-      <span class="block">短信或 GitHub 首次登录将自动注册。</span>
+      <span class="block">{{ smsRegistrationEnabled ? '短信或 GitHub 首次登录将自动注册。' : '短信注册已暂停。新用户可使用 GitHub 登录。' }}</span>
       继续即表示您同意我们的
       <NuxtLink to="/docs/terms-of-service" class="text-primary font-medium">
         服务条款
