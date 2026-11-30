@@ -7,10 +7,12 @@ import {
   ssoExplorerApps,
 } from '../../app/config/sso-explorer'
 import { productionRegistry } from '../../packages/authorization-core/src/registry'
+import { parseClientRegistrySnapshot } from '../../packages/authorization-core/src/registry-schema'
+import todoAuthClient from '../../specs/sso-client-registry-platform/changes/2026-11-30-todo-auth-web.production.client.json'
 
 describe('sso explorer configuration', () => {
   it('derives only active Web SSO clients from the authorization registry', () => {
-    const nonDiscoverableClients = new Set(['admin-web', 'advjs-studio-ios', 'cms-ios', 'cook-mobile', 'life-ios', 'studio-web'])
+    const nonDiscoverableClients = new Set(['admin-web', 'advjs-studio-ios', 'cms-ios', 'cook-mobile', 'life-ios', 'studio-web', 'todo-auth-web'])
     const expectedAppIds = productionRegistry.clients
       .filter(client => client.status === 'active')
       .filter(client => !nonDiscoverableClients.has(client.clientId))
@@ -66,6 +68,16 @@ describe('sso explorer configuration', () => {
     expect(isSsoExplorerAppSlug('smap')).toBe(true)
     expect(isSsoExplorerAppSlug('support')).toBe(true)
     expect(isSsoExplorerAppSlug('fc')).toBe(true)
+  })
+
+  it('resolves the Todo bridge for login while keeping it out of the app directory', () => {
+    const registry = parseClientRegistrySnapshot({
+      ...productionRegistry,
+      clients: [...productionRegistry.clients.filter(client => client.clientId !== todoAuthClient.clientId), todoAuthClient],
+    }, { environment: 'production' })
+    expect(buildSsoExplorerApps(registry).some(app => app.clientId === todoAuthClient.clientId)).toBe(false)
+    expect(resolveSsoClientPresentation(todoAuthClient.clientId, 'https://auth.yunle.fun/bridge/return', [registry]))
+      .toMatchObject({ appId: 'todo-auth', verified: true })
   })
 
   it('accepts Life iOS registration without listing its callback host as a Web app', () => {
