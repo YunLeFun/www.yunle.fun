@@ -11,6 +11,12 @@ export function useTcbOtp(core: ReturnType<typeof import('./useAuthCore').useTcb
   const { auth, router, toast, loading, error, fetchUser } = core
   const { recordAfterAuthentication, setAcquisitionAuthMethod } = useAuthAcquisition(core.app, core.auth)
 
+  const smsRegistrationEnabled = core.smsRegistrationEnabled === true
+  function requireSmsRegistration() {
+    if (!smsRegistrationEnabled)
+      throw new Error('短信验证码注册已暂停')
+  }
+
   function showErrorToast(presentation: ReturnType<typeof getAuthErrorPresentation>, fallbackDescription: string) {
     toast.add({
       title: presentation.title,
@@ -36,7 +42,7 @@ export function useTcbOtp(core: ReturnType<typeof import('./useAuthCore').useTcb
       setAcquisitionAuthMethod('phone_otp')
       const response = await auth.signInWithOtp({
         phone,
-        options: { shouldCreateUser: true },
+        options: { shouldCreateUser: smsRegistrationEnabled },
       })
       if (response.error)
         throw response.error
@@ -89,6 +95,7 @@ export function useTcbOtp(core: ReturnType<typeof import('./useAuthCore').useTcb
     try {
       loading.value = true
       error.value = null
+      requireSmsRegistration()
       setAcquisitionAuthMethod('phone_otp')
       const response = await auth.signUp({ phone } as Parameters<typeof auth.signUp>[0])
       if (response.error)
@@ -114,6 +121,7 @@ export function useTcbOtp(core: ReturnType<typeof import('./useAuthCore').useTcb
     try {
       loading.value = true
       error.value = null
+      requireSmsRegistration()
       if (!signUpData.verifyOtp)
         throw new Error('注册验证回调不可用')
       const { data, error: verifyError } = await signUpData.verifyOtp({ token })
@@ -195,6 +203,7 @@ export function useTcbOtp(core: ReturnType<typeof import('./useAuthCore').useTcb
   }
 
   return {
+    smsRegistrationEnabled,
     sendPhoneOtp,
     verifyPhoneOtp,
     signUpWithPhone,

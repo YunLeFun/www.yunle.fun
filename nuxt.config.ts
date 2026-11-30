@@ -104,6 +104,7 @@ export default defineNuxtConfig({
       },
     },
     public: {
+      smsRegistrationEnabled: false,
       siteUrl: process.env.NUXT_PUBLIC_SITE_URL || 'https://www.yunle.fun',
       apiBaseUrl: process.env.NUXT_PUBLIC_API_BASE_URL || 'http://localhost:3000',
       githubClientId: process.env.NUXT_PUBLIC_GITHUB_CLIENT_ID || '',

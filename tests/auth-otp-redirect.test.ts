@@ -11,6 +11,7 @@ function createCore(redirect: unknown = ssoRedirect) {
   const push = vi.fn()
   const fetchUser = vi.fn()
   const core = {
+    smsRegistrationEnabled: true,
     auth: {},
     router: { currentRoute: route, push },
     toast: { add: vi.fn() },

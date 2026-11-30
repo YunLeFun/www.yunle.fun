@@ -13,6 +13,7 @@ describe('otp error feedback', () => {
     }
     const toast = { add: vi.fn() }
     const core = {
+      smsRegistrationEnabled: true,
       auth: {
         signInWithOtp: vi.fn().mockResolvedValue({ data: null, error: providerError }),
       },
@@ -41,6 +42,7 @@ describe('otp error feedback', () => {
     }
     const toast = { add: vi.fn() }
     const core = {
+      smsRegistrationEnabled: true,
       auth: {},
       router: { currentRoute: ref({ query: {} }), push: vi.fn() },
       toast,
@@ -75,6 +77,7 @@ describe('otp error feedback', () => {
       signUp: vi.fn().mockResolvedValue({ data: {}, error: providerError }),
     }
     const core = {
+      smsRegistrationEnabled: true,
       auth,
       router: { currentRoute: ref({ query: {} }), push: vi.fn() },
       toast,

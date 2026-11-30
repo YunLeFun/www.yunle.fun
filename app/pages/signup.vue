@@ -17,6 +17,7 @@ useSeoMeta({
 })
 
 const {
+  smsRegistrationEnabled,
   signUpWithPhone,
   verifySignUpOtp,
   loading,
@@ -122,7 +123,10 @@ function goBackToInfo() {
         创建云乐坊账号
       </h1>
       <p class="text-sm text-muted">
-        <template v-if="step === 'verify'">
+        <template v-if="!smsRegistrationEnabled">
+          短信验证码注册已暂停。已有账号可以继续登录。
+        </template>
+        <template v-else-if="step === 'verify'">
           验证码已发送至 {{ phoneAreaCode }} {{ phone }}
         </template>
         <template v-else-if="appName">
@@ -136,7 +140,7 @@ function goBackToInfo() {
     </div>
 
     <!-- 步骤 1: 填写信息 -->
-    <div v-if="step === 'info'" class="space-y-4">
+    <div v-if="smsRegistrationEnabled && step === 'info'" class="space-y-4">
       <AppFormField
         label="手机号"
         name="signup-phone"
@@ -184,7 +188,7 @@ function goBackToInfo() {
     </div>
 
     <!-- 步骤 2: 验证码验证 -->
-    <div v-else class="space-y-4">
+    <div v-else-if="smsRegistrationEnabled" class="space-y-4">
       <AppFormField label="验证码">
         <div class="flex gap-2">
           <AppInput
@@ -233,7 +237,7 @@ function goBackToInfo() {
 
     <!-- 登录链接 -->
     <p class="text-center text-sm text-muted">
-      已有云乐坊账号？<NuxtLink
+      <NuxtLink
         :to="loginLink"
         class="text-primary font-medium"
       >
@@ -242,7 +246,7 @@ function goBackToInfo() {
     </p>
 
     <!-- 服务条款 -->
-    <p class="text-center text-xs text-dimmed">
+    <p v-if="smsRegistrationEnabled" class="text-center text-xs text-dimmed">
       注册即表示您同意我们的
       <NuxtLink to="/docs/terms-of-service" class="text-primary font-medium">
         服务条款
