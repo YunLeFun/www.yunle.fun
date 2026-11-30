@@ -1,0 +1,22 @@
+{
+  "clientId": "todo-auth-web",
+  "appId": "todo-auth",
+  "displayName": "云乐坊账号",
+  "status": "active",
+  "adapters": [
+    {
+      "kind": "web-sso",
+      "consent": "trusted",
+      "origins": [
+        "https://auth.yunle.localhost:3460"
+      ],
+      "redirectUris": [
+        "https://auth.yunle.localhost:3460/bridge/return"
+      ],
+      "allowedScopes": [
+        "identity:bootstrap"
+      ]
+    }
+  ],
+  "iconUrl": "https://auth.yunle.localhost:3460/favicon.ico"
+}
