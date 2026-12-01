@@ -62,7 +62,7 @@ export function createFileServer({ pool, identity, providers, uploadTtl, driveTo
       const uid = await identity(input, req.headers.authorization)
       const delegated = ['invokeForDriveAsset', 'invokeForWebResume'].includes(input.action)
       const operation = delegated ? input.operation : input.action
-      const write = ['reserveStorageUpload', 'finalizeStorageUpload', 'deleteStorageFile'].includes(operation)
+      const write = ['reserveStorageUpload', 'finalizeStorageUpload', 'renameStorageFile', 'deleteStorageFile'].includes(operation)
       const result = await withOwner(pool, uid, async (db) => {
         if (operation === 'reserveStorageUpload') {
           const payload = delegated ? (input.payload ??= {}) : input

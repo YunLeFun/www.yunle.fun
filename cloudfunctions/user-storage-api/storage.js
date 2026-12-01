@@ -1174,6 +1174,28 @@ function isSuccessCode(code) {
   return normalized === 'success' || normalized === 'ok' || normalized === '0'
 }
 
+async function renameStorageFile(db, { userId, reservationId, appId, kind, fileName, now = Date.now() }) {
+  const uid = assertUserId(userId)
+  const name = normalizeFileName(fileName)
+  if (appId !== SAIER_APP_ID || kind !== STORAGE_FILE_KIND.PROJECT || !/\.saier\.project\.json$/i.test(name))
+    throw new Error('无效的画板项目名称')
+  const file = await findStorageFile(db, { userId: uid, reservationId: assertReservationId(reservationId) })
+  const project = file && (file.kind === STORAGE_FILE_KIND.PROJECT || (!file.kind && /\.saier\.project\.json$/i.test(file.fileName)))
+  if (!project || file.appId !== SAIER_APP_ID || file.status !== STORAGE_FILE_STATUS.ACTIVE)
+    throw new Error('未找到可重命名的画板项目')
+  if (file.fileName !== name) {
+    const result = await db.collection(USER_STORAGE_FILES_COLLECTION)
+      .where({ _id: file._id, userId: uid, status: STORAGE_FILE_STATUS.ACTIVE, fileName: file.fileName })
+      .update({ fileName: name, updatedAt: now })
+    if ((result?.updated ?? result?.modifiedCount) !== 1)
+      throw new Error('文件状态已变化，请刷新后重试')
+    file.fileName = name
+    file.updatedAt = now
+  }
+  const quota = await syncUserStorageQuota(db, { userId: uid, now })
+  return { file: toFileSummary(file), quota: toQuotaSnapshot(quota) }
+}
+
 async function listStorageFiles(db, { userId, appId, kind, slotKey, skip = 0, limit = 20, includeDeleted = false }) {
   const uid = assertUserId(userId)
   const n = Math.min(Math.max(Number(limit) || 20, 1), 100)
@@ -1227,5 +1249,6 @@ module.exports = {
   downloadStorageFile,
   deleteStorageFile,
   listStorageFiles,
+  renameStorageFile,
   cleanupExpiredReservations,
 }

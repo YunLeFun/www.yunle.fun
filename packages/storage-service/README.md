@@ -1,6 +1,6 @@
 # 自托管文件服务
 
-`POST /v1/storage` 接受现有 user-storage-api 的 JSON action，返回相同的业务数据结构。入口覆盖配额、文件列表、上传预留、确认、下载和删除。Drive 与 Web Resume 原有的应用委托和文件类型限制继续生效。调用方收到上传链接后，使用返回的 method 和全部 headers 执行 PUT，然后用同一个 reservationId 确认。调用方如需在首个预留响应丢失时重试，应自行生成并复用 reservationId。省略时由 PostgreSQL 18 生成 UUIDv7。
+`POST /v1/storage` 接受现有 user-storage-api 的 JSON action，返回相同的业务数据结构。入口覆盖配额、文件列表、上传预留、确认、下载、画板项目重命名和删除。Drive 与 Web Resume 原有的应用委托和文件类型限制继续生效。调用方收到上传链接后，使用返回的 method 和全部 headers 执行 PUT，然后用同一个 reservationId 确认。调用方如需在首个预留响应丢失时重试，应自行生成并复用 reservationId。省略时由 PostgreSQL 18 生成 UUIDv7。
 
 ## 部署
 

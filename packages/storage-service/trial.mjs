@@ -169,6 +169,14 @@ async function main() {
     await upload(file, content)
     const commits = await Promise.all([request('finalizeStorageUpload', { reservationId }), request('finalizeStorageUpload', { reservationId })])
     assert.ok(commits.every(r => r.quota.usedBytes === content.length && r.quota.reservedBytes === 0))
+    const rename = { reservationId, appId: 'saier', kind: 'project', fileName: 'edited.saier.project.json' }
+    await request('renameStorageFile', rename, await token(other), 400)
+    await request('renameStorageFile', rename, await token(uid, 'files:read'), 403)
+    const renamed = await request('renameStorageFile', rename)
+    assert.equal(renamed.file.fileName, rename.fileName)
+    assert.equal(renamed.file.fileId, commits[0].file.fileId)
+    assert.equal(renamed.file.storageKey, file.file.storageKey)
+    assert.deepEqual((await request('renameStorageFile', rename)).file, renamed.file)
     const download = await request('downloadStorageFile', { reservationId })
     if (live) {
       const data = await fetch(download.downloadUrl, { redirect: 'error' })
