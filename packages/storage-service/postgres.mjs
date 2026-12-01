@@ -76,7 +76,7 @@ async function writerMode(client) {
   return control.mode === 'writer'
 }
 
-export async function withOwner(pool, uid, operation, { uploadTtl = 600, write = false } = {}) {
+export async function withOwner(pool, uid, operation, { uploadTtl = 600, write = false, profileForFile } = {}) {
   if (typeof uid !== 'string' || !uid || uid !== uid.trim())
     throw new Error('Invalid storage subject')
   const client = await pool.connect()
@@ -103,10 +103,10 @@ export async function withOwner(pool, uid, operation, { uploadTtl = 600, write =
         return {}
       },
       async onReservationExpired(file) {
-        const profile = file.kind === 'asset' ? 'asset' : 'private'
+        const profile = profileForFile(file)
         if (file.storageKey) {
           await db.enqueue(profile, file.storageKey)
-          if (profile === 'asset')
+          if (file.kind === 'asset')
             await db.enqueue(profile, `${file.storageKey}.accepted`)
         }
       },

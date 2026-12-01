@@ -5,6 +5,15 @@ import { HttpError } from './auth.mjs'
 import { withOwner } from './postgres.mjs'
 
 export function createFileServer({ pool, identity, providers, uploadTtl, driveToken, resumeToken, webOrigins = [] }) {
+  function profileForFile(file) {
+    if (file?.storageBucket) {
+      const profile = Object.keys(providers).find(name => providers[name].bucket === file.storageBucket && providers[name].region === file.storageRegion)
+      if (!profile)
+        throw new HttpError(503, '历史文件存储位置不可用')
+      return profile
+    }
+    return file?.kind === 'asset' ? 'asset' : 'private'
+  }
   function queuedStore(db, profile) {
     const store = providers[profile]
     if (!store)
@@ -51,8 +60,6 @@ export function createFileServer({ pool, identity, providers, uploadTtl, driveTo
       if (!input || typeof input !== 'object' || Array.isArray(input) || typeof input.action !== 'string')
         throw new HttpError(400, '文件操作无效')
       const uid = await identity(input, req.headers.authorization)
-      if (input.action === 'invokeForDriveAsset' && !providers.asset)
-        throw new HttpError(503, '素材存储暂不可用')
       const delegated = ['invokeForDriveAsset', 'invokeForWebResume'].includes(input.action)
       const operation = delegated ? input.operation : input.action
       const write = ['reserveStorageUpload', 'finalizeStorageUpload', 'deleteStorageFile'].includes(operation)
@@ -70,11 +77,16 @@ export function createFileServer({ pool, identity, providers, uploadTtl, driveTo
               throw new HttpError(403, '文件所有者不匹配')
           },
           privateStorage: queuedStore(db, 'private'),
-          assetStorage: queuedStore(db, 'asset'),
+          assetStorageForFile(file) {
+            const store = queuedStore(db, profileForFile(file))
+            if (!store)
+              throw new HttpError(503, '素材存储暂不可用')
+            return store
+          },
           driveStorageToken: driveToken,
           webResumeStorageToken: resumeToken,
         })
-      }, { uploadTtl, write })
+      }, { uploadTtl, write, profileForFile })
       send(200, result)
     }
     catch (error) {

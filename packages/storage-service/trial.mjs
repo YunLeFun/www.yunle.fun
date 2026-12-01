@@ -23,6 +23,8 @@ function memoryStorage() {
   const objects = new Map()
   const fakeUrl = key => `https://private.example/${key}`
   const store = {
+    bucket: 'trial-private',
+    region: 'trial-region',
     createUploadUrl: async key => ({ method: 'PUT', url: fakeUrl(key), headers: {} }),
     createDownloadUrl: async key => ({ url: fakeUrl(key) }),
     headObject: async (key) => {
@@ -129,6 +131,18 @@ async function main() {
     assert.equal(await seed(admin, input), false)
     assert.equal((await request('getStorageQuota')).usedBytes, 0)
     assert.equal((await admin.query('SELECT count(*)::int n FROM file_service.quotas WHERE owner_uid=$1', [uid])).rows[0].n, 0)
+    if (!live) {
+      const owner = `${uid}-legacy`
+      const id = 'legacy_asset_1234567'
+      const asset = { _id: id, userId: owner, reservationId: id, appId: 'drive', kind: 'asset', status: 'active', fileName: 'legacy.png', contentType: 'image/png', sizeBytes: 7, storageKey: `user-storage/${owner}/drive/${id}/legacy.png.accepted`, storageBucket: mem.store.bucket, storageRegion: mem.store.region }
+      await admin.query('INSERT INTO file_service.quotas (source_doc) VALUES ($1)', [{ _id: owner, userId: owner, usedBytes: 7, reservedBytes: 0 }])
+      await admin.query('INSERT INTO file_service.files (source_doc) VALUES ($1)', [asset])
+      const historical = { appId: 'drive', serviceToken: driveToken, userId: owner, operation: 'downloadStorageFile', payload: { reservationId: id, storageBucket: 'ignored' } }
+      const reply = await request('invokeForDriveAsset', historical, '')
+      assert.equal(reply.downloadUrl, `https://private.example/${asset.storageKey}`)
+      await admin.query('UPDATE file_service.files SET source_doc=source_doc || $1::jsonb WHERE source_id=$2', [{ storageBucket: 'unknown' }, id])
+      await request('invokeForDriveAsset', historical, '', 503)
+    }
     await request('reserveStorageUpload', reservation(), bearer, 503)
     assert.equal(await drainDeletion(gc, providers.stores), false)
     await admin.query('UPDATE file_service.control SET mode=\'writer\'')
@@ -140,6 +154,11 @@ async function main() {
     statusAvailable = false
     await request('getStorageQuota', {}, bearer, 503)
     statusAvailable = true
+    if (!providers.stores.asset) {
+      // Historical assets remain readable with only the ordinary provider; new uploads require the asset bucket.
+      await request('invokeForDriveAsset', { appId: 'drive', serviceToken: driveToken, userId: uid, operation: 'reserveStorageUpload', payload: { fileName: 'new.png', contentType: 'image/png', sha256: '0'.repeat(64), sizeBytes: 7 } }, '', 503)
+      assert.equal((await request('getStorageQuota')).reservedBytes, 0)
+    }
     const file = await request('reserveStorageUpload', { ...reservation(), userId: other })
     const reservationId = file.file.reservationId
     assert.equal(reservationId[14], '7')

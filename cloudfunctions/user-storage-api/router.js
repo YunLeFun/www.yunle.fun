@@ -73,7 +73,9 @@ async function dispatch(event, deps = {}) {
   let delegatedWebResume = false
   let delegatedDriveAsset = false
   const getPrivateStorage = makePrivateStorageResolver(deps)
-  const getAssetStorage = makeAssetStorageResolver(deps)
+  const defaultAssetStorage = makeAssetStorageResolver(deps)
+  let scopedAsset
+  const getAssetStorage = () => deps.assetStorageForFile ? deps.assetStorageForFile(scopedAsset) : defaultAssetStorage()
   if (action === 'sweepWebResumeTrash') {
     assertWebResumeSweeper(payload, deps.webResumeSweeperToken)
     return await sweepWebResumeTrash(database, payload, {
@@ -135,6 +137,8 @@ async function dispatch(event, deps = {}) {
         throw new Error('Drive 素材上传预留不属于当前应用')
       if (reserved.file.status !== STORAGE_FILE_STATUS.RESERVED)
         return reserved
+      if (delegatedDriveAsset)
+        scopedAsset = reserved.file
       const upload = await (delegatedDriveAsset ? getAssetStorage() : getPrivateStorage()).createUploadUrl(
         reserved.file.storageKey,
         reserved.file.contentType,
@@ -145,7 +149,7 @@ async function dispatch(event, deps = {}) {
       if (delegatedWebResume)
         await assertWebResumeFileScope(database, userId, payload.reservationId)
       if (delegatedDriveAsset)
-        await assertDriveAssetFileScope(database, userId, payload.reservationId)
+        scopedAsset = await assertDriveAssetFileScope(database, userId, payload.reservationId)
       else if ((await findStorageFile(database, { userId, reservationId: payload.reservationId }))?.kind === STORAGE_FILE_KIND.ASSET)
         throw new Error('素材原图只能通过 Drive 服务端确认')
       const getStorage = delegatedDriveAsset ? getAssetStorage : getPrivateStorage
@@ -175,7 +179,7 @@ async function dispatch(event, deps = {}) {
       if (delegatedWebResume)
         await assertWebResumeFileScope(database, userId, payload.reservationId)
       if (delegatedDriveAsset)
-        await assertDriveAssetFileScope(database, userId, payload.reservationId)
+        scopedAsset = await assertDriveAssetFileScope(database, userId, payload.reservationId)
       else if ((await findStorageFile(database, { userId, reservationId: payload.reservationId, fileId: payload.fileId, storageKey: payload.storageKey }))?.kind === STORAGE_FILE_KIND.ASSET)
         throw new Error('素材原图只能通过 Drive 服务端删除')
       return await deleteStorageFile(
@@ -188,7 +192,7 @@ async function dispatch(event, deps = {}) {
       if (delegatedWebResume)
         await assertWebResumeFileScope(database, userId, payload.reservationId)
       if (delegatedDriveAsset)
-        await assertDriveAssetFileScope(database, userId, payload.reservationId)
+        scopedAsset = await assertDriveAssetFileScope(database, userId, payload.reservationId)
       else if ((await findStorageFile(database, { userId, reservationId: payload.reservationId, fileId: payload.fileId, storageKey: payload.storageKey }))?.kind === STORAGE_FILE_KIND.ASSET)
         throw new Error('素材原图只能通过 Drive 服务端读取')
       const getStorage = delegatedDriveAsset ? getAssetStorage : getPrivateStorage

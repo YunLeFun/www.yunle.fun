@@ -25,7 +25,7 @@ export function createProviders({ privateBucket, assetBucket, region, sessionFil
       // acceptAsset uses this.headObject and this.deleteObject; retain the transaction's deletion queue.
       return store[method].apply(this, args)
     }]))
-    return result
+    return { bucket, region, ...result }
   }
   return {
     stores: { private: provider(privateBucket), ...(assetBucket ? { asset: provider(assetBucket) } : {}) },

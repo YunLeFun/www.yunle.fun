@@ -27,7 +27,7 @@ docker build -f packages/storage-service/Dockerfile -t yunlefun/storage-service:
 | STORAGE_WEB_ORIGINS                                                         | 浏览器来源白名单，按逗号分隔                                                                                                                            |
 | HOST、PORT                                                                  | API 监听地址及端口                                                                                                                                      |
 
-桶保持私有且未启用版本控制，桶策略和对象 ACL 也须保持私有。运行身份读取桶 ACL 与版本配置；API 仅需在各自允许的 `user-storage/` 范围读取和写入对象，清理进程持有对应范围的删除权限。配置浏览器 PUT 所需的 CORS 来源、Content-Type 和 x-cos-forbid-overwrite 请求头。上传链接签名包含禁止覆盖条件。素材确认时校验源 ETag，复制到不可由客户端上传的键，再校验内容类型、文件头、尺寸与 SHA-256。核对重试、删除及回退时须保留相关对象备份。
+桶保持私有且未启用版本控制，桶策略和对象 ACL 也须保持私有。运行身份读取桶 ACL 与版本配置；API 仅需在各自允许的 `user-storage/` 范围读取和写入对象，清理进程持有对应范围的删除权限。配置浏览器 PUT 所需的 CORS 来源、Content-Type 和 x-cos-forbid-overwrite 请求头。上传链接签名包含禁止覆盖条件。旧 Drive 素材按已验证归属的数据库记录选择配置内的桶和地域。缺失的历史桶会返回 503。新素材进入独立素材桶。素材确认时校验源 ETag，复制到不可由客户端上传的键，再校验内容类型、文件头、尺寸与 SHA-256。核对重试、删除及回退时须保留相关对象备份。
 
 ## 切换与回退
 
