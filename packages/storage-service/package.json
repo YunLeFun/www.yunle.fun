@@ -1,0 +1,14 @@
+{
+  "name": "@yunlefun/storage-service",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "cos-nodejs-sdk-v5": "catalog:",
+    "jose": "catalog:",
+    "pg": "catalog:"
+  }
+}

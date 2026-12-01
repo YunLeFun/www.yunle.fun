@@ -64,6 +64,9 @@ const STORAGE_FILE_STATUS = Object.freeze({
   EXPIRED: 'expired',
 })
 
+// The caller may commit this terminal transition while reporting the rejection.
+class UploadRejected extends Error {}
+
 function assertUserId(userId) {
   if (typeof userId !== 'string' || !userId.trim())
     throw new Error('userId 必须为非空字符串')
@@ -627,6 +630,7 @@ async function markReservationExpired(db, { userId, reservationId, now = Date.no
       reservedDelta: -safeNonNegativeInteger(file.reservedSizeBytes || file.sizeBytes),
       now,
     })
+    await db.onReservationExpired?.(file)
     return { ...file, status: STORAGE_FILE_STATUS.EXPIRED, expiredAt: now, updatedAt: now }
   }
   return findStorageFileByReservationId(db, { userId, reservationId })
@@ -778,7 +782,7 @@ async function finalizeStorageUpload(db, input, options = {}) {
     throw new Error(`当前文件状态不能 finalize: ${file.status}`)
   if (typeof file.reservationExpiresAt === 'number' && file.reservationExpiresAt <= now) {
     await markReservationExpired(db, { userId, reservationId, now })
-    throw new Error('上传预留已过期，请重新上传')
+    throw new UploadRejected('上传预留已过期，请重新上传')
   }
 
   const inputStorageKey = assertOptionalString(input.storageKey, 'storageKey', 1024)
@@ -837,8 +841,8 @@ async function finalizeStorageUpload(db, input, options = {}) {
       assertDeleteFileSucceeded(await options.deleteFile(file.storageKey))
     await markReservationExpired(db, { userId, reservationId, now })
     if (expectedContentType && expectedContentType !== actualContentType)
-      throw new Error('实际文件 Content-Type 与上传预留不匹配')
-    throw new Error('实际文件大小超过预留额度')
+      throw new UploadRejected('实际文件 Content-Type 与上传预留不匹配')
+    throw new UploadRejected('实际文件大小超过预留额度')
   }
 
   let acceptedAsset
@@ -859,7 +863,7 @@ async function finalizeStorageUpload(db, input, options = {}) {
         if (options.deleteFile)
           assertDeleteFileSucceeded(await options.deleteFile(file.storageKey))
         await markReservationExpired(db, { userId, reservationId, now })
-        throw new Error('素材原图完整性校验失败')
+        throw new UploadRejected('素材原图完整性校验失败')
       }
       actualSizeBytes = acceptedAsset.sizeBytes
       fileInfo = acceptedAsset
@@ -899,8 +903,8 @@ async function finalizeStorageUpload(db, input, options = {}) {
         assertDeleteFileSucceeded(await options.deleteFile(file.storageKey))
       await markReservationExpired(db, { userId, reservationId, now })
       if (buffer.byteLength !== actualSizeBytes)
-        throw new Error('简历文件大小校验失败')
-      throw new Error('简历文件完整性校验失败')
+        throw new UploadRejected('简历文件大小校验失败')
+      throw new UploadRejected('简历文件完整性校验失败')
     }
   }
 
@@ -1203,6 +1207,7 @@ async function listStorageFiles(db, { userId, appId, kind, slotKey, skip = 0, li
 }
 
 module.exports = {
+  UploadRejected,
   USER_STORAGE_QUOTAS_COLLECTION,
   USER_STORAGE_FILES_COLLECTION,
   NORMAL_STORAGE_QUOTA_BYTES,

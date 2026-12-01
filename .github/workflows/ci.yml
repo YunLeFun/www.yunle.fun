@@ -49,5 +49,8 @@ jobs:
       - name: Test
         run: pnpm run test
 
+      - name: Verify file service and PostgreSQL restore
+        run: bash packages/storage-service/trial.sh
+
       - name: Build
         run: pnpm run build
