@@ -11,7 +11,7 @@ RUN pnpm --filter @yunlefun/storage-service deploy --config.inject-workspace-pac
 FROM node:26.13.1-alpine
 WORKDIR /app
 COPY --from=dependencies /opt/storage/node_modules ./packages/storage-service/node_modules
-COPY packages/storage-service/*.mjs packages/storage-service/schema.sql packages/storage-service/package.json ./packages/storage-service/
+COPY packages/storage-service/*.mjs packages/storage-service/*.sql packages/storage-service/package.json ./packages/storage-service/
 COPY cloudfunctions/user-storage-api ./cloudfunctions/user-storage-api/
 WORKDIR /app/packages/storage-service
 USER node

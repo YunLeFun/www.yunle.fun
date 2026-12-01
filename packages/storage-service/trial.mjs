@@ -113,6 +113,7 @@ async function main() {
   await admin.connect()
   try {
     await providers.check()
+    await admin.query(readFileSync(new URL('./roles.sql', import.meta.url), 'utf8'))
     await admin.query(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'))
     await admin.query(`CREATE ROLE trial_files_api LOGIN PASSWORD '${password}'; GRANT file_service_api TO trial_files_api;
       CREATE ROLE trial_files_gc LOGIN PASSWORD '${password}'; GRANT file_service_gc TO trial_files_gc`)

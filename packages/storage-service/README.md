@@ -10,7 +10,7 @@
 docker build -f packages/storage-service/Dockerfile -t yunlefun/storage-service:local .
 ```
 
-1. 准备独立 PostgreSQL 18 数据库，撤销 PUBLIC 的 CONNECT 权限。在空库用有建角色权限的迁移身份执行 `psql -X -v ON_ERROR_STOP=1 -f packages/storage-service/schema.sql`。分别给 API 与清理进程创建有 CONNECT 权限的 LOGIN 角色，授予 `file_service_api` 或 `file_service_gc`。两个运行身份都使用 NOSUPERUSER、NOBYPASSRLS，且各自独立于数据库和表的所有者。
+1. 准备独立 PostgreSQL 18 数据库，撤销 PUBLIC 的 CONNECT 权限。在托管实例控制面分别创建普通账号 `file_service_api` 和 `file_service_gc`，数据库所有者使用第三个普通账号。自行管理角色时，可由角色管理员在集群中执行一次 `roles.sql`，再给两个专用 LOGIN 分别授予对应角色。只给各自需要的账号授予文件库 CONNECT。以数据库所有者执行 `psql -X -v ON_ERROR_STOP=1 -f packages/storage-service/schema.sql`。所有者只需在本库建表，两个运行角色彼此独立，均无建库、建角色、复制、超级用户或绕过 RLS 的权限。
 2. 从 YunLeFun/api 的 `deploy/migration/file-catalog/source.mjs --export` 把完整快照经受保护的标准输入管道交给本包的 `node seed.mjs`。导出端需要 Node 26 和已获授权的源环境。导入端使用 schema 所有者连接。数据包括私有文件元数据、配额、会员与原 UID，避免把快照写到终端或 CI 日志。导入会复核校验和、条数、身份和每个用户的已用及预留字节。同一快照可重复提交。不同快照需要独立空库重新核对。服务初始为 shadow。
 3. 启动 API 的 `node server.mjs` 和独立清理进程的 `node server.mjs --gc`。传入各自的数据库与 COS 运行身份。API 默认监听 8080。先经内网调用，再按验收批次开放客户端。数据库远程连接校验证书和主机身份。
 4. 给自托管授权服务登记文件资源的 audience、`files:read`、`files:write` 和各客户端的准确回调地址。使用 Drive 或 Web Resume 服务端委托时，还须使 `drive-storage` 或 `web-resume-storage` 能在账号服务查询对应用户状态。
