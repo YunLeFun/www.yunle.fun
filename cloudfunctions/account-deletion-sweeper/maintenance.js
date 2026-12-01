@@ -2,7 +2,7 @@
 
 'use strict'
 
-async function runAccountMaintenance({ expireRestrictions, sweepDeletions }) {
+async function runAccountMaintenance({ expireRestrictions, sweepDeletions, deletionWriter = 'cloudbase' }) {
   let restrictions
   try {
     restrictions = { ok: true, ...(await expireRestrictions()) }
@@ -12,7 +12,11 @@ async function runAccountMaintenance({ expireRestrictions, sweepDeletions }) {
     restrictions = { ok: false, error: error?.name || 'Error' }
   }
 
-  const deletions = await sweepDeletions()
+  if (!['cloudbase', 'frozen', 'postgres'].includes(deletionWriter))
+    throw new Error('未知账号注销来源')
+  const deletions = deletionWriter === 'cloudbase'
+    ? await sweepDeletions()
+    : { ok: true, mode: deletionWriter, scanned: 0, completed: 0, failed: 0 }
   return { restrictions, deletions }
 }
 

@@ -3,7 +3,6 @@
 'use strict'
 
 const process = require('node:process')
-const cloudbase = require('@cloudbase/node-sdk')
 
 const {
   ACCEPTANCE_ACTION,
@@ -53,6 +52,12 @@ function createSesClient(config, context = {}) {
 }
 
 exports.main = async function main(event, context = {}) {
+  const source = process.env.ACCOUNT_LIFECYCLE_QUEUE_SOURCE ?? 'cloudbase'
+  if (!['cloudbase', 'frozen', 'postgres'].includes(source))
+    throw new Error('未知生命周期通知队列来源')
+  if (source !== 'cloudbase')
+    return { ok: true, mode: source, skipped: true }
+  const cloudbase = require('@cloudbase/node-sdk')
   const runtime = cloudbase.getCloudbaseContext()
   const envId = runtime.TCB_ENV || runtime.SCF_NAMESPACE
   if (!envId)

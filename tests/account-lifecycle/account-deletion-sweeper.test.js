@@ -180,3 +180,19 @@ describe('account deletion sweeper', () => {
     expect(db._store[USER_PROFILES_COLLECTION][0].deletionNextRetryAt).toBeGreaterThan(NOW + 120_000)
   })
 })
+
+describe('旧注销定时任务的接管开关', () => {
+  it.each(['frozen', 'postgres'])('在 %s 状态保留封禁维护并跳过注销清理', async (deletionWriter) => {
+    const expireRestrictions = vi.fn(async () => ({ expired: 1 }))
+    const sweepDeletions = vi.fn()
+    const result = await runAccountMaintenance({ deletionWriter, expireRestrictions, sweepDeletions })
+    expect(result.deletions).toMatchObject({ mode: deletionWriter, scanned: 0 })
+    expect(expireRestrictions).toHaveBeenCalledTimes(1)
+    expect(sweepDeletions).not.toHaveBeenCalled()
+  })
+  it('配置有误时拒绝清理', async () => {
+    const sweepDeletions = vi.fn()
+    await expect(runAccountMaintenance({ deletionWriter: 'typo', expireRestrictions: vi.fn(), sweepDeletions })).rejects.toThrow(/未知/)
+    expect(sweepDeletions).not.toHaveBeenCalled()
+  })
+})

@@ -18,3 +18,5 @@
 - 单独修改会员访问规则时，使用 `--membership-access-only --update`。官网支付和存储函数的构建会检查规则快照和副本是否一致。
 
 AI 资源规划/检查脚本及账户测试也归 API 仓库。支付、通知、SSO 等调用方测试仍留在本仓。
+
+注销和通知的接管开关分别部署到各自的旧函数。设置 `account-deletion-sweeper` 的 `ACCOUNT_DELETION_WRITER=frozen` 后，定时器继续检查封禁到期，跳过注销清理及旧 Auth 身份删除。设置 `account-lifecycle-notifier` 的 `ACCOUNT_LIFECYCLE_QUEUE_SOURCE=frozen` 后，定时器与人工投递入口都停止读取和处理旧队列。默认值均为 `cloudbase`。切换前确认旧的在途调用结束，再核对最终快照并启用新消费者。切换完成后可将相应开关设为 `postgres`。回退时先停止新消费者，核对申请、已投递回执及剩余任务后再恢复旧函数。

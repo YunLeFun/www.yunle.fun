@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { ACCEPTANCE_ACTION } from '../../cloudfunctions/account-lifecycle-notifier/acceptance.js'
+import notifier from '../../cloudfunctions/account-lifecycle-notifier/index.js'
 
 import { createRecipientResolver } from '../../cloudfunctions/account-lifecycle-notifier/recipient.js'
 import {
@@ -249,5 +251,18 @@ describe('account lifecycle notifier sweep', () => {
 
     await expect(resolve('u1')).resolves.toBe('recipient@example.com')
     await expect(resolve('u2')).resolves.toBeNull()
+  })
+})
+
+describe('旧生命周期通知队列的接管开关', () => {
+  it.each(['frozen', 'postgres'])('在 %s 状态跳过定时和人工投递入口', async (source) => {
+    vi.stubEnv('ACCOUNT_LIFECYCLE_QUEUE_SOURCE', source)
+    try {
+      for (const event of [{}, { action: ACCEPTANCE_ACTION }])
+        await expect(notifier.main(event)).resolves.toEqual({ ok: true, mode: source, skipped: true })
+      vi.stubEnv('ACCOUNT_LIFECYCLE_QUEUE_SOURCE', 'typo')
+      await expect(notifier.main({})).rejects.toThrow(/未知/)
+    }
+    finally { vi.unstubAllEnvs() }
   })
 })
