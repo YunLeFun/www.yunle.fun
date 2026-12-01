@@ -11,9 +11,9 @@ RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
 FROM node:26.13.1-alpine
 WORKDIR /app
 COPY --from=dependencies /opt/notifier/node_modules ./packages/lifecycle-notifier/node_modules
-COPY --chmod=644 packages/lifecycle-notifier/*.mjs packages/lifecycle-notifier/package.json ./packages/lifecycle-notifier/
-COPY --chmod=644 packages/transactional-email/*.js packages/transactional-email/package.json ./packages/transactional-email/
-COPY --chmod=644 cloudfunctions/account-lifecycle-notifier/config.js cloudfunctions/account-lifecycle-notifier/templates.js cloudfunctions/account-lifecycle-notifier/template-catalog.js cloudfunctions/account-lifecycle-notifier/package.json ./cloudfunctions/account-lifecycle-notifier/
+COPY packages/lifecycle-notifier/*.mjs packages/lifecycle-notifier/package.json ./packages/lifecycle-notifier/
+COPY packages/transactional-email/*.js packages/transactional-email/package.json ./packages/transactional-email/
+COPY cloudfunctions/account-lifecycle-notifier/config.js cloudfunctions/account-lifecycle-notifier/templates.js cloudfunctions/account-lifecycle-notifier/template-catalog.js cloudfunctions/account-lifecycle-notifier/package.json ./cloudfunctions/account-lifecycle-notifier/
 USER node
 WORKDIR /app/packages/lifecycle-notifier
 ENTRYPOINT ["node","main.mjs"]
