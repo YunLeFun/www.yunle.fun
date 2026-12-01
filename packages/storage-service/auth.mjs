@@ -2,7 +2,7 @@ import { createRemoteJWKSet, errors, jwtVerify } from 'jose'
 import delegation from '../../cloudfunctions/user-storage-api/internal.js'
 
 const readActions = new Set(['getStorageQuota', 'listStorageFiles', 'downloadStorageFile'])
-const actions = new Set([...readActions, 'reserveStorageUpload', 'finalizeStorageUpload', 'deleteStorageFile'])
+const actions = new Set([...readActions, 'reserveStorageUpload', 'finalizeStorageUpload', 'renameStorageFile', 'deleteStorageFile'])
 
 export class HttpError extends Error {
   constructor(status, message) {

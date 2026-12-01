@@ -23,6 +23,7 @@ const {
   finalizeStorageUpload,
   getStorageQuota,
   listStorageFiles,
+  renameStorageFile,
   reserveStorageUpload,
   STORAGE_FILE_STATUS,
   STORAGE_FILE_KIND,
@@ -165,6 +166,8 @@ async function dispatch(event, deps = {}) {
         },
       )
     }
+    case 'renameStorageFile':
+      return await renameStorageFile(database, { ...payload, userId })
     case 'listStorageFiles':
       return await listStorageFiles(database, {
         userId,
