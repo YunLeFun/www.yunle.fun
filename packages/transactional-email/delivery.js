@@ -166,7 +166,7 @@ async function getTencentEmailStatus(client, { messageId, submittedAt }) {
     RequestDate: formatChinaDate(submittedAt),
   })
   const resultRows = Array.isArray(result?.EmailStatusList) ? result.EmailStatusList : []
-  return normalizeEmailStatus(resultRows.find(row => row?.MessageId === messageId) || resultRows[0])
+  return normalizeEmailStatus(resultRows.find(row => row?.MessageId === messageId))
 }
 
 module.exports = {

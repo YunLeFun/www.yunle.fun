@@ -43,6 +43,13 @@ describe('account lifecycle notifier config', () => {
 })
 
 describe('tencent Cloud SES delivery', () => {
+  it.each([{ entries: [] }, { entries: [{ MessageId: 'other', SendStatus: 0, DeliverStatus: 1 }] }])('只接受本封邮件的投递回执 %j', async ({ entries }) => {
+    const client = { GetSendEmailStatus: async () => ({ EmailStatusList: entries }) }
+    await expect(getTencentEmailStatus(client, { messageId: 'expected', submittedAt: 1700000000000 }))
+      .resolves
+      .toMatchObject({ state: 'submitted', deliverTime: null })
+  })
+
   it('使用审核模板发送事务邮件且明确关闭退订', async () => {
     const client = {
       SendEmail: vi.fn(async () => ({ MessageId: 'message-1', RequestId: 'request-1' })),
