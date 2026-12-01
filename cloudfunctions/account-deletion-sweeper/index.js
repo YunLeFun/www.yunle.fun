@@ -53,6 +53,7 @@ exports.main = async function main(_event, context = {}) {
   const accountApi = createAccountApi(app)
   const now = Date.now()
   const result = await runAccountMaintenance({
+    deletionWriter: process.env.ACCOUNT_DELETION_WRITER,
     expireRestrictions: () => accountApi.expireRestrictions(),
     sweepDeletions: () => sweepDueAccountDeletions({
       store: createStore(database),
