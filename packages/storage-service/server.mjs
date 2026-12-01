@@ -1,0 +1,66 @@
+import { readFileSync } from 'node:fs'
+import process from 'node:process'
+import { setTimeout as delay } from 'node:timers/promises'
+import pg from 'pg'
+import { createIdentity } from './auth.mjs'
+import { drainDeletion } from './postgres.mjs'
+import { createProviders } from './providers.mjs'
+import { createFileServer } from './service.mjs'
+
+async function main() {
+  const env = process.env
+  const gc = process.argv[2] === '--gc'
+  if (process.argv.length !== (gc ? 3 : 2))
+    throw new Error('Unknown storage service mode')
+  if (!env.PGHOST || !env.PGDATABASE || !env.PGUSER)
+    throw new Error('Configure the file service database and role')
+  const loopback = ['127.0.0.1', 'localhost', '::1'].includes(env.PGHOST)
+  const ssl = loopback && !env.PGSSLROOTCERT ? false : { ca: env.PGSSLROOTCERT ? readFileSync(env.PGSSLROOTCERT, 'utf8') : undefined, rejectUnauthorized: true }
+  const pool = new pg.Pool({ host: env.PGHOST, ssl, max: gc ? 2 : 12, connectionTimeoutMillis: 3500, application_name: gc ? 'storage-gc' : 'storage-api' })
+  const role = gc ? 'file_service_gc' : 'file_service_api'
+  const { rows: [identity] } = await pool.query(`SELECT NOT rolsuper AND NOT rolbypassrls AND pg_has_role(current_user,$1,'member')
+    AND NOT pg_has_role(current_user,(SELECT relowner FROM pg_class WHERE oid='file_service.files'::regclass),'member') AS limited
+    FROM pg_roles WHERE rolname = current_user`, [role])
+  if (!identity?.limited)
+    throw new Error('Expected a dedicated non-owner storage role')
+  const uploadTtl = 600
+  const { stores, check } = createProviders({ privateBucket: env.PRIVATE_COS_BUCKET, assetBucket: env.ASSET_PRIVATE_COS_BUCKET, region: env.PRIVATE_COS_REGION, sessionFile: env.COS_SESSION_FILE, uploadTtl })
+  await check()
+  const shutdown = new AbortController()
+  let server
+  function stop() {
+    shutdown.abort()
+    server?.close()
+  }
+  process.once('SIGINT', stop)
+  process.once('SIGTERM', stop)
+  if (gc) {
+    while (!shutdown.signal.aborted) {
+      try {
+        if (!await drainDeletion(pool, stores))
+          await delay(1000)
+      }
+      catch {
+        process.stderr.write('File cleanup will retry.\n')
+        await delay(3000)
+      }
+    }
+  }
+  else {
+    const driveToken = env.DRIVE_STORAGE_INTERNAL_TOKEN
+    const resumeToken = env.WEB_RESUME_STORAGE_INTERNAL_TOKEN
+    const identity = createIdentity({ issuer: env.AUTH_ISSUER, audience: env.STORAGE_AUDIENCE, clients: (env.STORAGE_CLIENT_IDS || '').split(',').map(c => c.trim()), statusUrl: env.AUTH_STATUS_URL, statusSecret: env.AUTH_STATUS_SECRET, driveToken, resumeToken })
+    server = createFileServer({ pool, identity, providers: stores, uploadTtl, driveToken, resumeToken, webOrigins: (env.STORAGE_WEB_ORIGINS || '').split(',').map(o => o.trim()).filter(Boolean) })
+    await new Promise((resolve, reject) => {
+      server.once('error', reject)
+      server.once('close', resolve)
+      server.listen(Number(env.PORT || 8080), env.HOST || '0.0.0.0')
+    })
+  }
+  await pool.end()
+}
+
+main().catch(() => {
+  process.stderr.write('File service startup or shutdown failed.\n')
+  process.exitCode = 1
+})

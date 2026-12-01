@@ -98,10 +98,15 @@ async function dispatch(event, deps = {}) {
     throw new Error('数据库能力不可用')
   if (!userId)
     throw new Error('请先登录')
-  await assertActiveAccountForUid(deps.callAccountApi, {
-    serviceToken: deps.serviceToken ?? process.env.ACCOUNT_API_INTERNAL_TOKEN ?? '',
-    userId,
-  })
+  if (deps.assertActiveAccount) {
+    await deps.assertActiveAccount(userId)
+  }
+  else {
+    await assertActiveAccountForUid(deps.callAccountApi, {
+      serviceToken: deps.serviceToken ?? process.env.ACCOUNT_API_INTERNAL_TOKEN ?? '',
+      userId,
+    })
+  }
 
   switch (action) {
     case 'getStorageQuota':

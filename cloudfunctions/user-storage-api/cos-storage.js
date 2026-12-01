@@ -146,7 +146,9 @@ function createPrivateCosStorage(options = {}) {
   async function createSignedUrl({ contentType = '', disposition = '', method, storageKey, ttlSeconds }) {
     const key = assertPrivateStorageKey(storageKey)
     const normalizedContentType = normalizeContentType(contentType)
-    const Headers = normalizedContentType ? { 'Content-Type': normalizedContentType } : undefined
+    const Headers = normalizedContentType ? { 'Content-Type': normalizedContentType } : {}
+    if (options.immutableUploads && method === 'PUT')
+      Headers['x-cos-forbid-overwrite'] = 'true'
     const result = await callCos(getCosClient(), 'getObjectUrl', {
       Bucket: bucket,
       Region: region,
@@ -154,13 +156,13 @@ function createPrivateCosStorage(options = {}) {
       Method: method,
       Sign: true,
       Expires: ttlSeconds,
-      ...(Headers ? { Headers } : {}),
+      ...(Object.keys(Headers).length ? { Headers } : {}),
       ...(disposition ? { Query: { 'response-content-disposition': disposition === 'attachment' ? 'attachment; filename="asset"' : 'inline' } } : {}),
     })
     return {
       url: assertSignedHttpsUrl(result.Url),
       expiresAt: now() + ttlSeconds * 1000,
-      ...(Headers ? { headers: Headers } : {}),
+      ...(Object.keys(Headers).length ? { headers: Headers } : {}),
     }
   }
 
@@ -222,14 +224,25 @@ function createPrivateCosStorage(options = {}) {
       const acceptedKey = assertPrivateStorageKey(`${sourceKey}.accepted`)
       if (!expected || !expected.etag || !Number.isSafeInteger(expected.sizeBytes) || expected.sizeBytes < 1 || expected.sizeBytes > MAX_ASSET_BYTES)
         throw new Error('素材原图验收参数无效')
-      await callCos(getCosClient(), 'putObjectCopy', {
-        Bucket: bucket,
-        Region: region,
-        Key: acceptedKey,
-        CopySource: `${bucket}.cos.${region}.myqcloud.com/${encodeURIComponent(sourceKey)}`,
-        CopySourceIfMatch: expected.etag,
-        MetadataDirective: 'Copy',
-      })
+      const immutable = options.immutableUploads === true
+      const encodedKey = immutable ? sourceKey.split('/').map(encodeURIComponent).join('/') : encodeURIComponent(sourceKey)
+      try {
+        await callCos(getCosClient(), 'putObjectCopy', {
+          Bucket: bucket,
+          Region: region,
+          Key: acceptedKey,
+          CopySource: `${bucket}.cos.${region}.myqcloud.com/${encodedKey}`,
+          CopySourceIfMatch: expected.etag,
+          MetadataDirective: immutable ? 'Replaced' : 'Copy',
+          ...(immutable ? { ContentType: expected.contentType, Headers: { 'x-cos-forbid-overwrite': 'true' } } : {}),
+        })
+      }
+      catch (error) {
+        // A previous copy can survive a rolled-back database transaction.
+        // Reuse it only after the full type, size, image and SHA-256 checks.
+        if (!immutable || error.statusCode !== 409 || error.code !== 'FileAlreadyExists')
+          throw error
+      }
       try {
         const accepted = await this.headObject(acceptedKey)
         if (!accepted.etag || accepted.sizeBytes !== expected.sizeBytes || accepted.contentType !== expected.contentType)

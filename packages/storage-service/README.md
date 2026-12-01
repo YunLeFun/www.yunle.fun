@@ -1,0 +1,42 @@
+# 自托管文件服务
+
+`POST /v1/storage` 接受现有 user-storage-api 的 JSON action，返回相同的业务数据结构。入口覆盖配额、文件列表、上传预留、确认、下载和删除。Drive 与 Web Resume 原有的应用委托和文件类型限制继续生效。调用方收到上传链接后，使用返回的 method 和全部 headers 执行 PUT，然后用同一个 reservationId 确认。调用方如需在首个预留响应丢失时重试，应自行生成并复用 reservationId。省略时由 PostgreSQL 18 生成 UUIDv7。
+
+## 部署
+
+从仓库根目录构建镜像。
+
+```sh
+docker build -f packages/storage-service/Dockerfile -t yunlefun/storage-service:local .
+```
+
+1. 准备独立 PostgreSQL 18 数据库，撤销 PUBLIC 的 CONNECT 权限。在空库用有建角色权限的迁移身份执行 `psql -X -v ON_ERROR_STOP=1 -f packages/storage-service/schema.sql`。分别给 API 与清理进程创建有 CONNECT 权限的 LOGIN 角色，授予 `file_service_api` 或 `file_service_gc`。两个运行身份都使用 NOSUPERUSER、NOBYPASSRLS，且各自独立于数据库和表的所有者。
+2. 从 YunLeFun/api 的 `deploy/migration/file-catalog/source.mjs --export` 把完整快照经受保护的标准输入管道交给本包的 `node seed.mjs`。导出端需要 Node 26 和已获授权的源环境。导入端使用 schema 所有者连接。数据包括私有文件元数据、配额、会员与原 UID，避免把快照写到终端或 CI 日志。导入会复核校验和、条数、身份和每个用户的已用及预留字节。同一快照可重复提交。不同快照需要独立空库重新核对。服务初始为 shadow。
+3. 启动 API 的 `node server.mjs` 和独立清理进程的 `node server.mjs --gc`。传入各自的数据库与 COS 运行身份。API 默认监听 8080。先经内网调用，再按验收批次开放客户端。数据库远程连接校验证书和主机身份。
+4. 给自托管授权服务登记文件资源的 audience、`files:read`、`files:write` 和各客户端的准确回调地址。使用 Drive 或 Web Resume 服务端委托时，还须使 `drive-storage` 或 `web-resume-storage` 能在账号服务查询对应用户状态。
+
+| 配置                                                                        | 用途                                                                                                                                                    |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PGHOST、PGPORT、PGDATABASE、PGUSER、PGPASSWORD 或 PGPASSFILE、PGSSLROOTCERT | 应用专属数据库、运行角色和信任的 CA                                                                                                                     |
+| PRIVATE_COS_BUCKET、PRIVATE_COS_REGION                                      | 独立私有用户文件桶及其地域                                                                                                                              |
+| ASSET_PRIVATE_COS_BUCKET                                                    | 同地域的独立私有素材桶，启用 Drive 时配置                                                                                                               |
+| COS_SESSION_FILE                                                            | 只读挂载的临时凭据 JSON，字段为 TmpSecretId、TmpSecretKey、Token、ExpiredTime（Unix 秒）。签发方在到期前原子替换文件，预留有效期须超过上传链接的 600 秒 |
+| AUTH_ISSUER、STORAGE_AUDIENCE、STORAGE_CLIENT_IDS                           | EdDSA 签发方、文件资源 audience、准入的 OAuth client ID（逗号分隔）                                                                                     |
+| AUTH_STATUS_URL、AUTH_STATUS_SECRET                                         | 内部账号状态端点及 Bearer 密钥。每次按原 UID 和 client ID 核对                                                                                          |
+| DRIVE_STORAGE_INTERNAL_TOKEN、WEB_RESUME_STORAGE_INTERNAL_TOKEN             | 各自应用持有的独立服务端密钥，至少 32 字节                                                                                                              |
+| STORAGE_WEB_ORIGINS                                                         | 浏览器来源白名单，按逗号分隔                                                                                                                            |
+| HOST、PORT                                                                  | API 监听地址及端口                                                                                                                                      |
+
+桶保持私有且未启用版本控制，桶策略和对象 ACL 也须保持私有。运行身份读取桶 ACL 与版本配置；API 仅需在各自允许的 `user-storage/` 范围读取和写入对象，清理进程持有对应范围的删除权限。配置浏览器 PUT 所需的 CORS 来源、Content-Type 和 x-cos-forbid-overwrite 请求头。上传链接签名包含禁止覆盖条件。素材确认时校验源 ETag，复制到不可由客户端上传的键，再校验内容类型、文件头、尺寸与 SHA-256。核对重试、删除及回退时须保留相关对象备份。
+
+## 切换与回退
+
+shadow 可供鉴权读取，计算中产生的预留过期或配额变更在请求结束时回滚。新写入收到 503，清理进程暂停。切换前冻结旧写入，包括后台任务和此前签发的上传链接，取最终快照、核对独立对象、校验会员有效期及配额，并完成数据库与对象恢复。把动态会员更新接入同一数据库，验证真实客户端传全部签名头、下载旧对象、权限拒绝与来源策略。Drive 共享授权和 Web Resume 回收站定时任务由各自业务单独迁移。
+
+单一写入方就绪后，由所有者执行 `UPDATE file_service.control SET mode='writer' WHERE singleton` 并切流。切换会等待在途文件事务与清理操作。文件和配额在同一事务内更新，删除操作提交后入队，签名 PUT 到期后再次回收。轮询删除队列中超过重试窗口的任务并核查对应 COS 权限。
+
+回退先停止客户端新写入，由所有者将 mode 更新为 shadow，等待在途写入结束。保护数据库转储、独立对象及切换以来的变更。按事务核对 `file_service.changes` 中的前后值，将已提交的文件、对象及配额变化回补旧系统，保留历史配额文档的 legacyQuotaId 映射。核验对象字节和每位用户的已用与预留余额后，才能恢复旧写入。恢复数据库时先断开两个进程，在隔离库恢复并置为 shadow，再进行应用验证。
+
+## 验证
+
+`bash packages/storage-service/trial.sh` 在临时 PostgreSQL 18 容器中运行 HTTP、受限角色、对象清理、并发配额及恢复测试。默认使用合成数据和内存对象存储。可通过标准输入传完整快照并加 `--snapshot`，或配置测试授权的私有 COS 并加 `--live-cos`。真实 COS 演练使用随机合成 UID，在同一测试桶中执行普通文件、简历和 Drive 委托，只清理本次生成的确切对象键。演练身份签发器与账号状态端点均为本地测试实例。
