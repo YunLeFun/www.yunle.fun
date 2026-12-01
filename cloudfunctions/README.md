@@ -8,25 +8,25 @@
 
 ## 云函数列表
 
-| 云函数                            | 用途                                                                                        | 调用方式              | 超时 |
-| --------------------------------- | ------------------------------------------------------------------------------------------- | --------------------- | ---- |
-| `wxpay-order`                     | 创建支付订单（会员 / 云币充值）+ 查询订单 + 对账自愈                                        | SDK `callFunction`    | 30s  |
-| `wxpay-notify`                    | 接收微信支付异步回调通知                                                                    | HTTP 访问服务         | 10s  |
-| `reward-claim-ops`                | 每 5 分钟结束到期领取活动、恢复未知入账、清理限流窗口并投递运营告警 Outbox                  | 定时触发（私有）      | 30s  |
-| `account-deletion-sweeper`        | 每小时完成已满 30 天冷静期的业务清理并删除 CloudBase Auth 身份                              | 定时触发（私有）      | 30s  |
-| `account-lifecycle-notifier`      | 每 5 分钟通过腾讯云 SES 处理注销申请、提醒、完成、延迟及运维事务邮件，并轮询实际投递状态    | 定时触发（私有）      | 30s  |
-| `user-storage-api`                | 通用用户云空间：共享 quota / 上传预留 / 确认 / 文件索引 / 下载 / 删除 / app-kind policy     | SDK `callFunction`    | 10s  |
-| `iap-order`                       | Apple 内购（IAP）凭据校验 + 权益发放                                                        | SDK `callFunction`    | 30s  |
-| `appstore-notify`                 | 接收 App Store Server Notifications V2（退款 / 撤销自动处理）                               | HTTP 访问服务         | 30s  |
-| `sso-registry-admin`              | 管理 SSO Client Registry 草稿、审批、签名快照、release intent、回滚与审计                   | 管理面调用（私有）    | 30s  |
-| `sso-registry-release-dispatcher` | 用仓库级 GitHub App 有界重试发布 outbox，触发受检 generated 静态发布 CI                     | timer，禁止直接调用   | 30s  |
-| `desktop-auth`                    | 桌面 / 本地应用登录授权（设备授权码 + Ed25519 离线 entitlement）                            | SDK + HTTP 双入口     | 10s  |
-| `shortlink-resolve`               | 短链只读解析：按 `(domain, slug)` 读 `short_links` 返回跳转目标，供 EdgeOne 跳转函数回源    | HTTP 访问服务         | 10s  |
-| `shortlink-stat`                  | 短链点击统计：接收 EdgeOne 跳转函数上报，分片 CAS 累加到 `shortlink_stats`；admin 经 SDK 读 | HTTP（写）+ SDK（读） | 10s  |
-| `sso-ticket`                      | 签发/消费绑定 origin+nonce 的一次性 SSO 授权码，并在同源 HTTPS 响应中铸 CloudBase ticket    | SDK + HTTP 双入口     | 10s  |
-| `sso-security-sweeper`            | 清理过期 SSO 授权码审计记录与持久化限流窗口；不持有签票私钥                                 | timer，禁止直接调用   | 30s  |
-| `session-security-sweeper`        | 将到期的 Drive/CMS opaque session 置为 expired，并清理超过 90 天的终态记录                  | timer，禁止直接调用   | 30s  |
-| `github-api`                      | 多用户 GitHub App 仓库连接 / 列举 / 校验（含私有仓库），短期 installation token 不落库      | SDK + HTTP 双入口     | 10s  |
+| 云函数                            | 用途                                                                                     | 调用方式              | 超时 |
+| --------------------------------- | ---------------------------------------------------------------------------------------- | --------------------- | ---- |
+| `wxpay-order`                     | 创建支付订单（会员 / 云币充值）+ 查询订单 + 对账自愈                                     | SDK `callFunction`    | 30s  |
+| `wxpay-notify`                    | 接收微信支付异步回调通知                                                                 | HTTP 访问服务         | 10s  |
+| `reward-claim-ops`                | 每 5 分钟结束到期领取活动、恢复未知入账、清理限流窗口并投递运营告警 Outbox               | 定时触发（私有）      | 30s  |
+| `account-deletion-sweeper`        | 每小时完成已满 30 天冷静期的业务清理并删除 CloudBase Auth 身份                           | 定时触发（私有）      | 30s  |
+| `account-lifecycle-notifier`      | 每 5 分钟通过腾讯云 SES 处理注销申请、提醒、完成、延迟及运维事务邮件，并轮询实际投递状态 | 定时触发（私有）      | 30s  |
+| `user-storage-api`                | 通用用户云空间：共享 quota / 上传预留 / 确认 / 文件索引 / 下载 / 删除 / app-kind policy  | SDK `callFunction`    | 10s  |
+| `iap-order`                       | Apple 内购（IAP）凭据校验 + 权益发放                                                     | SDK `callFunction`    | 30s  |
+| `appstore-notify`                 | 接收 App Store Server Notifications V2（退款 / 撤销自动处理）                            | HTTP 访问服务         | 30s  |
+| `sso-registry-admin`              | 管理 SSO Client Registry 草稿、审批、签名快照、release intent、回滚与审计                | 管理面调用（私有）    | 30s  |
+| `sso-registry-release-dispatcher` | 用仓库级 GitHub App 有界重试发布 outbox，触发受检 generated 静态发布 CI                  | timer，禁止直接调用   | 30s  |
+| `desktop-auth`                    | 桌面 / 本地应用登录授权（设备授权码 + Ed25519 离线 entitlement）                         | SDK + HTTP 双入口     | 10s  |
+| `shortlink-resolve`               | 旧 SDK / HTTP 短链解析，通过自托管 API 返回公开跳转字段                                  | HTTP 访问服务         | 10s  |
+| `shortlink-stat`                  | 旧 SDK / HTTP 点击上报和 SDK 读数，通过自托管 API 访问                                   | HTTP（写）+ SDK（读） | 10s  |
+| `sso-ticket`                      | 签发/消费绑定 origin+nonce 的一次性 SSO 授权码，并在同源 HTTPS 响应中铸 CloudBase ticket | SDK + HTTP 双入口     | 10s  |
+| `sso-security-sweeper`            | 清理过期 SSO 授权码审计记录与持久化限流窗口；不持有签票私钥                              | timer，禁止直接调用   | 30s  |
+| `session-security-sweeper`        | 将到期的 Drive/CMS opaque session 置为 expired，并清理超过 90 天的终态记录               | timer，禁止直接调用   | 30s  |
+| `github-api`                      | 多用户 GitHub App 仓库连接 / 列举 / 校验（含私有仓库），短期 installation token 不落库   | SDK + HTTP 双入口     | 10s  |
 
 > 云币 + 跨应用会员的整体设计见 [`docs/coin-and-membership.md`](../docs/coin-and-membership.md)。
 > 本仓支付函数共享同一份 `lib/`：权威源在 `cloudfunctions/wxpay-order/lib`，`pnpm sync:wxpay-lib` 同步到
@@ -37,7 +37,7 @@
 
 ## 环境变量配置
 
-在 [CloudBase 控制台 - 云函数](https://tcb.cloud.tencent.com/dev?envId=yunlefun-8g7ybcxc7345c490#/scf) 中，点击对应云函数进入详情页，在「函数配置」中设置环境变量。（`shortlink-resolve` / `shortlink-stat` 无需环境变量。）
+在 [CloudBase 控制台 - 云函数](https://tcb.cloud.tencent.com/dev?envId=yunlefun-8g7ybcxc7345c490#/scf) 中，点击对应云函数进入详情页，在「函数配置」中设置环境变量。短链统计兼容函数需要 `SHORTLINK_STATS_SECRET`，与自托管回源服务的只读统计令牌一致。该凭据用于 SDK 的 `getClicks` 调用。
 
 ### wxpay-order 环境变量
 
@@ -266,14 +266,14 @@ dispatcher 是 `aclRule.invoke=false` 的每 2 分钟 Event Function，只领取
 
 下列函数通过 CloudBase「HTTP 访问服务」对外暴露 HTTPS 端点供外部系统回调；其余函数只经 SDK `callFunction` 调用，无公网入口。
 
-| 函数                | 默认端点                                                                                                                               | 配置到                                                                        |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `wxpay-notify`      | `https://<envId>.service.tcloudbase.com/wxpay-notify`                                                                                  | 微信支付商户平台回调地址（即 `WX_NOTIFY_URL`）                                |
-| `appstore-notify`   | `https://<envId>.service.tcloudbase.com/appstore-notify`                                                                               | App Store Connect → App Store Server Notifications（V2，生产与沙盒各配一次）  |
-| `desktop-auth`      | `https://api.yunle.fun/desktop-auth`（设备侧 HTTP 入口，详见 [`docs/desktop-sso-integration.md`](../docs/desktop-sso-integration.md)） | 桌面客户端                                                                    |
-| `shortlink-resolve` | `https://<envId>.service.tcloudbase.com/shortlink-resolve`                                                                             | EdgeOne 短链跳转边缘函数（KV 未命中回源），配为其 `RESOLVE_ENDPOINT` 环境变量 |
-| `sso-ticket`        | `https://api.yunle.fun/sso-ticket`                                                                                                     | 第一方 SSO 一次性授权码兑换（精确 Origin CORS、no-store）                     |
-| `github-api`        | `https://api.yunle.fun/github-api`                                                                                                     | GitHub App 设置 → Callback URL（安装回调；函数把任意 GET 当回调处理）         |
+| 函数                | 默认端点                                                                                                                               | 配置到                                                                       |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `wxpay-notify`      | `https://<envId>.service.tcloudbase.com/wxpay-notify`                                                                                  | 微信支付商户平台回调地址（即 `WX_NOTIFY_URL`）                               |
+| `appstore-notify`   | `https://<envId>.service.tcloudbase.com/appstore-notify`                                                                               | App Store Connect → App Store Server Notifications（V2，生产与沙盒各配一次） |
+| `desktop-auth`      | `https://api.yunle.fun/desktop-auth`（设备侧 HTTP 入口，详见 [`docs/desktop-sso-integration.md`](../docs/desktop-sso-integration.md)） | 桌面客户端                                                                   |
+| `shortlink-resolve` | `https://<envId>.service.tcloudbase.com/shortlink-resolve`                                                                             | 保留旧 HTTP 地址；EdgeOne 默认直连自托管解析端点                             |
+| `sso-ticket`        | `https://api.yunle.fun/sso-ticket`                                                                                                     | 第一方 SSO 一次性授权码兑换（精确 Origin CORS、no-store）                    |
+| `github-api`        | `https://api.yunle.fun/github-api`                                                                                                     | GitHub App 设置 → Callback URL（安装回调；函数把任意 GET 当回调处理）        |
 
 > 当前环境 `<envId>` = `yunlefun-8g7ybcxc7345c490`。这些函数的 HTTP 路径绑定在网关的**通配域名 `*`** 上，因此在所有已接入域名都可达：默认域名 `https://<envId>.service.tcloudbase.com`，以及自定义域名 `api.yunle.fun` / `tcb.yunle.fun` / `tcb.api.yunle.fun`（如 `https://api.yunle.fun/desktop-auth`）。
 >
@@ -849,45 +849,9 @@ join `user_profiles`）。通知是异步可拉取的，**不走 WebSocket**。�
 { userId（接收者）, type, actorId, read, createdAt, readAt? }
 ```
 
-### 短链：short_links（需新建）
+### 短链规则和点击分片
 
-短链跳转规则，由 admin 控制面（`/shortlinks` 页）CRUD 维护，是跳转的**源真相**；`shortlink-resolve`
-按 `(domain, slug)` 读取，EdgeOne 边缘函数缓存到 KV 后 302。上线前在控制台**新建集合并配置索引**：
-
-| 集合          | 索引名            | 字段                     | 唯一性 |
-| ------------- | ----------------- | ------------------------ | ------ |
-| `short_links` | `idx_domain_slug` | `domain` ASC, `slug` ASC | 唯一   |
-| `short_links` | `idx_updatedAt`   | `updatedAt` DESC         | 非唯一 |
-
-> ⚠️ `idx_domain_slug` 必须**唯一**：同一域名下 slug 不可重复（不同域名可同名），也是 `shortlink-resolve`
-> 与 admin upsert 唯一性校验的依据。`idx_updatedAt` 服务后台列表按更新时间倒序分页。
-
-```text
-// short_links（一条短链）
-{
-  domain: "u.yunle.fun",   // 绑定域名（host），与 slug 组成唯一键
-  slug: "abc",              // 路径，对应 https://{domain}/{slug}
-  target: "https://…",      // 跳转目标（http/https 绝对地址）
-  enabled: true,            // 停用后跳转函数返回未找到
-  expireAt: 0,              // 过期时间戳(ms)，缺省/0 = 永不过期
-  clicks: 0,                // 点击数（Phase 3 计数接入前恒为 0）
-  createdBy: "yunyoujun",
-  createdAt, updatedAt
-}
-```
-
-安全规则：**ADMINONLY**（仅 admin 管理端 SDK 与 `shortlink-resolve` 云函数读写），前端不直读。
-
-### 短链统计：shortlink_stats（需新建）
-
-`shortlink-stat` 接收 EdgeOne 跳转函数上报，按 `(domain, slug)` 分片累加点击数；admin 控制面经 SDK
-读取时按同一组字段聚合分片。上线前在控制台**新建集合并配置索引**：
-
-| 集合              | 索引名            | 字段                     | 唯一性 |
-| ----------------- | ----------------- | ------------------------ | ------ |
-| `shortlink_stats` | `idx_domain_slug` | `domain` ASC, `slug` ASC | 非唯一 |
-
-安全规则：**ADMINONLY**（仅 `shortlink-stat` 云函数读写），前端不直读。
+生产交接前保留 `short_links` 与 `shortlink_stats` 的文档、原 ID、索引和 ADMINONLY 规则，供末次导入、统计追平及回退使用。交接后的两个兼容函数直接调用 `shortlinks-api.yunle.fun`。规则与增量点击存入广州 PostgreSQL。新客户端应直连自托管服务。部署兼容函数前，确认自托管服务已开放写入，并为 `shortlink-stat` 配置独立的逐路由统计读取令牌。旧 HTTP 和函数名入口仍接受原有的参数，公开响应仅含业务字段。[交接与回退说明](https://github.com/YunLeFun/api/tree/main/services/shortlinks)
 
 ### GitHub 安装映射：github_installations（需新建）
 
