@@ -1,0 +1,10 @@
+{
+  "name": "@yunlefun/lifecycle-notifier",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "pg": "catalog:",
+    "tencentcloud-sdk-nodejs-ses": "catalog:"
+  }
+}
