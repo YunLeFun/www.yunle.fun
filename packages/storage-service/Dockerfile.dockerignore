@@ -11,7 +11,7 @@
 !packages/storage-service/package.json
 !packages/storage-service/*.mjs
 packages/storage-service/trial.mjs
-!packages/storage-service/schema.sql
+!packages/storage-service/*.sql
 !cloudfunctions/
 !cloudfunctions/user-storage-api/
 !cloudfunctions/user-storage-api/package.json

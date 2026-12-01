@@ -2,8 +2,19 @@
 begin;
 create schema file_service;
 revoke all on schema file_service from public;
-create role file_service_api nologin;
-create role file_service_gc nologin;
+-- These roles are either dedicated managed logins or groups granted to separate logins.
+do $$
+begin
+  if (select count(*) from pg_catalog.pg_roles where rolname in ('file_service_api','file_service_gc')
+      and not (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb or rolreplication)) <> 2
+    or pg_has_role('file_service_api','file_service_gc','member')
+    or pg_has_role('file_service_gc','file_service_api','member')
+    or pg_has_role('file_service_api',current_user,'member')
+    or pg_has_role('file_service_gc',current_user,'member') then
+    raise exception 'The file service requires two separate unprivileged runtime roles';
+  end if;
+end;
+$$;
 grant usage on schema file_service to file_service_api, file_service_gc;
 
 create table file_service.quotas (
