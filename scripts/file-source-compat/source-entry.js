@@ -52,5 +52,9 @@ exports.main = async (event, context) => {
     }
     await admitSourceStorage(db, mode)
   }
+  if (event?.action === 'downloadStorageFile' || (event?.operation === 'downloadStorageFile'
+    && ['invokeForDriveAsset', 'invokeForWebResume'].includes(event?.action))) {
+    return require('./download-index').main(event, context)
+  }
   return original.main(event, context)
 }
