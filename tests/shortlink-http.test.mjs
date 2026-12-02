@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { test } from 'node:test'
-import { createShortlinkHttp } from './server.mjs'
+import { it, vi } from 'vitest'
+import { createShortlinkHttp } from '../packages/shortlink-http/server.mjs'
 
-test('the public gateway preserves resolver and write-only statistics contracts', async (t) => {
+it('the public gateway preserves resolver and write-only statistics contracts', async ({ onTestFinished }) => {
   const request = globalThis.fetch
   const calls = []
   const target = { found: true, target: 'https://example.org/', enabled: true, expireAt: 0, redirectType: 302 }
-  t.mock.method(globalThis, 'fetch', async (url, options) => {
+  onTestFinished(() => vi.unstubAllGlobals())
+  vi.stubGlobal('fetch', async (url, options) => {
     const body = JSON.parse(options.body)
     calls.push([new URL(url).pathname, body])
     if (body.slug === 'offline')
@@ -17,7 +18,7 @@ test('the public gateway preserves resolver and write-only statistics contracts'
   const server = createShortlinkHttp(['*.yunle.fun'])
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
-  t.after(() => new Promise(resolve => server.close(resolve)))
+  onTestFinished(() => new Promise(resolve => server.close(resolve)))
   const get = (path, options) => request(`http://127.0.0.1:${server.address().port}/${path}`, options)
   const known = 'https://u.yunle.fun'
   const result = await get('shortlink-resolve/legacy?slug=One&host=Example.org', { method: 'POST', body: '{"slug":"two"}', headers: { origin: known } })
