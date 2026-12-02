@@ -217,6 +217,33 @@ async function findTxByRef(db, { userId, refId, type }) {
   return Array.isArray(data) && data.length > 0 ? data[0] : null
 }
 
+/** Post prechecked credits to one wallet within the caller's transaction. */
+async function writeCoinCredits(walletRef, wallet, userId, entries, now) {
+  assertWalletOwner(wallet, userId)
+  let balance = walletBalance(wallet)
+  const rows = entries.map(({ ref, amount, ...fields }) => {
+    if (!Number.isSafeInteger(amount) || amount <= 0)
+      throw new Error('云币入账金额必须为正整数')
+    balance += amount
+    if (!Number.isSafeInteger(balance))
+      throw new Error('云币入账余额超过安全范围')
+    return { ref, data: coinTxData({ ...fields, userId, amount, balanceAfter: balance, now }) }
+  })
+  if (!rows.length)
+    throw new Error('云币入账缺少流水')
+  const version = walletVersion(wallet) + rows.length
+  if (!Number.isSafeInteger(version))
+    throw new Error('云币钱包版本超过安全范围')
+  const change = { balance, version, updatedAt: now }
+  if (wallet)
+    await updateTransactionDoc(walletRef, change)
+  else
+    await setTransactionDoc(walletRef, { ...change, userId, reserved: 0, createdAt: now })
+  for (const { ref, data } of rows)
+    await setTransactionDoc(ref, data)
+  return balance
+}
+
 /**
  * 云币入账（充值 / 退款补偿 / 活动赠送）。
  *
@@ -263,36 +290,10 @@ async function creditCoin(db, { userId, appId, amount, type = 'recharge', refId,
 
       const walletRef = transaction.collection(WALLET_COLLECTION).doc(walletId)
       const current = await readTransactionDoc(walletRef)
-      assertWalletOwner(current, userId)
-      const newBalance = walletBalance(current) + amount
-      if (current) {
-        await updateTransactionDoc(walletRef, {
-          balance: newBalance,
-          version: walletVersion(current) + 1,
-          updatedAt: now,
-        })
-      }
-      else {
-        await setTransactionDoc(walletRef, {
-          userId,
-          balance: newBalance,
-          reserved: 0,
-          version: 1,
-          createdAt: now,
-          updatedAt: now,
-        })
-      }
-      await setTransactionDoc(txRef, coinTxData({
-        userId,
-        appId,
-        type,
-        amount,
-        balanceAfter: newBalance,
-        refId,
-        meta,
-        now,
-      }))
-      outcome = { balance: newBalance }
+      const balance = await writeCoinCredits(walletRef, current, userId, [
+        { ref: txRef, appId, type, amount, refId, meta },
+      ], now)
+      outcome = { balance }
       return outcome
     })
   }
@@ -791,6 +792,14 @@ module.exports = {
   COIN_TX_COLLECTION,
   COIN_RESERVATIONS_COLLECTION,
   WALLET_MAX_RETRY,
+  assertCoinTxMatch,
+  assertWalletOwner,
+  coinTxDocId,
+  setTransactionDoc,
+  stableDocId,
+  walletBalance,
+  walletDocId,
+  writeCoinCredits,
   getWallet,
   getBalance,
   findTxByRef,
