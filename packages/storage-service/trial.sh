@@ -29,3 +29,11 @@ for db in storage_trial restored_files; do
   if [[ "$db" == storage_trial ]]; then expected=$digest; else [[ "$digest" == "$expected" ]]; fi
 done
 echo 'Restored file rows, UUIDs, quotas, memberships, writer fence, deletion queue and journal match.'
+
+docker exec "$name" createdb -U postgres storage_replay
+replay=$(node packages/storage-service/replay-trial.mjs prepare)
+docker exec "$name" createdb -U postgres restored_replay
+docker exec "$name" sh -ec 'set -o pipefail; pg_dump -U postgres -Fc storage_replay | pg_restore -U postgres --exit-on-error -d restored_replay'
+recovered=$(node packages/storage-service/replay-trial.mjs restored)
+[[ "$replay" =~ ^[0-9a-f]{64}$ && "$recovered" == "$replay" ]]
+echo 'Restored transaction groups, raw legacy keys, quota images, digest and failed export retries match.'

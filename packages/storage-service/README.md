@@ -43,6 +43,24 @@ shadow 可供鉴权读取，计算中产生的预留过期或配额变更在请�
 
 回退先停止客户端新写入，由所有者将 mode 更新为 shadow，等待在途写入结束。保护数据库转储、独立对象及切换以来的变更。按事务核对 `file_service.changes` 中的前后值，将已提交的文件、对象及配额变化回补旧系统，保留历史配额文档的 legacyQuotaId 映射。核验对象字节和每位用户的已用与预留余额后，才能恢复旧写入。恢复数据库时先断开两个进程，在隔离库恢复并置为 shadow，再进行应用验证。
 
+### 导出旧系统回放包
+
+保留切写时导入广州的完整 `source.mjs --export` 原始快照和上海冻结时的 BSON 类型归档。需要回退时，将广州文件库置为 shadow 并保护数据库转储、COS 对象和未完成的回收任务。使用上海 `file-source-fence.py inspect` 返回的当前控制记录核对冻结代，确认该代的旧调用及签名上传准入已排空。以能读取全部文件、配额及变更日志的数据库所有者连接广州，配置与导入时相同的 PG 环境变量。
+
+```sh
+umask 077
+out=$(mktemp ./file-replay.json.XXXXXXXX)
+if ! node packages/storage-service/replay-export.mjs --gate frozen-gate.json < frozen-source.json > "$out"; then
+  rm -f "$out"
+  exit 1
+fi
+printf '%s\n' "$out"
+```
+
+导出器持有写方切换锁并核对基线摘要。从原始文件、配额出发，按原事务应用每条 before/after 记录，核对全部最终文档、每个原 UID 的已用与预留字节。历史配额的 `_id` 从 `legacyQuotaId` 还原；文件的原业务键保留。归档记录源租户、冻结代、基线摘要、最终两集合摘要、各个事务和待处置的对象队列。PostgreSQL 事务号和日志序号以十进制字符串保存；已回滚事务可能留下序号空档。文件与配额集合按原业务键的 UTF-8 字节排序，对象字段递归排序后生成 SHA-256。
+
+恢复后，用同一份基线和冻结代再次导出并比对整个包的 `sha256`。上海应用回放前再次读取当前冻结代，先在隔离副本核对 CAS、原始 BSON 类型和对象字节。消费端按 `transactions` 顺序在单个事务内应用该组全部变更，以原始文档前像和持久回执确认重试；未改字段保留 BSON 类型。最后核对两集合的 `finalDigest`、对象内容和 `pendingDeletions`，再恢复旧写方。
+
 ## 验证
 
 `bash packages/storage-service/trial.sh` 在临时 PostgreSQL 18 容器中运行 HTTP、受限角色、对象清理、并发配额及恢复测试。默认使用合成数据和内存对象存储。可通过标准输入传完整快照并加 `--snapshot`，或配置测试授权的私有 COS 并加 `--live-cos`。真实 COS 演练使用随机合成 UID，在同一测试桶中执行普通文件、简历和 Drive 委托，只清理本次生成的确切对象键。分别通过 COS_SESSION_FILE 和 COS_GC_SESSION_FILE 配置 API 与清理身份的临时凭据。演练身份签发器与账号状态端点均为本地测试实例。
