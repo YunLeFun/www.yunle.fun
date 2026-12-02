@@ -10,13 +10,41 @@ ORIGINAL = '55c0ba46ed9c4003f609727b309e690f4474c488a416025382820accd7a852d4'
 MANIFEST = 'b4b623b28f17c5e9181aed932c573be6775a6b49121f165e078e01059356d21f'
 SOURCE = Path(__file__).resolve().parents[1] / 'cloudfunctions' / 'user-storage-api'
 COMPAT = Path(__file__).resolve().parent / 'file-source-compat'
-WRAPPER = ('source-entry.js', 'source-fence.js')
+WRAPPER = ('source-entry.js', 'source-fence.js', 'download-locator.js')
 PROJECTIONS = ('membership-authority.js', 'delegate-status.js', 'internal.js', 'account-access.js', 'lib/membership.js')
 
 
-def additions(projections=SOURCE):
+def replace_once(source, before, after):
+    if source.count(before) != 1:
+        raise ValueError('Legacy download integration point changed')
+    return source.replace(before, after)
+
+
+def download_modules(z):
+    # Only download requests load these additional modules. All legacy archive
+    # entries are retained verbatim, including the active SDK router and signer.
+    index = replace_once(z.read('index.js'), b"require('./router')", b"require('./download-router')")
+    router = replace_once(z.read('router.js'), b"require('./storage')", b"require('./download-storage')")
+    begin = b"      const getStorage = delegatedDriveAsset ? getAssetStorage : getPrivateStorage\n      return await downloadStorageFile("
+    router = replace_once(router, begin, b"      return await downloadStorageFile(")
+    options = b'''          downloadFile: storageKey => getStorage().getObject(storageKey),
+          createDownloadUrl: (storageKey, disposition) => disposition
+            ? getStorage().createDownloadUrl(storageKey, disposition)
+            : getStorage().createDownloadUrl(storageKey),'''
+    router = replace_once(router, options, b'''          resolveDownloadStorage: (file, ownerPrefix, scopePrefix) => require('./download-locator').downloadAccess(file, {
+            userId, ownerPrefix, scopePrefix, delegatedDriveAsset, delegatedWebResume, getPrivateStorage, getAssetStorage,
+          }),''')
+    storage = replace_once(z.read('storage.js'), b"  let downloadUrl = ''", b"""  const ownerPrefix = 'user-storage/' + sanitizePathSegment(userId, 'user') + '/'
+  const scopePrefix = makeStorageKey({ userId, appId: file.appId, reservationId: file.reservationId, fileName: 'x' }).slice(0, -1)
+  options = options.resolveDownloadStorage(file, ownerPrefix, scopePrefix)
+  let downloadUrl = ''""")
+    return {'download-index.js': index, 'download-router.js': router, 'download-storage.js': storage}
+
+
+def additions(z, projections=SOURCE):
     files = {name: (COMPAT / name).read_bytes() for name in WRAPPER}
     files.update({'quota-read/' + name: (projections / name).read_bytes() for name in PROJECTIONS})
+    files.update(download_modules(z))
     return files
 
 
@@ -31,8 +59,8 @@ def manifest(z, names):
 
 
 def verify_compat(data, projections=SOURCE):
-    files = additions(projections)
     with ZipFile(io.BytesIO(data)) as z:
+        files = additions(z, projections)
         names = z.namelist()
         if len(names) != len(set(names)):
             raise ValueError('Duplicate package filenames')
@@ -44,11 +72,11 @@ def verify_compat(data, projections=SOURCE):
 
 
 def build(source, projections=SOURCE):
-    files = additions(projections)
     if hashlib.sha256(source).hexdigest() != ORIGINAL:
         raise ValueError('Unexpected pre-migration archive')
     packet = io.BytesIO(source)
     with ZipFile(packet, 'a') as z:
+        files = additions(z, projections)
         if set(z.namelist()) & set(files):
             raise ValueError('Compatibility entry already present')
         for name, content in files.items():
