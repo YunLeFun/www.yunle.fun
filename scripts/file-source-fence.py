@@ -113,6 +113,10 @@ def update(gate, fields):
             total = receipt.get('total')
             require(receipt.get('status') == 'verified' and isinstance(total, str) and total.isascii()
                     and total.isdigit() and receipt.get('completed') == total, 'File replay is incomplete')
+        resume = gate.get('resumeReplay')
+        expected['resumeReplay'] = {'$eq': resume}
+        if resume is not None:
+            require(isinstance(resume, dict) and resume.get('status') == 'verified', 'Resume directory replay is incomplete')
     command('UPDATE', {'update': TABLE, 'updates': [{'q': expected, 'u': {'$set': fields}, 'upsert': False, 'multi': False}]})
     after = read_state()
     require(after is not None and all(after.get(k) == v for k, v in fields.items()), 'Gate changed concurrently')

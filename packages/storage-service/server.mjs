@@ -55,7 +55,7 @@ async function main() {
       shanghai: membershipReader('shanghai', env.STORAGE_MEMBERSHIP_SHANGHAI_URL, env.STORAGE_MEMBERSHIP_SHANGHAI_TOKEN),
       native: membershipReader('native', env.STORAGE_MEMBERSHIP_NATIVE_URL, env.STORAGE_MEMBERSHIP_NATIVE_TOKEN),
     }
-    server = createFileServer({ pool, identity, membershipReaders, providers: stores, uploadTtl, driveToken, resumeToken, webOrigins: (env.STORAGE_WEB_ORIGINS || '').split(',').map(o => o.trim()).filter(Boolean) })
+    server = createFileServer({ pool, identity, membershipReaders, providers: stores, uploadTtl, driveToken, resumeToken, directoryToken: env.WEB_RESUME_DIRECTORY_TOKEN, resumeWriterToken: env.WEB_RESUME_STORAGE_WRITER_TOKEN, driveWriterToken: env.DRIVE_STORAGE_WRITER_TOKEN, webOrigins: (env.STORAGE_WEB_ORIGINS || '').split(',').map(o => o.trim()).filter(Boolean) })
     await new Promise((resolve, reject) => {
       server.once('error', reject)
       server.once('close', resolve)

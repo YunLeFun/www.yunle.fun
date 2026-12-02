@@ -1,10 +1,18 @@
 import { Buffer } from 'node:buffer'
 import { createServer } from 'node:http'
+import delegation from '../../cloudfunctions/user-storage-api/internal.js'
 import router from '../../cloudfunctions/user-storage-api/router.js'
 import { HttpError } from './auth.mjs'
 import { withOwner } from './postgres.mjs'
+import { resumeDirectory } from './resume-directory.mjs'
 
-export function createFileServer({ pool, identity, providers, membershipReaders, uploadTtl, driveToken, resumeToken, webOrigins = [] }) {
+export function createFileServer({ pool, identity, providers, membershipReaders, uploadTtl, driveToken, resumeToken, directoryToken, resumeWriterToken, driveWriterToken, webOrigins = [] }) {
+  const credentials = [driveToken, resumeToken, directoryToken, resumeWriterToken, driveWriterToken].filter(Boolean)
+  if (new Set(credentials).size !== credentials.length || credentials.some(v => typeof v !== 'string' || v.length < 32)
+    || ((directoryToken || resumeWriterToken) && !resumeToken) || (driveWriterToken && !driveToken)) {
+    throw new Error('Configure separate directory and delegated file credentials')
+  }
+  const reads = new Set(['getStorageQuota', 'listStorageFiles', 'downloadStorageFile'])
   function profileForFile(file) {
     const preferred = file?.kind === 'asset' ? 'asset' : 'private'
     if (file?.storageBucket) {
@@ -28,10 +36,11 @@ export function createFileServer({ pool, identity, providers, membershipReaders,
       res.end(JSON.stringify(body))
     }
     try {
-      if (req.url !== '/v1/storage')
+      const directory = req.url === '/v1/resume-documents'
+      if (!directory && req.url !== '/v1/storage')
         throw new HttpError(404, '未找到此入口')
       if (req.headers.origin) {
-        if (!webOrigins.includes(req.headers.origin))
+        if (directory || !webOrigins.includes(req.headers.origin))
           throw new HttpError(403, '此来源未获授权')
         res.setHeader('access-control-allow-origin', req.headers.origin)
         res.setHeader('vary', 'Origin')
@@ -61,8 +70,27 @@ export function createFileServer({ pool, identity, providers, membershipReaders,
       }
       if (!input || typeof input !== 'object' || Array.isArray(input) || typeof input.action !== 'string')
         throw new HttpError(400, '文件操作无效')
-      const uid = await identity(input, req.headers.authorization)
+      if (directory) {
+        if (input.action !== 'resumeDirectory' || !input.request || typeof input.request !== 'object')
+          throw new HttpError(400, 'Invalid resume directory request')
+        if (!delegation.tokensMatch(input.serviceToken, directoryToken))
+          throw new HttpError(403, 'Invalid resume directory delegation')
+        const uid = await identity({ action: 'invokeForWebResume', appId: 'web-resume', operation: 'getStorageQuota', userId: input.userId, serviceToken: resumeToken })
+        const result = await withOwner(pool, uid, (_db, client) => resumeDirectory(client, uid, input.request), { write: input.request.op === 'commit' })
+        return send(200, result)
+      }
       const delegated = ['invokeForDriveAsset', 'invokeForWebResume'].includes(input.action)
+      if (delegated) {
+        const drive = input.action === 'invokeForDriveAsset'
+        if (delegation.tokensMatch(input.serviceToken, drive ? driveWriterToken : resumeWriterToken)) {
+          // Authentication and the legacy router also bind app, operation and subject.
+          input.serviceToken = drive ? driveToken : resumeToken
+        }
+        else if (!reads.has(input.operation)) {
+          throw new HttpError(403, 'A delegated file writer credential is required')
+        }
+      }
+      const uid = await identity(input, req.headers.authorization)
       const operation = delegated ? input.operation : input.action
       const write = ['reserveStorageUpload', 'finalizeStorageUpload', 'renameStorageFile', 'deleteStorageFile'].includes(operation)
       const result = await withOwner(pool, uid, async (db) => {

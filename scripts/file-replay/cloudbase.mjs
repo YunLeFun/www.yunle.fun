@@ -12,7 +12,8 @@ import { capture, control, gateId, names, replay, tenant } from './source.mjs'
 const requireSdk = createRequire(new URL('../../cloudfunctions/user-storage-api/package.json', import.meta.url))
 const stringify = JSON.stringify
 
-export function cloudStore(db) {
+export function cloudStore(db, collections = names, marker = 'fileReplay') {
+  assert.ok((collections === names && marker === 'fileReplay') || (collections.length === 1 && collections[0] === 'web_resume_documents' && marker === 'resumeReplay'))
   async function transact(write, fn) {
     const transaction = await db.startTransaction()
     let finished = false
@@ -21,7 +22,7 @@ export function cloudStore(db) {
       const transactionId = transaction.getTransactionId()
       assert.ok(typeof transactionId === 'string' && transactionId, 'Missing source transaction')
       async function send(action, collectionName, params) {
-        assert.ok([control, ...names].includes(collectionName), 'Unexpected source collection')
+        assert.ok([control, ...collections].includes(collectionName), 'Unexpected source collection')
         const answer = await transport.send(`database.${action}`, { collectionName, transactionId, ...params })
         if (answer.code)
           throw Object.assign(new Error('CloudBase transaction operation failed'), { code: answer.code })
@@ -50,7 +51,7 @@ export function cloudStore(db) {
           }
         },
         async change(name, key, old, next) {
-          assert.ok(write && names.includes(name))
+          assert.ok(write && collections.includes(name))
           const target = { query: stringify({ _id: key }), queryType: 'DOC', multi: false }
           if (old === null) {
             const r = await send('insertDocument', name, { data: [stringify(next)] })
@@ -72,7 +73,7 @@ export function cloudStore(db) {
             query: stringify({ _id: gateId }),
             queryType: 'DOC',
             multi: false,
-            data: stringify({ $set: { fileReplay: receipt } }),
+            data: stringify({ $set: { [marker]: receipt } }),
             merge: true,
             upsert: false,
           })
@@ -94,14 +95,14 @@ export function cloudStore(db) {
   return { read: cb => transact(false, cb), write: cb => transact(true, cb) }
 }
 
-function connection() {
+export function connection(collections = names, marker = 'fileReplay') {
   // The operator CLI shares the function's server SDK. The public file service
   // has no CloudBase SDK dependency or access to this credential file.
   const sdk = requireSdk('@cloudbase/node-sdk')
   const profile = process.env.FILE_REPLAY_CAM_FILE || join(homedir(), '.tccli', 'default.credential')
   const { secretId, secretKey, token } = JSON.parse(readFileSync(profile))
   assert.ok(secretId && secretKey && token, 'Expected a short-lived CAM credential')
-  return cloudStore(sdk.init({ env: tenant, region: 'ap-shanghai', secretId, secretKey, sessionToken: token }).database())
+  return cloudStore(sdk.init({ env: tenant, region: 'ap-shanghai', secretId, secretKey, sessionToken: token }).database(), collections, marker)
 }
 
 async function main() {

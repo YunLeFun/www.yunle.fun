@@ -114,7 +114,7 @@ export async function withOwner(pool, uid, operation, { uploadTtl = 600, write =
         }
       },
     }
-    const result = await operation(db)
+    const result = await operation(db, client)
     await client.query(writer ? 'COMMIT' : 'ROLLBACK')
     return result
   }
