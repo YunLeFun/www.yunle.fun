@@ -103,6 +103,16 @@ def function_config(check_archive=False):
 
 def update(gate, fields):
     expected = {'_id': RECORD, 'protocol': 1, 'generation': gate['generation'], 'mode': gate['mode']}
+    if fields.get('mode') == 'open':
+        receipt = gate.get('fileReplay')
+        # Match the observed receipt even when absent. A newly started rollback
+        # must conflict with this transition before the legacy writer can reopen.
+        expected['fileReplay'] = {'$eq': receipt}
+        if receipt is not None:
+            require(isinstance(receipt, dict), 'Invalid file replay receipt')
+            total = receipt.get('total')
+            require(receipt.get('status') == 'verified' and isinstance(total, str) and total.isascii()
+                    and total.isdigit() and receipt.get('completed') == total, 'File replay is incomplete')
     command('UPDATE', {'update': TABLE, 'updates': [{'q': expected, 'u': {'$set': fields}, 'upsert': False, 'multi': False}]})
     after = read_state()
     require(after is not None and all(after.get(k) == v for k, v in fields.items()), 'Gate changed concurrently')
