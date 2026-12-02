@@ -7,6 +7,8 @@ import subprocess
 import sys
 import time
 from decimal import Decimal
+from pathlib import Path
+from ssl import create_default_context
 from urllib.request import urlopen
 from uuid import UUID, uuid4
 from file_source_package import verify_compat
@@ -85,7 +87,11 @@ def function_config(check_archive=False):
         require(fn['Handler'] == 'source-entry.main' and cfg['guard'] == 'required', 'Legacy function must use required admission')
         address = cloud('scf', 'GetFunctionAddress', **target)
         require(address['Url'].startswith('https://'), 'SCF package URL requires HTTPS')
-        with urlopen(address['Url'], timeout=30) as r:
+        tls = create_default_context()
+        system_roots = Path('/etc/ssl/cert.pem')
+        if system_roots.is_file():
+            tls.load_verify_locations(cafile=str(system_roots))
+        with urlopen(address['Url'], timeout=30, context=tls) as r:
             contents = r.read(64_000_001)
         require(len(contents) <= 64_000_000, 'Function package exceeds size limit')
         digest = hashlib.sha256(contents).hexdigest()
