@@ -9,7 +9,7 @@ import pg from 'pg'
 
 const groups = ['quotas', 'files', 'memberships']
 
-function validate(envelope) {
+export function validateSnapshot(envelope) {
   const { snapshot, sha256, tenant, counts, format } = envelope
   assert.equal(format, 1)
   assert.equal(tenant, 'yunlefun-8g7ybcxc7345c490')
@@ -40,6 +40,9 @@ async function insertSnapshot(client, docs, fileIds) {
     await client.query('INSERT INTO file_service.files (id,source_doc) VALUES (coalesce($1::uuid,uuidv7()),$2)', [fileIds.get(f._id), f])
   for (const m of docs.memberships)
     await client.query('INSERT INTO file_service.memberships (owner_uid,source_doc) VALUES($1,$2)', [m._id, m])
+}
+
+export async function reconcileQuotas(client) {
   const { rows: [check] } = await client.query(`SELECT NOT EXISTS (
     SELECT 1 FROM file_service.quotas q LEFT JOIN file_service.files f USING (owner_uid)
     GROUP BY q.owner_uid,q.source_doc HAVING (q.source_doc->>'usedBytes')::bigint <>
@@ -72,7 +75,7 @@ async function inspectTarget(client, docs, sourceDigest, envelope) {
 // Passing refresh='plan' rehearses the replacement and rolls the transaction back.
 // A digest from that rehearsal binds apply to the complete old target and final source.
 export async function seed(client, envelope, refresh) {
-  const docs = validate(envelope)
+  const docs = validateSnapshot(envelope)
   if (refresh !== undefined && refresh !== 'plan')
     assert.match(refresh, /^[a-f0-9]{64}$/)
   await client.query('BEGIN')
@@ -113,6 +116,7 @@ export async function seed(client, envelope, refresh) {
       assert.ok(state.empty, 'File tables must be empty')
     }
     await insertSnapshot(client, docs, fileIds)
+    await reconcileQuotas(client)
     const after = await inspectTarget(client, docs, envelope.sha256, envelope)
     assert.ok(after.matches, 'Full destination readback differs from the source')
     for (const [key, id] of fileIds) {
