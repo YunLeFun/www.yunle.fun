@@ -1,10 +1,10 @@
 import { assertPrivateStorageKey } from '../../cloudfunctions/user-storage-api/cos-storage.js'
 import { UploadRejected } from '../../cloudfunctions/user-storage-api/storage.js'
+import { membershipCollection } from './membership.mjs'
 
 const tables = new Map([
   ['user_storage_files', 'file_service.files'],
   ['user_storage_quotas', 'file_service.quotas'],
-  ['user_memberships', 'file_service.memberships'],
 ])
 
 // The shared storage state machine uses equality selectors, one sort and one page.
@@ -68,15 +68,15 @@ function storageCollection(client, name, uid) {
   }
 }
 
-async function writerMode(client) {
+async function loadControl(client) {
   await client.query('SELECT pg_advisory_xact_lock_shared(842709, 1)')
-  const { rows: [control] } = await client.query('SELECT mode FROM file_service.control WHERE singleton')
+  const { rows: [control] } = await client.query('SELECT mode,membership_source FROM file_service.control WHERE singleton')
   if (!control)
     throw Object.assign(new Error('File snapshot unavailable'), { code: 'FILE_NOT_READY' })
-  return control.mode === 'writer'
+  return control
 }
 
-export async function withOwner(pool, uid, operation, { uploadTtl = 600, write = false, profileForFile } = {}) {
+export async function withOwner(pool, uid, operation, { uploadTtl = 600, write = false, profileForFile, membershipReaders } = {}) {
   if (typeof uid !== 'string' || !uid || uid !== uid.trim())
     throw new Error('Invalid storage subject')
   const client = await pool.connect()
@@ -85,16 +85,19 @@ export async function withOwner(pool, uid, operation, { uploadTtl = 600, write =
   try {
     await client.query('BEGIN')
     await client.query('SET LOCAL lock_timeout = \'5s\'')
-    writer = await writerMode(client)
+    const control = await loadControl(client)
+    writer = control.mode === 'writer'
     if (write && !writer)
       throw Object.assign(new Error('File writes are fenced'), { code: 'FILE_NOT_WRITER' })
     await client.query('SELECT set_config(\'yunlefun.file_uid\', $1, true), pg_advisory_xact_lock(hashtextextended($1, 761218))', [uid])
+    const membership = membershipCollection(client, uid, control.membership_source, membershipReaders)
     const db = {
+      quotaNow: control.membership_source !== 'snapshot' ? Date.now : undefined,
       async newReservationId() {
         const { rows: [row] } = await client.query('SELECT uuidv7()::text AS id')
         return row.id
       },
-      collection: name => storageCollection(client, name, uid),
+      collection: name => name === 'user_memberships' ? membership : storageCollection(client, name, uid),
       async enqueue(profile, key) {
         assertPrivateStorageKey(key)
         await client.query(`INSERT INTO file_service.object_deletions (profile, object_key, owner_uid, retain_until)
@@ -135,7 +138,7 @@ export async function drainDeletion(pool, stores) {
   let broken = false
   try {
     await client.query('BEGIN')
-    if (!await writerMode(client)) {
+    if ((await loadControl(client)).mode !== 'writer') {
       await client.query('ROLLBACK')
       return false
     }

@@ -347,7 +347,7 @@ async function syncUserStorageQuota(db, { userId, now = Date.now() }) {
       readMembership(db, uid),
     ])
     const existing = normalizeQuotaDoc(existingRaw)
-    const fields = computeQuotaFields(existing, membership, now)
+    const fields = computeQuotaFields(existing, membership, db.quotaNow ? Math.max(now, db.quotaNow()) : now)
 
     if (!existing) {
       try {
@@ -425,7 +425,7 @@ async function syncUserStorageQuota(db, { userId, now = Date.now() }) {
   ])
   const existing = normalizeQuotaDoc(existingRaw)
   if (existing) {
-    const fields = computeQuotaFields(existing, membership, now)
+    const fields = computeQuotaFields(existing, membership, db.quotaNow ? Math.max(now, db.quotaNow()) : now)
     const normalized = {
       ...existing,
       _id: uid,
