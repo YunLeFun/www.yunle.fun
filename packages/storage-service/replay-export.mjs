@@ -170,7 +170,9 @@ export async function exportReplay(db, baseline, gate) {
     }
     assert.ok(isDeepStrictEqual(finalCollections(expected), target), 'Journal differs from frozen target')
     await reconcileQuotas(db)
-    const { rows: pending } = await db.query('SELECT profile,object_key AS key,owner_uid AS uid,retain_until FROM file_service.object_deletions ORDER BY profile COLLATE "C",object_key COLLATE "C"')
+    const { rows: pending } = await db.query(`SELECT profile,object_key AS key,owner_uid AS uid,
+      to_char(retain_until AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "retainUntil"
+      FROM file_service.object_deletions ORDER BY profile COLLATE "C",object_key COLLATE "C"`)
     const packet = {
       format: 1,
       tenant,
@@ -178,7 +180,7 @@ export async function exportReplay(db, baseline, gate) {
       sourceDigest: baseline.sha256,
       transactions,
       finalDigest: replayDigest(target),
-      pendingDeletions: pending.map(r => ({ profile: r.profile, key: r.key, uid: r.uid, retainUntil: r.retain_until.toISOString() })),
+      pendingDeletions: pending,
     }
     const envelope = { packet, sha256: replayDigest(packet) }
     validateReplay(envelope)

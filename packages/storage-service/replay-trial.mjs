@@ -24,9 +24,10 @@ const db = new pg.Client({ ...options, database })
 
 async function fixture() {
   await db.query(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'))
+  await db.query(readFileSync(new URL('./membership-authority.sql', import.meta.url), 'utf8'))
   await seed(db, baseline)
   await db.query('SELECT setval(\'file_service.changes_seq_seq\',9007199254740994)')
-  await db.query('UPDATE file_service.control SET mode=\'writer\'')
+  await db.query('UPDATE file_service.control SET membership_source=\'shanghai\',mode=\'writer\'')
   await assert.rejects(exportReplay(db, baseline, gate), /Frozen target/)
   const other = new pg.Client({ ...options, database })
   await other.connect()
@@ -41,7 +42,7 @@ async function fixture() {
   await db.query('BEGIN')
   await db.query('UPDATE file_service.files SET source_doc=source_doc || \'{"fileName":"rolled back"}\'')
   await db.query('ROLLBACK')
-  await db.query('INSERT INTO file_service.object_deletions(profile,object_key,owner_uid,retain_until) VALUES (\'private\',$1,$2,\'2026-01-01T00:00:00Z\')', [`user-storage/${uid}/saier/legacy-FILE/stale`, uid])
+  await db.query('INSERT INTO file_service.object_deletions(profile,object_key,owner_uid,retain_until) VALUES (\'private\',$1,$2,\'2026-01-01T00:00:00.123456Z\')', [`user-storage/${uid}/saier/legacy-FILE/stale`, uid])
   await db.query('UPDATE file_service.control SET mode=\'shadow\'')
 }
 
@@ -65,6 +66,7 @@ async function main() {
     assert.ok(BigInt(first.changes[0].seq) > BigInt(Number.MAX_SAFE_INTEGER))
     assert.ok(BigInt(second.changes[0].seq) < BigInt(first.changes[1].seq))
     assert.equal(packet.pendingDeletions[0].uid, uid)
+    assert.equal(packet.pendingDeletions[0].retainUntil, '2026-01-01T00:00:00.123456Z')
     assert.equal(packet.finalDigest, replayDigest({ user_storage_files: [first.changes[0].after], user_storage_quotas: [second.changes[0].after, first.changes[1].after] }))
     await assert.rejects(exportReplay(db, baseline, { ...gate, expiredGeneration: null }), /frozen and drained/)
     const damaged = structuredClone(output)
@@ -98,7 +100,8 @@ async function main() {
   finally { await db.end() }
 }
 
-main().catch(() => {
-  process.stderr.write('File journal replay or recovery trial failed.\n')
+main().catch((error) => {
+  const frame = error.stack?.split('\n').find(line => line.match(/replay-(?:trial|export)\.mjs:\d+/))?.match(/replay-(?:trial|export)\.mjs:\d+/)?.[0]
+  process.stderr.write(`File journal replay or recovery trial failed (${error.code || error.name}, ${frame || 'dependency'}).\n`)
   process.exitCode = 1
 })
