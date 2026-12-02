@@ -406,3 +406,11 @@ async function deductCoin(db, { userId, appId, amount, bizId, meta }) {
 
 上线时先发布 `account-api` 再发布官网。默认 1:10 为本次实现的初始业务参数，上线前按实际运营规则核定；
 旧后端不支持兑换 action 时，前端会显示服务暂不可用，余额和明细仍可查看。
+
+## 微信订单的广州预备入口
+
+官网会员和云币共用 `usePaymentFlow`。默认继续调用上海 `wxpay-order.createOrder`。广州预备入口需在服务端配置专用 `WX_DELEGATED_CHECKOUT_TOKEN`、固定 HTTPS 地址 `WX_DELEGATED_CHECKOUT_URL`（路径 `/internal/payments/wechat/checkout`）及逗号分隔的原 UID 名单 `WX_DELEGATED_CHECKOUT_UIDS`。发布支持新动作的函数、确认链路和渠道回调后，再启用官网公开布尔配置 `NUXT_PUBLIC_ENABLE_WECHAT_CHECKOUT_ROUTING=true`。令牌仅由云函数持有。
+
+符合条件的浏览器在支付前先调用只读动作 `selectOrderWriter`。服务器使用登录 UID、账号状态和测试身份分类决定写方。Native 或具有 SDK 来源 IP 的 H5 订单可以选广州；JSAPI 使用上海已绑定当前微信应用的身份，旧客户端继续使用上海。官网在首次提交前按账号、商品和支付流程保存写方、UUIDv4 和服务端按认证 UID 与意图键派生的广州商户单号。跨标签页通过 Web Locks 串行选择；缺少 Web Locks 的浏览器继续上海流程。
+
+保存广州意图后，创建只调用 `createDelegatedOrder`。超时、预付未决、关闭弹窗、刷新或关闭网站开关后，重试仍使用原意图键。已分配的 `YGZ` 商户单号经原有 `queryOrder` 入口向广州核对原 UID。撤回新增准入时清空 UID 名单，保留广州查单通道和专用凭据，直到所有旧意图完成核对。财务写入栅栏、真实商户回调和资金交接按发布批次单独核验。

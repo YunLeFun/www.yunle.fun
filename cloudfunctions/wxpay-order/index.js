@@ -18,6 +18,7 @@ const crypto = require('node:crypto')
 const process = require('node:process')
 const cloudbase = require('@cloudbase/node-sdk')
 const { assertActiveAccountForUid } = require('./account-access')
+const { GUANGZHOU_ORDER, canCreate, checkoutConfig, createDelegatedOrder, delegatedCheckout, delegatedOrderNo, trustedClientIp } = require('./delegated-checkout')
 
 const { generateNonceStr, generateOutTradeNo } = require('./lib/crypto')
 const { generateJsapiPayParams } = require('./lib/jsapi')
@@ -105,11 +106,18 @@ function getCallerUid() {
     const auth = app.auth()
     const info = auth.getUserInfo()
     const uid = info?.uid || ''
-    return ANON_UIDS.has(uid) ? '' : uid
+    return info?.isAnonymous || ANON_UIDS.has(uid) ? '' : uid
   }
   catch {
     return ''
   }
+}
+
+function trustedPayerOpenid(cfg, uid) {
+  const info = app.auth().getUserInfo()
+  if (info?.uid !== uid || info.appId !== cfg.appId || !info.openId)
+    throw new Error('JSAPI 支付需要当前账号绑定本应用的微信身份')
+  return info.openId
 }
 
 function nowSeconds() {
@@ -195,17 +203,16 @@ const DEFAULT_APP_ID = 'yunle'
  */
 function resolveOrderPlan(rawEvent) {
   // 缺省 appId 归属主站，兼容历史调用
-  const event = { ...rawEvent, appId: rawEvent.appId || DEFAULT_APP_ID }
+  const event = { ...rawEvent, appId: rawEvent.appId || DEFAULT_APP_ID, wxOpenid: undefined }
   const orderType = event.orderType || 'membership'
 
   if (orderType === 'membership') {
-    const { appId, level, billingCycle, payType, wxOpenid } = assertMembershipOrderInput(event)
+    const { appId, level, billingCycle, payType } = assertMembershipOrderInput(event)
     const amount = getMembershipAmount(level, billingCycle)
     return {
       orderType,
       appId,
       payType,
-      wxOpenid,
       amount,
       description: `云乐坊 ${level} 会员 - ${billingCycle === 'month' ? '月付' : '年付'}`,
       // 落库字段（含旧 planId 以兼容现有 user_memberships 读取）
@@ -214,7 +221,7 @@ function resolveOrderPlan(rawEvent) {
   }
 
   if (orderType === 'recharge_coin') {
-    const { appId, packId, coin, payType, wxOpenid } = assertRechargeCoinInput(event)
+    const { appId, packId, coin, payType } = assertRechargeCoinInput(event)
     // 预设套餐走 getCoinPack（含汇率守恒校验）；自定义数量走 getCustomCoinPlan（含范围校验）。
     // 两条路径金额均由服务端计算，绝不信任前端传入的金额。
     const pack = packId ? getCoinPack(packId) : getCustomCoinPlan(coin)
@@ -222,7 +229,6 @@ function resolveOrderPlan(rawEvent) {
       orderType,
       appId,
       payType,
-      wxOpenid,
       amount: pack.amount,
       description: `云乐坊 云币充值 ${pack.coin} 云币`,
       orderFields: { appId, orderType, packId: packId || 'custom', coinAmount: pack.coin },
@@ -238,10 +244,23 @@ async function handleCreateOrder(event) {
     throw new Error('请先登录后再下单')
   await assertActiveAccount(uid)
 
-  const { payType, wxOpenid, amount, description, orderFields } = resolveOrderPlan(event)
-  const outTradeNo = generateOutTradeNo()
+  const plan = resolveOrderPlan(event)
+  const { payType, amount, description, orderFields } = plan
   const classification = await classifySyntheticOrderAccount(db, uid)
   assertSyntheticOrderAllowed(classification)
+  const clientIp = payType === 'h5' ? trustedClientIp(app) : ''
+  if (event.action === 'selectOrderWriter') {
+    if (classification.synthetic || !canCreate(uid, payType, clientIp))
+      return { writer: 'shanghai' }
+    checkoutConfig()
+    return { writer: 'guangzhou', outTradeNo: delegatedOrderNo(uid, event.requestId) }
+  }
+  if (event.action === 'createDelegatedOrder') {
+    if (classification.synthetic)
+      throw new Error('测试身份不允许使用广州支付')
+    return createDelegatedOrder(uid, event.requestId, event.expectedOrder, plan, clientIp)
+  }
+  const outTradeNo = generateOutTradeNo()
   if (classification.synthetic) {
     return createSyntheticOrder(db, {
       amount,
@@ -255,6 +274,7 @@ async function handleCreateOrder(event) {
   }
 
   const cfg = loadConfig()
+  const payerOpenid = payType === 'jsapi' ? trustedPayerOpenid(cfg, uid) : undefined
   const orderParams = buildOrderParams({ cfg, amount, outTradeNo, description })
 
   // 先落 pending 订单，再向微信下单：即使后续 prepay 失败，也只是留下一条可对账关闭的废单，
@@ -277,8 +297,8 @@ async function handleCreateOrder(event) {
       cfg,
       payType,
       orderParams,
-      payerOpenid: wxOpenid,
-      clientIp: event.clientIp,
+      payerOpenid,
+      clientIp,
     })
   }
   catch (err) {
@@ -321,6 +341,7 @@ async function handleCreateTestOrder(event) {
   if (!['native', 'jsapi', 'h5'].includes(payType))
     throw new Error(`不支持的支付方式: ${payType}`)
 
+  const payerOpenid = payType === 'jsapi' ? trustedPayerOpenid(cfg, uid) : undefined
   const outTradeNo = generateOutTradeNo()
   const orderParams = buildOrderParams({
     cfg,
@@ -349,8 +370,8 @@ async function handleCreateTestOrder(event) {
       cfg,
       payType,
       orderParams,
-      payerOpenid: event.wxOpenid,
-      clientIp: event.clientIp,
+      payerOpenid,
+      clientIp: payType === 'h5' ? trustedClientIp(app) : '',
     })
   }
   catch (err) {
@@ -457,6 +478,14 @@ async function handleQueryOrder(event) {
     throw new Error('请先登录')
 
   const outTradeNo = assertOutTradeNo(event.outTradeNo)
+  if (GUANGZHOU_ORDER.test(outTradeNo)) {
+    await assertActiveAccount(uid)
+    const classification = await classifySyntheticOrderAccount(db, uid)
+    assertSyntheticOrderAllowed(classification)
+    if (classification.synthetic)
+      throw new Error('订单不存在')
+    return delegatedCheckout({ action: 'queryOrder', uid, outTradeNo })
+  }
   const order = await findOrderByOutTradeNo(db, outTradeNo)
   if (!order)
     throw new Error('订单不存在')
@@ -611,6 +640,8 @@ exports.main = async (event) => {
   const { action } = event || {}
   try {
     switch (action) {
+      case 'selectOrderWriter':
+      case 'createDelegatedOrder':
       case 'createOrder':
         return await handleCreateOrder(event)
       case 'createTestOrder':
