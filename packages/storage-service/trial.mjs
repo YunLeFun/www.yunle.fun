@@ -45,6 +45,50 @@ function listen(server) {
   })
 }
 
+async function trialRefresh(admin, input) {
+  const owner = `${uid}-refresh`
+  const quota = { _id: `${owner}-original-quota`, userId: owner, usedBytes: 0, reservedBytes: 0 }
+  const member = { _id: owner, level: 1 }
+  const file = { _id: `${owner}-kept`, reservationId: 'kept', userId: owner, status: 'expired' }
+  function packet(files, membership, q = quota) {
+    const snapshot = {
+      quotas: [...input.snapshot.quotas, q],
+      files: [...input.snapshot.files, ...files],
+      memberships: [...input.snapshot.memberships, membership],
+    }
+    const counts = Object.fromEntries(Object.entries(snapshot).map(([key, value]) => [key, value.length]))
+    return { ...input, counts, snapshot, sha256: hash(JSON.stringify(snapshot)) }
+  }
+  const first = packet([file, { ...file, _id: `${owner}-removed`, reservationId: 'gone' }], member)
+  const final = packet([{ ...file, fileName: 'updated' }, { ...file, _id: `${owner}-new`, reservationId: 'new' }], { ...member, level: 2 })
+  const fileIds = async () => new Map((await admin.query('SELECT source_id,id FROM file_service.files WHERE owner_uid=$1', [owner])).rows.map(r => [r.source_id, r.id]))
+  await seed(admin, first)
+  const originalIds = await fileIds()
+  const { plan } = await seed(admin, final, 'plan')
+  assert.match(plan, /^[a-f0-9]{64}$/)
+  assert.deepEqual(await fileIds(), originalIds)
+  await assert.rejects(seed(admin, final), /different snapshot/)
+  await assert.rejects(seed(admin, packet([{ ...file, status: 'active' }], member), 'plan'), /accounted file size/)
+  await assert.rejects(seed(admin, packet([file], member), plan), /changed since rehearsal/)
+  await assert.rejects(seed(admin, packet([file], member, { ...quota, usedBytes: 9 }), 'plan'), /quota mismatch/)
+  await admin.query('UPDATE file_service.memberships SET source_doc=$2 WHERE owner_uid=$1', [owner, { ...member, level: 3 }])
+  await assert.rejects(seed(admin, final, plan), /changed since rehearsal/)
+  await assert.rejects(seed(admin, first, 'plan'), /disagree/)
+  await admin.query('UPDATE file_service.memberships SET source_doc=$2 WHERE owner_uid=$1', [owner, member])
+  await admin.query(`INSERT INTO file_service.object_deletions(profile,object_key,owner_uid,retain_until)
+    VALUES('private',$1,$2,now())`, [`user-storage/${owner}/old`, owner])
+  await assert.rejects(seed(admin, final, plan), /pending object deletions/)
+  await admin.query('DELETE FROM file_service.object_deletions WHERE owner_uid=$1', [owner])
+  assert.equal((await seed(admin, final, plan)).refreshed, true)
+  assert.equal((await seed(admin, final, plan)).current, true)
+  const ids = await fileIds()
+  assert.equal(ids.get(file._id), originalIds.get(file._id))
+  assert.equal(ids.has(`${owner}-removed`), false)
+  assert.match(ids.get(`${owner}-new`), /^[a-f0-9]{8}-[a-f0-9]{4}-7/)
+  const { plan: reset } = await seed(admin, input, 'plan')
+  await seed(admin, input, reset)
+}
+
 async function main() {
   const live = process.argv.includes('--live-cos')
   const fromStdin = process.argv.includes('--snapshot')
@@ -128,7 +172,7 @@ async function main() {
       const snapshot = { quotas: [], files: [], memberships: [] }
       input = { format: 1, tenant: 'yunlefun-8g7ybcxc7345c490', counts: { quotas: 0, files: 0, memberships: 0 }, sha256: hash(JSON.stringify(snapshot)), snapshot }
     }
-    assert.ok(await seed(admin, input))
+    await trialRefresh(admin, input)
     assert.equal(await seed(admin, input), false)
     assert.equal((await request('getStorageQuota')).usedBytes, 0)
     assert.equal((await admin.query('SELECT count(*)::int n FROM file_service.quotas WHERE owner_uid=$1', [uid])).rows[0].n, 0)
@@ -147,6 +191,7 @@ async function main() {
     await request('reserveStorageUpload', reservation(), bearer, 503)
     assert.equal(await drainDeletion(gc, providers.stores), false)
     await admin.query('UPDATE file_service.control SET mode=\'writer\'')
+    await assert.rejects(seed(admin, input, 'plan'), /initialized shadow/)
     await request('listStorageFiles', {}, await token(uid, 'files:read', 'https://todo-api.yunle.fun'), 401)
     await request('reserveStorageUpload', reservation(), await token(uid, 'files:read'), 403)
     active = false
@@ -263,6 +308,7 @@ async function main() {
         assert.deepEqual(replay[collection].get(row.source_doc._id), row.source_doc)
     }
     await admin.query('UPDATE file_service.control SET mode=\'shadow\'')
+    await assert.rejects(seed(admin, input, 'plan'), /writer history/)
     process.stdout.write(`${JSON.stringify({ source: input.counts, liveCOS: live, activeVisible: (await request('listStorageFiles')).items.length, journalChanges: journal.length, deletedObjects: touched.size, queuedDeletes: cleaned })}\n`)
   }
   finally {

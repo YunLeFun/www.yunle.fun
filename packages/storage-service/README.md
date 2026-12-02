@@ -11,7 +11,7 @@ docker build -f packages/storage-service/Dockerfile -t yunlefun/storage-service:
 ```
 
 1. 准备独立 PostgreSQL 18 数据库，撤销 PUBLIC 的 CONNECT 权限。在托管实例控制面分别创建普通账号 `file_service_api` 和 `file_service_gc`，数据库所有者使用第三个普通账号。自行管理角色时，可由角色管理员在集群中执行一次 `roles.sql`，再给两个专用 LOGIN 分别授予对应角色。只给各自需要的账号授予文件库 CONNECT。以数据库所有者执行 `psql -X -v ON_ERROR_STOP=1 -f packages/storage-service/schema.sql`。所有者只需在本库建表，两个运行角色彼此独立，均无建库、建角色、复制、超级用户或绕过 RLS 的权限。
-2. 从 YunLeFun/api 的 `deploy/migration/file-catalog/source.mjs --export` 把完整快照经受保护的标准输入管道交给本包的 `node seed.mjs`。导出端需要 Node 26 和已获授权的源环境。导入端使用 schema 所有者连接。数据包括私有文件元数据、配额、会员与原 UID，避免把快照写到终端或 CI 日志。导入会复核校验和、条数、身份和每个用户的已用及预留字节。同一快照可重复提交。不同快照需要独立空库重新核对。服务初始为 shadow。
+2. 从 YunLeFun/api 的 `deploy/migration/file-catalog/source.mjs --export` 把完整快照经受保护的标准输入管道交给本包的 `node seed.mjs`。导出端需要 Node 26 和已获授权的源环境。导入端使用 schema 所有者连接。数据包括私有文件元数据、配额、会员与原 UID，避免把快照写到终端或 CI 日志。导入会复核校验和、条数、身份和每个用户的已用及预留字节。首次导入逐行读回核对，完成后处于 shadow 模式。同一快照可重复提交。已初始化的影子库需要刷新时，使用下文的排练与应用命令。
 3. 启动 API 的 `node server.mjs` 和独立清理进程的 `node server.mjs --gc`。传入各自的数据库与 COS 运行身份。API 默认监听 8080。先经内网调用，再按验收批次开放客户端。数据库远程连接校验证书和主机身份。
 4. 给自托管授权服务登记文件资源的 audience、`files:read`、`files:write` 和各客户端的准确回调地址。使用 Drive 或 Web Resume 服务端委托时，还须使 `drive-storage` 或 `web-resume-storage` 能在账号服务查询对应用户状态。
 
@@ -32,6 +32,12 @@ docker build -f packages/storage-service/Dockerfile -t yunlefun/storage-service:
 ## 切换与回退
 
 shadow 可供鉴权读取，计算中产生的预留过期或配额变更在请求结束时回滚。新写入收到 503，清理进程暂停。切换前冻结旧写入，包括后台任务和此前签发的上传链接，取最终快照、核对独立对象、校验会员有效期及配额，并完成数据库与对象恢复。把动态会员更新接入同一数据库，验证真实客户端传全部签名头、下载旧对象、权限拒绝与来源策略。Drive 共享授权和 Web Resume 回收站定时任务由各自业务单独迁移。
+
+最终快照变化时，先把广州影子库的最新备份恢复到隔离 PostgreSQL 18。使用相同版本的数据库和导入工具，把冻结旧写入后取得的完整快照分别管道输入以下两个命令。
+
+1. 连接隔离恢复库执行 `node seed.mjs --plan-refresh`。它在事务内替换文件、配额和会员，验证每条记录、配额合计和已有文件 UUID，随后回滚。输出的 `plan` 绑定旧库的全部业务原文、文件 UUID 和新旧来源摘要。输出 `current: true` 表示逐项验证后已与来源一致。
+2. 连接广州影子库执行 `node seed.mjs --apply-refresh <plan>`。输入与排练相同的冻结快照。若排练已返回 `current: true`，在广州执行 `--plan-refresh` 并确认也返回 `current: true`。刷新保留原文件的 UUID，只给新增文件生成 UUIDv7，同时移除源端已删除的记录。文件、配额、会员与来源摘要在同一事务内提交。重复提交相同快照会重新核对原文并返回 `current: true`。
+3. 两个命令均要求目标处于 shadow 且变更日志和对象删除队列均为空。已有写入历史时应按回退流程核对。源或目标变化导致摘要不符时，重新取备份和最终快照，回到隔离环境排练。刷新只涉及数据库元数据；按最终清单独立核对并恢复 COS 对象字节。
 
 单一写入方就绪后，由所有者执行 `UPDATE file_service.control SET mode='writer' WHERE singleton` 并切流。切换会等待在途文件事务与清理操作。文件和配额在同一事务内更新，删除操作提交后入队，签名 PUT 到期后再次回收。轮询删除队列中超过重试窗口的任务并核查对应 COS 权限。
 
