@@ -3,7 +3,7 @@ import COS from 'cos-nodejs-sdk-v5'
 import storage from '../../cloudfunctions/user-storage-api/cos-storage.js'
 
 export function createProviders({ privateBucket, assetBucket, region, sessionFile, uploadTtl = 600, downloadTtl = 300 }) {
-  if (!privateBucket || !region || !sessionFile || assetBucket === privateBucket || [privateBucket, assetBucket].some(bucket => bucket?.startsWith('7975-')))
+  if (!privateBucket || !region || !sessionFile || [privateBucket, assetBucket].some(bucket => bucket?.startsWith('7975-')))
     throw new Error('Invalid private storage profile')
   let sessionToken
   let cos
@@ -30,7 +30,7 @@ export function createProviders({ privateBucket, assetBucket, region, sessionFil
   return {
     stores: { private: provider(privateBucket), ...(assetBucket ? { asset: provider(assetBucket) } : {}) },
     async check() {
-      for (const bucket of [privateBucket, assetBucket].filter(Boolean)) {
+      for (const bucket of new Set([privateBucket, assetBucket].filter(Boolean))) {
         const target = { Bucket: bucket, Region: region }
         const { ACL, Grants } = await client(10).getBucketAcl(target)
         if (ACL !== 'private' || !Array.isArray(Grants) || Grants.some(g => g.Grantee?.URI || g.Grantee?.ID === 'qcs::cam::anyone:anyone'))

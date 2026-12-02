@@ -6,13 +6,15 @@ import { withOwner } from './postgres.mjs'
 
 export function createFileServer({ pool, identity, providers, uploadTtl, driveToken, resumeToken, webOrigins = [] }) {
   function profileForFile(file) {
+    const preferred = file?.kind === 'asset' ? 'asset' : 'private'
     if (file?.storageBucket) {
-      const profile = Object.keys(providers).find(name => providers[name].bucket === file.storageBucket && providers[name].region === file.storageRegion)
+      const profile = [preferred, ...Object.keys(providers)].find(name =>
+        providers[name]?.bucket === file.storageBucket && providers[name].region === file.storageRegion)
       if (!profile)
         throw new HttpError(503, '历史文件存储位置不可用')
       return profile
     }
-    return file?.kind === 'asset' ? 'asset' : 'private'
+    return preferred
   }
   function queuedStore(db, profile) {
     const store = providers[profile]
