@@ -41,3 +41,32 @@ python3 scripts/file-source-fence.py wait FROZEN_GENERATION
 ## 重新开放旧端
 
 先关闭广州 writer 并排空事务与对象删除任务，保存完整数据库、变更流水和对象备份。若广州曾接受写入，须把线上文件、配额及物理对象回补至旧端，逐 UID 核对，然后验证客户端能访问回补后的对象。原 `legacyQuotaId` 对应的是旧配额文档键。旧端已连续冻结且核验完成后使用当前 `FROZEN_GENERATION` 执行 `python3 scripts/file-source-fence.py reopen FROZEN_GENERATION`。恢复旧路由和原定时任务后复查业务流量。冻结期间停用准入变量或发布未带准入的旧包会绕过冻结，需重新核验、排空和取数。
+
+### 保存 BSON 基线并回补文件与配额
+
+运维命令使用 `@cloudbase/node-sdk` 的服务端事务和原始 Extended JSON 字段，沿用上海租户。使用已安装在 `cloudfunctions/user-storage-api` 的 SDK，或通过 `NODE_PATH` 指向运维工作区安装的 `@cloudbase/node-sdk@3.18.3`。默认读取本机已登录的腾讯云 CLI 临时凭据，也可由 `FILE_REPLAY_CAM_FILE` 指定受保护的临时凭据文件。使用 `tccli sts GetCallerIdentity` 刷新并核对当前会话；业务容器独立部署。
+
+切换前，在冻结并排空后保存与广州种子完全对应的类型归档，并将其与原始种子一起加密备份。程序在同一源事务内比较全部文件和配额。用户与文档键保持原字符串形式。命令的 `--probe` 模式仅读取两个集合的行数与键类型并回滚，可在冻结前验证事务入口。
+
+```sh
+umask 077
+node scripts/file-replay/cloudbase.mjs --probe
+node scripts/file-replay/cloudbase.mjs --capture FROZEN_GENERATION < frozen-source.json > typed-source.json
+```
+
+回退时先完成[广州回放包导出](../packages/storage-service/README.md#导出旧系统回放包)、备份、独立副本演练和 COS 核对。用下列命令规划变更。返回的 `digest` 绑定了 BSON 基线及广州回放包，`pending` 是尚未应用的事务数。
+
+```sh
+node scripts/file-replay/cloudbase.mjs --plan typed-source.json < replay.json
+node scripts/file-replay/cloudbase.mjs --apply typed-source.json PLAN_DIGEST < replay.json
+```
+
+应用前会逐项核对冻结代和完整源状态，包括未改业务文档。进入应用阶段后，开放旧端的命令会检查同一控制行的进度。每个广州事务都在一个上海数据库事务内比较原始 BSON 前像、应用并读回全部变更，同时记录已完成的序号。全部目标文档再次读回校验后，控制行的 `fileReplay.status` 才变为 `verified`。连接中断后以同一归档和摘要重试。若检测到类型、内容或冻结代变化，先核对对应源数据和备份。
+
+未变的数字保留原 int32、int64 或 double；原 int64 即使数值很小也保留宽度。新整数按范围选择 int32 或 int64，变更原 int32 超过其范围时提升到 int64。协议仅接受能无损投影到现有文件 API 的整数。类型归档、回放包和回执分别用于核对源 BSON、数据库变更和恢复进度。对象字节及 `pendingDeletions` 依照现有 COS 恢复流程独立验收，之后才开放旧端。
+
+上海原包按配置将普通文件读写指向 `7975-yunlefun-8g7ybcxc7345c490-1325586649`，Drive 素材使用独立桶。广州后续写入独立私桶后，按原业务类型、旧包实际使用的 provider、原键逐一比对回退对象清单。对旧端不能直接读取的新对象，从独立备份复制到旧路由的准确桶和键，读回核验大小、ETag、SHA-256。重复复制遇到同名目标时先比对完整内容。恢复旧入口之前，用旧客户端验证实际下载，保留新旧对象至回退验收结束。
+
+回退使用经核验的上海原 ZIP 及其 COS 签名器。若要发布新版函数包，先用画板、Drive、Web Resume 的真实客户端验收普通请求、旧标签页、已签 PUT 的全部请求头及成功下载；会员和账号投影也要对照当前线上行为。
+
+`bash scripts/file-replay/mongo-trial.sh` 在临时 MongoDB 副本集运行真实跨文档事务，覆盖整组回滚、提交回执丢失后的续跑、类型被改、旧端解冻、增删文档和重复执行。
