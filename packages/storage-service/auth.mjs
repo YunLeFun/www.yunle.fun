@@ -1,4 +1,6 @@
+import { randomBytes } from 'node:crypto'
 import { createRemoteJWKSet, errors, jwtVerify } from 'jose'
+import delegateStatus from '../../cloudfunctions/user-storage-api/delegate-status.js'
 import delegation from '../../cloudfunctions/user-storage-api/internal.js'
 
 const readActions = new Set(['getStorageQuota', 'listStorageFiles', 'downloadStorageFile'])
@@ -18,18 +20,26 @@ function endpoint(value) {
   return url
 }
 
-export function createIdentity({ issuer, audience, clients, statusUrl, statusSecret, driveToken, resumeToken }) {
+export function createIdentity({ issuer, audience, clients, statusUrl, statusSecret, driveToken, resumeToken, legacyDelegateStatusUrl, legacyDelegateStatusSecret }) {
   endpoint(issuer)
   endpoint(audience)
   const statusEndpoint = endpoint(statusUrl)
   if (!clients?.length || clients.some(c => !c) || !statusSecret || statusSecret.length < 32)
     throw new Error('Missing file service identity configuration')
+  const legacy = legacyDelegateStatusUrl || legacyDelegateStatusSecret
+    ? endpoint(legacyDelegateStatusUrl)
+    : undefined
+  if (legacy && (typeof legacyDelegateStatusSecret !== 'string' || legacyDelegateStatusSecret.length < 32
+    || [statusSecret, driveToken, resumeToken].includes(legacyDelegateStatusSecret))) {
+    throw new Error('Configure a separate delegate status credential')
+  }
   const jwks = createRemoteJWKSet(new URL(`${issuer}/jwks`), { timeoutDuration: 2500 })
   return async (event, authorization) => {
     let uid
     let clientId
     let operation = event.action
-    if (operation === 'invokeForDriveAsset' || operation === 'invokeForWebResume') {
+    const delegated = operation === 'invokeForDriveAsset' || operation === 'invokeForWebResume'
+    if (delegated) {
       const drive = operation === 'invokeForDriveAsset'
       try {
         const delegated = drive ? delegation.assertDriveAssetDelegation(event, driveToken) : delegation.assertWebResumeDelegation(event, resumeToken)
@@ -69,10 +79,19 @@ export function createIdentity({ issuer, audience, clients, statusUrl, statusSec
       throw new HttpError(401, '文件访问身份无效')
     let state
     try {
-      const reply = await fetch(statusEndpoint, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8500), headers: { 'content-type': 'application/json', 'authorization': `Bearer ${statusSecret}` }, body: JSON.stringify({ uid, clientId }) })
+      const legacyEndpoint = delegated ? legacy : undefined
+      const request = { uid, clientId }
+      const headers = { 'content-type': 'application/json', 'authorization': `Bearer ${legacyEndpoint ? legacyDelegateStatusSecret : statusSecret}` }
+      if (legacyEndpoint) {
+        request.nonce = randomBytes(32).toString('hex')
+        headers[delegateStatus.header] = delegateStatus.contract
+      }
+      const reply = await fetch(legacyEndpoint || statusEndpoint, { method: 'POST', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(8500), headers, body: JSON.stringify(request) })
       if (!reply.ok)
         throw new Error('Invalid account status response')
       state = await reply.json()
+      if (legacyEndpoint && (state.nonce !== request.nonce || state.tenant !== delegateStatus.tenant || state.contract !== delegateStatus.contract))
+        throw new Error('Invalid delegate status response')
       if (state.uid !== uid || state.clientId !== clientId || typeof state.active !== 'boolean')
         throw new Error('Invalid account status response')
     }

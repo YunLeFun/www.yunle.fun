@@ -9,19 +9,28 @@
 
 const process = require('node:process')
 const cloudbase = require('@cloudbase/node-sdk')
-const { isMembershipHttp, membershipHttp } = require('./membership-authority')
 const router = require('./router')
+const { sourceRead } = require('./source-reads')
 
 const app = cloudbase.init({ env: cloudbase.SYMBOL_CURRENT_ENV })
 const db = app.database()
 const callAccountApi = data => app.callFunction({ name: 'account-api', data }).then(r => r.result)
 
+function environment() {
+  const ctx = cloudbase.getCloudbaseContext()
+  return ctx.TCB_ENV || ctx.SCF_NAMESPACE
+}
+
 exports.main = async (event) => {
-  if (isMembershipHttp(event)) {
-    return membershipHttp(event, { db, secret: process.env.FILE_MEMBERSHIP_READ_TOKEN, environment() {
-      const runtime = cloudbase.getCloudbaseContext()
-      return runtime.TCB_ENV || runtime.SCF_NAMESPACE
-    } })
+  if (event?.httpMethod) {
+    return sourceRead(event, {
+      db,
+      membershipSecret: process.env.FILE_MEMBERSHIP_READ_TOKEN,
+      delegateSecret: process.env.FILE_DELEGATE_STATUS_READ_TOKEN,
+      accountToken: process.env.ACCOUNT_API_INTERNAL_TOKEN,
+      environment,
+      callAccountApi,
+    })
   }
   try {
     return await router.dispatch(event, {
