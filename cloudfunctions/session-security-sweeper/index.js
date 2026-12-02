@@ -2,6 +2,8 @@
 
 'use strict'
 
+const process = require('node:process')
+
 const TERMINAL_RETENTION_MS = 90 * 24 * 60 * 60 * 1000
 const SWEEP_LIMIT = 250
 

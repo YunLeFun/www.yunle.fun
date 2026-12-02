@@ -14,7 +14,7 @@ describe('shared application-session timer sweep', () => {
 
   it('excludes FC before expiry and retention queries are sorted or limited', () => {
     const fields = []
-    const collection = { where(condition) { fields.push(condition) }, doc: vi.fn() }
+    const collection = { where: condition => fields.push(condition), doc: vi.fn() }
     const db = { command: { neq: value => ({ neq: value }) }, collection: () => collection, runTransaction: vi.fn() }
     const scoped = sweepDatabase(db, 'external')
     const query = scoped.collection('ylf_app_sessions')
