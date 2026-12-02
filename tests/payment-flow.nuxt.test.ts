@@ -1,8 +1,9 @@
-// @vitest-environment nuxt
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
+// @vitest-environment nuxt
+import { useRuntimeConfig } from '#imports'
 import { usePaymentFlow } from '../app/composables/usePaymentFlow'
 
 const PENDING_KEY = 'test:payment-flow'
@@ -32,6 +33,8 @@ const Harness = defineComponent({
 describe('payment flow', () => {
   beforeEach(() => {
     vi.useFakeTimers()
+    useRuntimeConfig().public.enableWechatCheckoutRouting = false
+    localStorage.clear()
     sessionStorage.clear()
     sessionStorage.setItem(PENDING_KEY, JSON.stringify({
       outTradeNo: 'YLF-PAID',
@@ -49,6 +52,7 @@ describe('payment flow', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    localStorage.clear()
     sessionStorage.clear()
   })
 
@@ -73,5 +77,57 @@ describe('payment flow', () => {
 
     expect(wrapper.get('[data-testid="phase"]').text()).toBe('success')
     wrapper.unmount()
+  })
+  it('pins the authority and request ID before sending, including retries after reload and flag rollback', async () => {
+    sessionStorage.clear()
+    useRuntimeConfig().public.enableWechatCheckoutRouting = true
+    const oldLocks = Object.getOwnPropertyDescriptor(navigator, 'locks')
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: (_key: string, next: () => unknown) => next() } })
+    h.auth.getSession.mockResolvedValue({ data: { session: { access_token: 'fixture', user: { id: 'legacy-user' } } } })
+    const product = { orderType: 'recharge_coin', appId: 'yunle', coin: 100 }
+    const outTradeNo = `YGZ${'a'.repeat(29)}`
+    const submissions: string[] = []
+    h.app.callFunction.mockImplementation(async ({ data }) => {
+      if (data.action === 'selectOrderWriter')
+        return { result: { writer: 'guangzhou', outTradeNo } }
+      if (data.action === 'queryOrder')
+        return { result: { status: 'paid', transactionId: 'tx', paidAt: Date.now() } }
+      expect(data.action).toBe('createDelegatedOrder')
+      const key = Object.keys(localStorage).find(k => k.startsWith('wxpay:intent:'))
+      expect(JSON.parse(localStorage.getItem(key!)!).requestId).toBe(data.requestId)
+      submissions.push(data.requestId)
+      if (submissions.length === 1)
+        throw new Error('Lost response')
+      if (submissions.length === 2)
+        return { result: { outTradeNo, payType: 'native', status: 'pending' } }
+      return { result: { outTradeNo, payType: 'native', codeUrl: 'weixin://wxpay/bizpayurl?fixture' } }
+    })
+    try {
+      const initial = await mountSuspended(Harness)
+      await initial.vm.createPayment(product)
+      expect(initial.vm.phase).toBe('fail')
+      initial.vm.reset()
+      initial.unmount()
+      useRuntimeConfig().public.enableWechatCheckoutRouting = false
+      const retry = await mountSuspended(Harness)
+      await retry.vm.createPayment(product)
+      expect(retry.vm.phase).toBe('fail')
+      await retry.vm.createPayment(product)
+      expect(retry.vm.phase).toBe('paying')
+      expect(submissions).toHaveLength(3)
+      expect(new Set(submissions).size).toBe(1)
+      expect(submissions[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+      await vi.advanceTimersByTimeAsync(5000)
+      await flushPromises()
+      expect(retry.vm.phase).toBe('success')
+      expect(Object.keys(localStorage).filter(k => k.startsWith('wxpay:intent:'))).toEqual([])
+      expect(h.app.callFunction.mock.calls.filter(([input]) => input.data.action === 'selectOrderWriter')).toHaveLength(1)
+      retry.unmount()
+    }
+    finally {
+      if (oldLocks)
+        Object.defineProperty(navigator, 'locks', oldLocks)
+      else Reflect.deleteProperty(navigator, 'locks')
+    }
   })
 })
