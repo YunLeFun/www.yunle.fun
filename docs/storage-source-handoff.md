@@ -51,3 +51,5 @@ python3 scripts/file-source-fence.py wait FROZEN_GENERATION
 线上记录的只读差分把配额与账号写入隔离在内存，下载调用使用实际对象。2 个 Saier 文件在旧包返回 404；候选的签名下载、内联 UTF-8 内容与独立 COS 读取的 SHA-256 均一致。2 个 Drive 素材在两个版本的字节均一致。广州以试验键在独立桶签发上传后，候选下载路径也通过字节核对，清理试验键后 HEAD 返回 404。正式用户前端登录后的下载另行验收。
 
 旧函数的删除和清理仍按原路径选桶；双桶存量可能残留对象。涉及清理时先核对目录定位、引用、保留期与对象清单。恢复或发布普通源码前须验证现有目录的下载位置，以及不同客户端预签 PUT 的请求头和回退边界。
+
+专项恢复点 `5dfddea0a623ce443fae2bba5224e6082b398730a9fdfa027ae904c83ce3a119` 中的 `/storage-source/download-bucket-release.tar.gz` 已完整读回校验，归档 SHA-256 为 `b0300edc775bf432dfe3199c3347cb07e471a2958e013a4e0e9eb850cbf1dd0c`。用安全临时目录解包，`release.zip` SHA-256 为 `bf91e6e4d7446437c726251182f8fda87fb8afe3a6acff3c630e836565d65310`；`before.zip` 为 `2ceaf4d1627e3de4ebe64a54c78f7784cfb40461e7f0794e95ef24f9a806efee`，还有部署前环境、网关登记和差分程序。两个包均使用 `source-entry.main`。代码回退先复核当前 ZIP、环境与网关是否仍为本次记录，再以 SCF UpdateFunctionCode 还原 `before.zip` 并保留现有环境；函数回报 Active 后下载核对摘要和常规鉴权。回退该修复会恢复两个 Saier 存量文件的旧下载故障。
