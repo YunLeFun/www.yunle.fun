@@ -43,3 +43,11 @@ docker exec "$name" sh -ec 'set -o pipefail; pg_dump -U postgres -Fc storage_rep
 recovered=$(node packages/storage-service/replay-trial.mjs restored)
 [[ "$replay" =~ ^[0-9a-f]{64}$ && "$recovered" == "$replay" ]]
 echo 'Restored transaction groups, raw legacy keys, quota images, digest and failed export retries match.'
+
+docker exec "$name" createdb -U postgres storage_resume
+resume=$(node packages/storage-service/resume-trial.mjs prepare)
+docker exec "$name" createdb -U postgres restored_resume
+docker exec "$name" sh -ec 'set -o pipefail; pg_dump -U postgres -Fc storage_resume | pg_restore -U postgres --exit-on-error -d restored_resume'
+restored_resume=$(node packages/storage-service/resume-trial.mjs restored)
+[[ "$resume" =~ ^[0-9a-f]{64}$ && "$restored_resume" == "$resume" ]]
+echo 'Restored nonempty resume metadata, CAS writes, file quota, deletion queue, lease and typed return packet match.'

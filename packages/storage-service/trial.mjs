@@ -132,12 +132,14 @@ async function main() {
   const issuer = await listen(authority)
   const driveToken = randomBytes(32).toString('hex')
   const resumeToken = randomBytes(32).toString('hex')
+  const resumeWriterToken = randomBytes(32).toString('hex')
+  const driveWriterToken = randomBytes(32).toString('hex')
   const identity = createIdentity({ issuer, audience, clients: [application], statusUrl: `${issuer}/internal/account-status`, statusSecret, resumeToken, driveToken })
   const membershipReaders = {
     shanghai: membershipReader('shanghai', `${issuer}/membership`, membership.token),
     native: membershipReader('native', `${issuer}/native-membership`, membership.token),
   }
-  const server = createFileServer({ pool: api, identity, membershipReaders, providers: providers.stores, uploadTtl: trialTtl, driveToken, resumeToken, webOrigins: ['https://web.example'] })
+  const server = createFileServer({ pool: api, identity, membershipReaders, providers: providers.stores, uploadTtl: trialTtl, driveToken, resumeToken, resumeWriterToken, driveWriterToken, webOrigins: ['https://web.example'] })
   const origin = await listen(server)
   const token = async (sub, scope = 'files:read files:write', aud = audience) => new SignJWT({ scope, azp: application, client_id: application }).setProtectedHeader({ alg: 'EdDSA', typ: 'at+jwt', kid: 'trial' }).setIssuer(issuer).setAudience(aud).setSubject(sub).setIssuedAt().setExpirationTime('4m').sign(privateKey)
   const bearer = await token(uid)
@@ -225,7 +227,7 @@ async function main() {
     statusAvailable = true
     if (!providers.stores.asset) {
       // Historical assets remain readable with only the ordinary provider; new uploads require the asset bucket.
-      await request('invokeForDriveAsset', { appId: 'drive', serviceToken: driveToken, userId: uid, operation: 'reserveStorageUpload', payload: { fileName: 'new.png', contentType: 'image/png', sha256: '0'.repeat(64), sizeBytes: 7 } }, '', 503)
+      await request('invokeForDriveAsset', { appId: 'drive', serviceToken: driveWriterToken, userId: uid, operation: 'reserveStorageUpload', payload: { fileName: 'new.png', contentType: 'image/png', sha256: '0'.repeat(64), sizeBytes: 7 } }, '', 503)
       assert.equal((await request('getStorageQuota')).reservedBytes, 0)
     }
     const file = await request('reserveStorageUpload', { ...reservation(), userId: other })
@@ -257,7 +259,11 @@ async function main() {
     assert.equal(deleted.quota.usedBytes, 0)
     assert.equal((await request('deleteStorageFile', { reservationId })).deduped, true)
     await request('downloadStorageFile', { reservationId }, bearer, 400)
-    const delegated = (appId, operation, payload, expected = 200) => request(appId === 'drive' ? 'invokeForDriveAsset' : 'invokeForWebResume', { appId, operation, payload, userId: uid, serviceToken: appId === 'drive' ? driveToken : resumeToken }, '', expected)
+    for (const [appId, action, serviceToken] of [['drive', 'invokeForDriveAsset', driveToken], ['web-resume', 'invokeForWebResume', resumeToken]]) {
+      await request(action, { appId, operation: 'deleteStorageFile', payload: {}, userId: uid, serviceToken }, '', 403)
+      await request(action, { appId, operation: 'getStorageQuota', payload: {}, userId: uid, serviceToken }, '', 200)
+    }
+    const delegated = (appId, operation, payload, expected = 200) => request(appId === 'drive' ? 'invokeForDriveAsset' : 'invokeForWebResume', { appId, operation, payload, userId: uid, serviceToken: appId === 'drive' ? driveWriterToken : resumeWriterToken }, '', expected)
     const yaml = Buffer.from('title: storage trial\n')
     const resume = await delegated('web-resume', 'reserveStorageUpload', { fileName: 'trial.resume.yaml', slotKey: 'doc_abcdefghijklmnop', sizeBytes: yaml.length, sha256: hash(yaml) })
     await upload(resume, yaml)

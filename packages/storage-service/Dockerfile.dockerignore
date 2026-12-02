@@ -12,6 +12,7 @@
 !packages/storage-service/*.mjs
 packages/storage-service/trial.mjs
 packages/storage-service/membership-trial.mjs
+packages/storage-service/resume-trial.mjs
 !packages/storage-service/*.sql
 !cloudfunctions/
 !cloudfunctions/user-storage-api/
