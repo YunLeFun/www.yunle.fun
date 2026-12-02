@@ -27,7 +27,7 @@ export function useTcbAuth() {
   const core = useTcbAuthCore()
   const otp = useTcbOtp(core)
   const oauth = useTcbOAuth(core)
-  const password = useTcbPassword(core)
+  const password = useTcbPassword(core, useRuntimeConfig().public.contactWriter)
 
   return {
     // 核心状态

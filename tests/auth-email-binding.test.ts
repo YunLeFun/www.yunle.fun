@@ -43,6 +43,21 @@ function createPasswordCore(options: PasswordCoreOptions = {}) {
 }
 
 describe('email binding policy', () => {
+  it('关闭旧入口后也拦截已打开弹窗的验证回调', async () => {
+    const updateUser = vi.fn()
+    const verifyOtp = vi.fn()
+    const { core } = createPasswordCore({ auth: { updateUser } })
+    for (const mode of ['postgres', 'frozen']) {
+      const { bindEmail, verifyBindEmail, bindPhone, verifyBindPhone } = useTcbPassword(core, mode)
+      await expect(bindEmail('new@example.com')).rejects.toThrow()
+      await expect(verifyBindEmail({ verifyOtp }, 'new@example.com', '000000')).rejects.toThrow()
+      await expect(bindPhone('13900000001')).rejects.toThrow()
+      await expect(verifyBindPhone({ verifyOtp }, '13900000001', '000000')).rejects.toThrow()
+    }
+    expect(updateUser).not.toHaveBeenCalled()
+    expect(verifyOtp).not.toHaveBeenCalled()
+  })
+
   it('已登录用户通过 updateUser 绑定邮箱并保持原 UID，不创建新账号', async () => {
     const uid = 'github-user-001'
     const email = 'bound@example.com'

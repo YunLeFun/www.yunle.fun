@@ -20,6 +20,7 @@ import {
   normalizeOAuthProviderId,
   WECHAT_PROVIDER_ID,
 } from '~/utils/authProviders'
+import { contactSettingsUrl } from '~/utils/contactSettings'
 
 const {
   user,
@@ -37,11 +38,14 @@ const userProviders = computed(() =>
   (user.value?.providers || []).map(normalizeOAuthProviderId).filter(Boolean),
 )
 const allBoundProviders = computed(() => [...userProviders.value, ...boundProviders.value])
+const contactWriter = useRuntimeConfig().public.contactWriter
+const emailUrl = computed(() => contactSettingsUrl(contactWriter, user.value?.id, 'email'))
+const phoneUrl = computed(() => contactSettingsUrl(contactWriter, user.value?.id, 'phone'))
 const credentials = computed(() => [
   { key: 'email', ready: !!user.value?.email, label: user.value?.email ? '邮箱已绑定' : '邮箱未绑定' },
   { key: 'phone', ready: !!user.value?.phone, label: user.value?.phone ? '手机已绑定' : '手机未绑定' },
   { key: 'password', ready: !!user.value?.hasPassword, label: user.value?.hasPassword == null ? '密码状态待确认' : user.value.hasPassword ? '密码已设置' : '密码未设置' },
-])
+].filter(item => contactWriter === 'cloudbase' || item.key === 'password'))
 
 const isGitHubBound = computed(() =>
   hasOAuthProvider(allBoundProviders.value, GITHUB_PROVIDER_ID),
@@ -164,8 +168,21 @@ onMounted(async () => {
           <p>管理登录和找回账号的验证方式</p>
         </header>
         <div class="security-credentials__list">
-          <SettingsSecurityBindEmail />
-          <SettingsSecurityBindPhone />
+          <template v-if="contactWriter === 'cloudbase'">
+            <SettingsSecurityBindEmail />
+            <SettingsSecurityBindPhone />
+          </template>
+          <template v-else-if="emailUrl && phoneUrl">
+            <Button as-child variant="outline">
+              <a :href="emailUrl" referrerpolicy="no-referrer">管理邮箱</a>
+            </Button>
+            <Button as-child variant="outline">
+              <a :href="phoneUrl" referrerpolicy="no-referrer">管理手机号</a>
+            </Button>
+          </template>
+          <p v-else role="status">
+            联系方式换绑暂未开放
+          </p>
           <SettingsSecurityPassword />
         </div>
         <p class="security-tip">

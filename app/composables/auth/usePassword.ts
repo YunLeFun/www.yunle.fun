@@ -7,7 +7,7 @@ import { navigateAfterAuth } from '~/utils/authNavigation'
 import { getSafeLoginRedirect } from '~/utils/authRoutes'
 import { getAuthErrorPresentation, getErrorMessage, toEmailBindingError } from './types'
 
-export function useTcbPassword(core: ReturnType<typeof import('./useAuthCore').useTcbAuthCore>) {
+export function useTcbPassword(core: ReturnType<typeof import('./useAuthCore').useTcbAuthCore>, contactWriter = 'cloudbase') {
   const { auth, router, toast, loading, error, user, fetchUser } = core
 
   function throwEmailBindingError(err: unknown, phase: EmailBindingPhase): never {
@@ -169,6 +169,8 @@ export function useTcbPassword(core: ReturnType<typeof import('./useAuthCore').u
   }
 
   const bindEmail = async (email: string) => {
+    if (contactWriter !== 'cloudbase')
+      throw new Error('请从安全设置重新进入联系方式管理')
     try {
       loading.value = true
       error.value = null
@@ -187,6 +189,8 @@ export function useTcbPassword(core: ReturnType<typeof import('./useAuthCore').u
   }
 
   const verifyBindEmail = async (bindData: TcbBindVerificationData, email: string, token: string) => {
+    if (contactWriter !== 'cloudbase')
+      throw new Error('请从安全设置重新进入联系方式管理')
     try {
       loading.value = true
       error.value = null
@@ -208,6 +212,8 @@ export function useTcbPassword(core: ReturnType<typeof import('./useAuthCore').u
   }
 
   const bindPhone = async (phone: string) => {
+    if (contactWriter !== 'cloudbase')
+      throw new Error('请从安全设置重新进入联系方式管理')
     try {
       loading.value = true
       error.value = null
@@ -229,6 +235,8 @@ export function useTcbPassword(core: ReturnType<typeof import('./useAuthCore').u
   }
 
   const verifyBindPhone = async (bindData: TcbBindVerificationData, phone: string, token: string) => {
+    if (contactWriter !== 'cloudbase')
+      throw new Error('请从安全设置重新进入联系方式管理')
     try {
       loading.value = true
       error.value = null
