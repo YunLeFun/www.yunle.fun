@@ -3,6 +3,7 @@ import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
 import pg from 'pg'
 import { createIdentity } from './auth.mjs'
+import { membershipReader } from './membership.mjs'
 import { drainDeletion } from './postgres.mjs'
 import { createProviders } from './providers.mjs'
 import { createFileServer } from './service.mjs'
@@ -50,7 +51,11 @@ async function main() {
     const driveToken = env.DRIVE_STORAGE_INTERNAL_TOKEN
     const resumeToken = env.WEB_RESUME_STORAGE_INTERNAL_TOKEN
     const identity = createIdentity({ issuer: env.AUTH_ISSUER, audience: env.STORAGE_AUDIENCE, clients: (env.STORAGE_CLIENT_IDS || '').split(',').map(c => c.trim()), statusUrl: env.AUTH_STATUS_URL, statusSecret: env.AUTH_STATUS_SECRET, driveToken, resumeToken })
-    server = createFileServer({ pool, identity, providers: stores, uploadTtl, driveToken, resumeToken, webOrigins: (env.STORAGE_WEB_ORIGINS || '').split(',').map(o => o.trim()).filter(Boolean) })
+    const membershipReaders = {
+      shanghai: membershipReader('shanghai', env.STORAGE_MEMBERSHIP_SHANGHAI_URL, env.STORAGE_MEMBERSHIP_SHANGHAI_TOKEN),
+      native: membershipReader('native', env.STORAGE_MEMBERSHIP_NATIVE_URL, env.STORAGE_MEMBERSHIP_NATIVE_TOKEN),
+    }
+    server = createFileServer({ pool, identity, membershipReaders, providers: stores, uploadTtl, driveToken, resumeToken, webOrigins: (env.STORAGE_WEB_ORIGINS || '').split(',').map(o => o.trim()).filter(Boolean) })
     await new Promise((resolve, reject) => {
       server.once('error', reject)
       server.once('close', resolve)

@@ -25,6 +25,12 @@ for db in storage_trial restored_files; do
     select row_to_json(c)::text v from file_service.control c union all select row_to_json(f)::text from file_service.files f
     union all select row_to_json(q)::text from file_service.quotas q union all select row_to_json(m)::text from file_service.memberships m
     union all select row_to_json(d)::text from file_service.object_deletions d union all select row_to_json(j)::text from file_service.changes j) a")
+  authority_acl=$(docker exec "$name" psql -XqAt -U postgres -d "$db" -v ON_ERROR_STOP=1 -c "select
+    not has_table_privilege('file_service_api','file_service.memberships','select')
+    and has_function_privilege('file_service_api','file_service.shadow_membership()','execute')
+    and not has_function_privilege('file_service_gc','file_service.shadow_membership()','execute')
+    and exists(select from file_service.control where mode='shadow' and membership_source='shanghai')")
+  [[ "$authority_acl" == t ]]
   [[ -n "$digest" ]]
   if [[ "$db" == storage_trial ]]; then expected=$digest; else [[ "$digest" == "$expected" ]]; fi
 done

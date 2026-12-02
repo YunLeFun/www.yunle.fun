@@ -10,7 +10,7 @@
 docker build -f packages/storage-service/Dockerfile -t yunlefun/storage-service:local .
 ```
 
-1. 准备独立 PostgreSQL 18 数据库，撤销 PUBLIC 的 CONNECT 权限。在托管实例控制面分别创建普通账号 `file_service_api` 和 `file_service_gc`，数据库所有者使用第三个普通账号。自行管理角色时，可由角色管理员在集群中执行一次 `roles.sql`，再给两个专用 LOGIN 分别授予对应角色。只给各自需要的账号授予文件库 CONNECT。以数据库所有者执行 `psql -X -v ON_ERROR_STOP=1 -f packages/storage-service/schema.sql`。所有者只需在本库建表，两个运行角色彼此独立，均无建库、建角色、复制、超级用户或绕过 RLS 的权限。
+1. 准备独立 PostgreSQL 18 数据库，撤销 PUBLIC 的 CONNECT 权限。在托管实例控制面分别创建普通账号 `file_service_api` 和 `file_service_gc`，数据库所有者使用第三个普通账号。自行管理角色时，可由角色管理员在集群中执行一次 `roles.sql`，再给两个专用 LOGIN 分别授予对应角色。只给各自需要的账号授予文件库 CONNECT。以数据库所有者执行 `psql -X -v ON_ERROR_STOP=1 -f packages/storage-service/schema.sql`。随后在 shadow 执行 `packages/storage-service/membership-authority.sql`。已有文件库只需应用这份升级脚本。所有者只需在本库建表，两个运行角色彼此独立，均无建库、建角色、复制、超级用户或绕过 RLS 的权限。
 2. 从 YunLeFun/api 的 `deploy/migration/file-catalog/source.mjs --export` 把完整快照经受保护的标准输入管道交给本包的 `node seed.mjs`。导出端需要 Node 26 和已获授权的源环境。导入端使用 schema 所有者连接。数据包括私有文件元数据、配额、会员与原 UID，避免把快照写到终端或 CI 日志。导入会复核校验和、条数、身份和每个用户的已用及预留字节。首次导入逐行读回核对，完成后处于 shadow 模式。同一快照可重复提交。已初始化的影子库需要刷新时，使用下文的排练与应用命令。
 3. 启动 API 的 `node server.mjs` 和独立清理进程的 `node server.mjs --gc`。传入各自的数据库与 COS 运行身份。API 默认监听 8080。先经内网调用，再按验收批次开放客户端。数据库远程连接校验证书和主机身份。
 4. 给自托管授权服务登记文件资源的 audience、`files:read`、`files:write` 和各客户端的准确回调地址。使用 Drive 或 Web Resume 服务端委托时，还须使 `drive-storage` 或 `web-resume-storage` 能在账号服务查询对应用户状态。
@@ -39,9 +39,20 @@ shadow 可供鉴权读取，计算中产生的预留过期或配额变更在请�
 2. 连接广州影子库执行 `node seed.mjs --apply-refresh <plan>`。输入与排练相同的冻结快照。若排练已返回 `current: true`，在广州执行 `--plan-refresh` 并确认也返回 `current: true`。刷新保留原文件的 UUID，只给新增文件生成 UUIDv7，同时移除源端已删除的记录。文件、配额、会员与来源摘要在同一事务内提交。重复提交相同快照会重新核对原文并返回 `current: true`。
 3. 两个命令均要求目标处于 shadow 且变更日志和对象删除队列均为空。已有写入历史时应按回退流程核对。源或目标变化导致摘要不符时，重新取备份和最终快照，回到隔离环境排练。刷新只涉及数据库元数据；按最终清单独立核对并恢复 COS 对象字节。
 
-单一写入方就绪后，由所有者执行 `UPDATE file_service.control SET mode='writer' WHERE singleton` 并切流。切换会等待在途文件事务与清理操作。文件和配额在同一事务内更新，删除操作提交后入队，签名 PUT 到期后再次回收。轮询删除队列中超过重试窗口的任务并核查对应 COS 权限。
+先按下文选择已验收的实时会员源。单一写入方就绪后，由所有者执行 `UPDATE file_service.control SET mode='writer' WHERE singleton` 并切流。切换会等待在途文件事务与清理操作。文件和配额在同一事务内更新，删除操作提交后入队，签名 PUT 到期后再次回收。轮询删除队列中超过重试窗口的任务并核查对应 COS 权限。
 
 回退先停止客户端新写入，由所有者将 mode 更新为 shadow，等待在途写入结束。保护数据库转储、独立对象及切换以来的变更。按事务核对 `file_service.changes` 中的前后值，将已提交的文件、对象及配额变化回补旧系统，保留历史配额文档的 legacyQuotaId 映射。核验对象字节和每位用户的已用与预留余额后，才能恢复旧写入。恢复数据库时先断开两个进程，在隔离库恢复并置为 shadow，再进行应用验证。
+
+## 会员配额交接与回退
+
+广州文件库维护每个 UID 的已用字节、预留、加购和赠送额度。免费基础配额为 100 MiB，有效会员为 1 GiB。上海文件服务原来只按文档键 `user_memberships.doc(uid)` 读会员，再取付费截止与有效 Play 访问截止中的较晚值。配额查询和上传预留在实时源升级、续费、到期或撤销后重新计算。降级时保留已有文件、预留和附加额度。
+
+1. 在保留上海会员结算期间，仅向原 `user-storage-api` 的专用 HTTPS 路由配置 `FILE_MEMBERSHIP_READ_TOKEN`，向广州 API 配置相同的 `STORAGE_MEMBERSHIP_SHANGHAI_TOKEN` 与准确的 `STORAGE_MEMBERSHIP_SHANGHAI_URL`。使用独立随机密钥，至少 32 字节，按现有服务秘钥方式注入。该身份只读文件配额所需的等级和有效截止。核实专用请求头能够穿过网关，并禁用该路由的请求头、请求体和返回体日志。源函数校验实际运行租户及精确 UID。
+2. 在停写的文件库备份并排练恢复，安装 `membership-authority.sql` 和兼容的广州 API/清理进程。安装后默认 `shadow/snapshot`，旧快照可用于比较。用所有者执行 `UPDATE file_service.control SET membership_source='shanghai' WHERE singleton AND mode='shadow'`。在内网用已授权样本比对免费、付费、Play、到期和附加额度，并验证权威拒绝或不可用时配额请求返回 503。shadow 文件事务仍然回滚。生产排练及实际切流应保留文件和对象恢复凭证。
+3. 完成旧写端排空、最终源核对及真实对象写删验收后再打开 writer。运行角色无法读取会员快照原表，数据库拒绝以 snapshot 打开 writer。上海端点或凭据失败时，新配额决定返回 503，可重试，文件保留。每次文件事务仅复用该次已确认的会员决定，跨事务重新查询；网络途中的到期会在计算配额时重新核对。会员变更和广州文件写入分属两个系统，已按旧规则完成的预留保留原结果。
+4. 广州会员服务完成支付及 Play 权益交接后，可实现同一协议，并以 `authority=native` 标明独立来源。为它配置 `STORAGE_MEMBERSHIP_NATIVE_URL` 与独立的 `STORAGE_MEMBERSHIP_NATIVE_TOKEN`。先关写回 shadow，等待在途事务释放锁，再把 `membership_source` 切到 `native`，比对后开写。需要回退且上海仍持有当前完整权益时，按同一方式回到 `shanghai`。权威不完整时保持 shadow，先恢复权益数据和上游写入。shadow/snapshot 只用于核查，切回上海的文件写端还须依照前述文件与配额变更回放流程。备份恢复后先在隔离库置 shadow，再接入当前经核验的会员源。
+
+服务间请求为带 Bearer 的 HTTPS POST，专用头 `X-Yunle-Storage-Membership` 与请求 JSON 的 `contract` 均为 `file-quota-membership/v1`。请求只含 `contract, uid, nonce`，nonce 由调用方每次随机生成。响应原样带回三者，以及 `tenant, authority, membership`。确认无会员时 `membership` 为 null，否则仅含 `expireAt, level`。来源、请求标识或字段不符、超时、重定向和不完整查询都会使该决定失效。当前仓库提供上海权威实现；广州独立会员权威须待权益交接。
 
 ## 验证
 

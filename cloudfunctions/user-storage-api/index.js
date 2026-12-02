@@ -9,6 +9,7 @@
 
 const process = require('node:process')
 const cloudbase = require('@cloudbase/node-sdk')
+const { isMembershipHttp, membershipHttp } = require('./membership-authority')
 const router = require('./router')
 
 const app = cloudbase.init({ env: cloudbase.SYMBOL_CURRENT_ENV })
@@ -16,6 +17,12 @@ const db = app.database()
 const callAccountApi = data => app.callFunction({ name: 'account-api', data }).then(r => r.result)
 
 exports.main = async (event) => {
+  if (isMembershipHttp(event)) {
+    return membershipHttp(event, { db, secret: process.env.FILE_MEMBERSHIP_READ_TOKEN, environment() {
+      const runtime = cloudbase.getCloudbaseContext()
+      return runtime.TCB_ENV || runtime.SCF_NAMESPACE
+    } })
+  }
   try {
     return await router.dispatch(event, {
       callAccountApi,
