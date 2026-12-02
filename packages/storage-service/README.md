@@ -72,6 +72,12 @@ printf '%s\n' "$out"
 
 服务间请求为带 Bearer 的 HTTPS POST，专用头 `X-Yunle-Storage-Membership` 与请求 JSON 的 `contract` 均为 `file-quota-membership/v1`。请求只含 `contract, uid, nonce`，nonce 由调用方每次随机生成。响应原样带回三者，以及 `tenant, authority, membership`。确认无会员时 `membership` 为 null，否则仅含 `expireAt, level`。来源、请求标识或字段不符、超时、重定向和不完整查询都会使该决定失效。当前仓库提供上海权威实现；广州独立会员权威须待权益交接。
 
+## Drive 和 Web Resume 的账号限制
+
+默认由签发器的私有账号状态端点确认所有请求。旧客户端迁移期间，可在文件 API 同时配置 `STORAGE_DELEGATE_STATUS_SHANGHAI_URL` 和 `STORAGE_DELEGATE_STATUS_SHANGHAI_TOKEN`。仅通过原 Drive 或 Web Resume 服务委托校验的请求会查询上海。直接 OAuth 文件读取和写入仍逐次查询签发器。两种状态来源均无法确认时，相应请求返回 503。
+
+上海 `user-storage-api` 的 HTTP 读取分支使用独立的 `FILE_DELEGATE_STATUS_READ_TOKEN`，只把原服务的账号封禁、注销和活动状态投影为当前请求的允许或拒绝。凭据使用独立生成的至少 32 字节随机值。广州的请求绑定委托客户端、原 UID 和一次性随机数，不缓存判定。上海到账号服务的内部密钥由原函数持有。与文件客户端和会员投影共用网关时，分别校验凭据和请求头。账号权威迁入广州后，先独立核对签发器对这两个委托客户端的状态，再移除上述两个广州配置并重建文件 API。移交前回退应用版本时同步恢复对应凭据和状态端点。
+
 ## 验证
 
 `bash packages/storage-service/trial.sh` 在临时 PostgreSQL 18 容器中运行 HTTP、受限角色、对象清理、并发配额及恢复测试。默认使用合成数据和内存对象存储。可通过标准输入传完整快照并加 `--snapshot`，或配置测试授权的私有 COS 并加 `--live-cos`。真实 COS 演练使用随机合成 UID，在同一测试桶中执行普通文件、简历和 Drive 委托，只清理本次生成的确切对象键。分别通过 COS_SESSION_FILE 和 COS_GC_SESSION_FILE 配置 API 与清理身份的临时凭据。演练身份签发器与账号状态端点均为本地测试实例。
