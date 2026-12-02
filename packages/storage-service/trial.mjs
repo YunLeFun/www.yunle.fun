@@ -7,6 +7,8 @@ import process from 'node:process'
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import pg from 'pg'
 import { createIdentity } from './auth.mjs'
+import { membershipFixture, trialMembership } from './membership-trial.mjs'
+import { membershipReader } from './membership.mjs'
 import { drainDeletion } from './postgres.mjs'
 import { createProviders } from './providers.mjs'
 import { seed } from './seed.mjs'
@@ -113,7 +115,10 @@ async function main() {
   const jwk = { ...await exportJWK(publicKey), alg: 'EdDSA', kid: 'trial' }
   let active = true
   let statusAvailable = true
+  const membership = membershipFixture()
   const authority = createServer(async (req, res) => {
+    if (req.url === '/membership' || req.url === '/native-membership')
+      return membership.handle(req, res)
     if (req.url === '/jwks')
       return res.writeHead(200).end(JSON.stringify({ keys: [jwk] }))
     if (req.url !== '/internal/account-status' || req.headers.authorization !== `Bearer ${statusSecret}`)
@@ -128,7 +133,11 @@ async function main() {
   const driveToken = randomBytes(32).toString('hex')
   const resumeToken = randomBytes(32).toString('hex')
   const identity = createIdentity({ issuer, audience, clients: [application], statusUrl: `${issuer}/internal/account-status`, statusSecret, resumeToken, driveToken })
-  const server = createFileServer({ pool: api, identity, providers: providers.stores, uploadTtl: trialTtl, driveToken, resumeToken, webOrigins: ['https://web.example'] })
+  const membershipReaders = {
+    shanghai: membershipReader('shanghai', `${issuer}/membership`, membership.token),
+    native: membershipReader('native', `${issuer}/native-membership`, membership.token),
+  }
+  const server = createFileServer({ pool: api, identity, membershipReaders, providers: providers.stores, uploadTtl: trialTtl, driveToken, resumeToken, webOrigins: ['https://web.example'] })
   const origin = await listen(server)
   const token = async (sub, scope = 'files:read files:write', aud = audience) => new SignJWT({ scope, azp: application, client_id: application }).setProtectedHeader({ alg: 'EdDSA', typ: 'at+jwt', kid: 'trial' }).setIssuer(issuer).setAudience(aud).setSubject(sub).setIssuedAt().setExpirationTime('4m').sign(privateKey)
   const bearer = await token(uid)
@@ -160,6 +169,7 @@ async function main() {
       await gcProviders.check()
     await admin.query(readFileSync(new URL('./roles.sql', import.meta.url), 'utf8'))
     await admin.query(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'))
+    await admin.query(readFileSync(new URL('./membership-authority.sql', import.meta.url), 'utf8'))
     await admin.query(`CREATE ROLE trial_files_api LOGIN PASSWORD '${password}'; GRANT file_service_api TO trial_files_api;
       CREATE ROLE trial_files_gc LOGIN PASSWORD '${password}'; GRANT file_service_gc TO trial_files_gc`)
     let input
@@ -170,12 +180,15 @@ async function main() {
       input = JSON.parse(Buffer.concat(chunks))
     }
     else {
-      const snapshot = { quotas: [], files: [], memberships: [] }
-      input = { format: 1, tenant: 'yunlefun-8g7ybcxc7345c490', counts: { quotas: 0, files: 0, memberships: 0 }, sha256: hash(JSON.stringify(snapshot)), snapshot }
+      const snapshot = { quotas: [], files: [], memberships: [{ _id: uid, level: 'frozen', expireAt: Date.now() + 86400000 }] }
+      input = { format: 1, tenant: 'yunlefun-8g7ybcxc7345c490', counts: { quotas: 0, files: 0, memberships: 1 }, sha256: hash(JSON.stringify(snapshot)), snapshot }
     }
     await trialRefresh(admin, input)
     assert.equal(await seed(admin, input), false)
-    assert.equal((await request('getStorageQuota')).usedBytes, 0)
+    const shadowQuota = await request('getStorageQuota')
+    assert.equal(shadowQuota.usedBytes, 0)
+    if (!fromStdin)
+      assert.equal(shadowQuota.membership.level, 'frozen')
     assert.equal((await admin.query('SELECT count(*)::int n FROM file_service.quotas WHERE owner_uid=$1', [uid])).rows[0].n, 0)
     if (!live) {
       const owner = `${uid}-legacy`
@@ -197,7 +210,10 @@ async function main() {
     }
     await request('reserveStorageUpload', reservation(), bearer, 503)
     assert.equal(await drainDeletion(gc, gcProviders.stores), false)
-    await admin.query('UPDATE file_service.control SET mode=\'writer\'')
+    await assert.rejects(admin.query('UPDATE file_service.control SET mode=\'writer\''), { code: '23514' })
+    await admin.query('UPDATE file_service.control SET membership_source=\'shanghai\',mode=\'writer\'')
+    if (!live)
+      await trialMembership({ admin, api, uid, request, token, authorityUrl: issuer, membership, reservation })
     await assert.rejects(seed(admin, input, 'plan'), /initialized shadow/)
     await request('listStorageFiles', {}, await token(uid, 'files:read', 'https://todo-api.yunle.fun'), 401)
     await request('reserveStorageUpload', reservation(), await token(uid, 'files:read'), 403)

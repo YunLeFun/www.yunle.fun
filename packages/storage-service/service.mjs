@@ -4,7 +4,7 @@ import router from '../../cloudfunctions/user-storage-api/router.js'
 import { HttpError } from './auth.mjs'
 import { withOwner } from './postgres.mjs'
 
-export function createFileServer({ pool, identity, providers, uploadTtl, driveToken, resumeToken, webOrigins = [] }) {
+export function createFileServer({ pool, identity, providers, membershipReaders, uploadTtl, driveToken, resumeToken, webOrigins = [] }) {
   function profileForFile(file) {
     const preferred = file?.kind === 'asset' ? 'asset' : 'private'
     if (file?.storageBucket) {
@@ -88,7 +88,7 @@ export function createFileServer({ pool, identity, providers, uploadTtl, driveTo
           driveStorageToken: driveToken,
           webResumeStorageToken: resumeToken,
         })
-      }, { uploadTtl, write, profileForFile })
+      }, { uploadTtl, write, profileForFile, membershipReaders })
       send(200, result)
     }
     catch (error) {
