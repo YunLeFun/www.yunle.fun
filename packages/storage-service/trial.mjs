@@ -103,11 +103,10 @@ async function main() {
   const api = new pg.Pool({ ...local, user: 'trial_files_api', password })
   const gc = new pg.Pool({ ...local, user: 'trial_files_gc', password })
   const mem = memoryStorage()
-  const providers = live ? createProviders({ privateBucket: process.env.PRIVATE_COS_BUCKET, region: process.env.PRIVATE_COS_REGION, sessionFile: process.env.COS_SESSION_FILE, uploadTtl: trialTtl, downloadTtl: trialTtl }) : { stores: { private: mem.store }, check: async () => {} }
-  // The live drill writes only below a random test UID in the migration target bucket.
-  // Both profiles use the same test bucket here. Deployment requires distinct private buckets.
-  if (live)
-    providers.stores.asset = providers.stores.private
+  // The COS drill confines both profiles to one private bucket under its random UID.
+  const cosConfig = { privateBucket: process.env.PRIVATE_COS_BUCKET, assetBucket: process.env.PRIVATE_COS_BUCKET, region: process.env.PRIVATE_COS_REGION, uploadTtl: trialTtl, downloadTtl: trialTtl }
+  const providers = live ? createProviders({ ...cosConfig, sessionFile: process.env.COS_SESSION_FILE }) : { stores: { private: mem.store }, check: async () => {} }
+  const gcProviders = live && process.env.COS_GC_SESSION_FILE ? createProviders({ ...cosConfig, sessionFile: process.env.COS_GC_SESSION_FILE }) : providers
   const touched = new Set()
   const statusSecret = randomBytes(32).toString('hex')
   const { privateKey, publicKey } = await generateKeyPair('EdDSA')
@@ -157,6 +156,8 @@ async function main() {
   await admin.connect()
   try {
     await providers.check()
+    if (gcProviders !== providers)
+      await gcProviders.check()
     await admin.query(readFileSync(new URL('./roles.sql', import.meta.url), 'utf8'))
     await admin.query(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'))
     await admin.query(`CREATE ROLE trial_files_api LOGIN PASSWORD '${password}'; GRANT file_service_api TO trial_files_api;
@@ -185,11 +186,17 @@ async function main() {
       const historical = { appId: 'drive', serviceToken: driveToken, userId: owner, operation: 'downloadStorageFile', payload: { reservationId: id, storageBucket: 'ignored' } }
       const reply = await request('invokeForDriveAsset', historical, '')
       assert.equal(reply.downloadUrl, `https://private.example/${asset.storageKey}`)
+      providers.stores.asset = { ...mem.store, createDownloadUrl: async key => ({ url: `https://asset.example/${key}` }) }
+      try {
+        const shared = await request('invokeForDriveAsset', historical, '')
+        assert.equal(shared.downloadUrl, `https://asset.example/${asset.storageKey}`)
+      }
+      finally { delete providers.stores.asset }
       await admin.query('UPDATE file_service.files SET source_doc=source_doc || $1::jsonb WHERE source_id=$2', [{ storageBucket: 'unknown' }, id])
       await request('invokeForDriveAsset', historical, '', 503)
     }
     await request('reserveStorageUpload', reservation(), bearer, 503)
-    assert.equal(await drainDeletion(gc, providers.stores), false)
+    assert.equal(await drainDeletion(gc, gcProviders.stores), false)
     await admin.query('UPDATE file_service.control SET mode=\'writer\'')
     await assert.rejects(seed(admin, input, 'plan'), /initialized shadow/)
     await request('listStorageFiles', {}, await token(uid, 'files:read', 'https://todo-api.yunle.fun'), 401)
@@ -277,11 +284,11 @@ async function main() {
     assert.equal((await api.query('SELECT * FROM file_service.files')).rowCount, 0)
     await assert.rejects(api.query('UPDATE file_service.control SET mode=\'shadow\''), { code: '42501' })
     await admin.query('UPDATE file_service.control SET mode=\'shadow\'')
-    assert.equal(await drainDeletion(gc, providers.stores), false)
+    assert.equal(await drainDeletion(gc, gcProviders.stores), false)
     await request('deleteStorageFile', { reservationId }, bearer, 503)
     await admin.query('UPDATE file_service.control SET mode=\'writer\'')
     let cleaned = 0
-    while (await drainDeletion(gc, providers.stores))
+    while (await drainDeletion(gc, gcProviders.stores))
       cleaned++
     assert.equal(cleaned, queue.length)
     assert.equal((await admin.query('SELECT count(*)::int n FROM file_service.object_deletions')).rows[0].n, queue.length)
@@ -292,7 +299,7 @@ async function main() {
         assert.equal(mem.objects.has(key), false)
     }
     await admin.query('UPDATE file_service.object_deletions SET due_at=now(), retain_until=now()')
-    while (await drainDeletion(gc, providers.stores)) { /* Retry after the last signed PUT expiry. */ }
+    while (await drainDeletion(gc, gcProviders.stores)) { /* Retry after the last signed PUT expiry. */ }
     const journal = (await admin.query('SELECT collection,before_doc,after_doc FROM file_service.changes ORDER BY seq')).rows
     const replay = { user_storage_files: new Map(), user_storage_quotas: new Map() }
     for (const change of journal) {
@@ -315,7 +322,7 @@ async function main() {
     // Exact keys were generated by this trial; a failed run may have stopped before the worker.
     try {
       for (const key of touched)
-        await providers.stores.private.deleteObject(key)
+        await gcProviders.stores.private.deleteObject(key)
     }
     finally {
       server.closeAllConnections()

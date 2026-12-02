@@ -19,7 +19,7 @@ docker build -f packages/storage-service/Dockerfile -t yunlefun/storage-service:
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PGHOST、PGPORT、PGDATABASE、PGUSER、PGPASSWORD 或 PGPASSFILE、PGSSLROOTCERT | 应用专属数据库、运行角色和信任的 CA                                                                                                                     |
 | PRIVATE_COS_BUCKET、PRIVATE_COS_REGION                                      | 独立私有用户文件桶及其地域                                                                                                                              |
-| ASSET_PRIVATE_COS_BUCKET                                                    | 同地域的独立私有素材桶，启用 Drive 时配置                                                                                                               |
+| ASSET_PRIVATE_COS_BUCKET                                                    | Drive 素材所在的私有桶，可与 PRIVATE_COS_BUCKET 共用同一个独立桶                                                                                                               |
 | COS_SESSION_FILE                                                            | 只读挂载的临时凭据 JSON，字段为 TmpSecretId、TmpSecretKey、Token、ExpiredTime（Unix 秒）。签发方在到期前原子替换文件，预留有效期须超过上传链接的 600 秒 |
 | AUTH_ISSUER、STORAGE_AUDIENCE、STORAGE_CLIENT_IDS                           | EdDSA 签发方、文件资源 audience、准入的 OAuth client ID（逗号分隔）                                                                                     |
 | AUTH_STATUS_URL、AUTH_STATUS_SECRET                                         | 内部账号状态端点及 Bearer 密钥。每次按原 UID 和 client ID 核对                                                                                          |
@@ -27,7 +27,7 @@ docker build -f packages/storage-service/Dockerfile -t yunlefun/storage-service:
 | STORAGE_WEB_ORIGINS                                                         | 浏览器来源白名单，按逗号分隔                                                                                                                            |
 | HOST、PORT                                                                  | API 监听地址及端口                                                                                                                                      |
 
-桶保持私有且未启用版本控制，桶策略和对象 ACL 也须保持私有。运行身份读取桶 ACL 与版本配置；API 仅需在各自允许的 `user-storage/` 范围读取和写入对象，清理进程持有对应范围的删除权限。配置浏览器 PUT 所需的 CORS 来源、Content-Type 和 x-cos-forbid-overwrite 请求头。上传链接签名包含禁止覆盖条件。旧 Drive 素材按已验证归属的数据库记录选择配置内的桶和地域。缺失的历史桶会返回 503。新素材进入独立素材桶。素材确认时校验源 ETag，复制到不可由客户端上传的键，再校验内容类型、文件头、尺寸与 SHA-256。核对重试、删除及回退时须保留相关对象备份。
+桶保持私有且未启用版本控制，桶策略和对象 ACL 也须保持私有。运行身份读取桶 ACL 与版本配置；API 仅需在各自允许的 `user-storage/` 范围读取和写入对象，清理进程持有对应范围的删除权限。配置浏览器 PUT 所需的 CORS 来源、Content-Type 和 x-cos-forbid-overwrite 请求头。上传链接签名包含禁止覆盖条件。旧 Drive 素材按已验证归属的数据库记录选择配置内的桶和地域。缺失的历史桶会返回 503。新素材进入 ASSET_PRIVATE_COS_BUCKET 指定的桶。两个配置指向同一个独立桶时，素材继续使用 asset 队列，按原 UID、应用和预留编号隔离对象键。素材确认时校验源 ETag，复制到不可由客户端上传的键，再校验内容类型、文件头、尺寸与 SHA-256。核对重试、删除及回退时须保留相关对象备份。
 
 ## 切换与回退
 
@@ -45,4 +45,4 @@ shadow 可供鉴权读取，计算中产生的预留过期或配额变更在请�
 
 ## 验证
 
-`bash packages/storage-service/trial.sh` 在临时 PostgreSQL 18 容器中运行 HTTP、受限角色、对象清理、并发配额及恢复测试。默认使用合成数据和内存对象存储。可通过标准输入传完整快照并加 `--snapshot`，或配置测试授权的私有 COS 并加 `--live-cos`。真实 COS 演练使用随机合成 UID，在同一测试桶中执行普通文件、简历和 Drive 委托，只清理本次生成的确切对象键。演练身份签发器与账号状态端点均为本地测试实例。
+`bash packages/storage-service/trial.sh` 在临时 PostgreSQL 18 容器中运行 HTTP、受限角色、对象清理、并发配额及恢复测试。默认使用合成数据和内存对象存储。可通过标准输入传完整快照并加 `--snapshot`，或配置测试授权的私有 COS 并加 `--live-cos`。真实 COS 演练使用随机合成 UID，在同一测试桶中执行普通文件、简历和 Drive 委托，只清理本次生成的确切对象键。分别通过 COS_SESSION_FILE 和 COS_GC_SESSION_FILE 配置 API 与清理身份的临时凭据。演练身份签发器与账号状态端点均为本地测试实例。
