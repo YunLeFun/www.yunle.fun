@@ -1,0 +1,11 @@
+**
+!cloudfunctions/
+!cloudfunctions/shortlink-resolve/
+!cloudfunctions/shortlink-resolve/index.js
+!cloudfunctions/shortlink-resolve/package.json
+!cloudfunctions/shortlink-stat/
+!cloudfunctions/shortlink-stat/index.js
+!cloudfunctions/shortlink-stat/package.json
+!packages/
+!packages/shortlink-http/
+!packages/shortlink-http/server.mjs
