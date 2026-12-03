@@ -9,7 +9,7 @@
 | Saier 项目及笔刷库 | 浏览器可按旧函数名直接调用。2026-12-03 公网页面的 `saierFilesApi` 为空，发行源码保留 `user-storage-api`。切换须配置并发布 Saier 自托管文件端点，再用真实客户端验证授权与签名 PUT 请求头。                     |
 | Drive 素材         | Drive BFF 以 `invokeForDriveAsset` 委托，`NUXT_DRIVE_ASSET_STORAGE_URL` 选择广州 HTTPS 入口。                                                                                                                 |
 | Web Resume         | 发行提交 `e56147c` 中的同域 `/api` 代理指向 Drive 的 `/api/v1/web-resume`。Drive BFF 使用 `invokeForWebResume`，`NUXT_WEB_RESUME_STORAGE_URL` 选择广州。项目、软删除、恢复和其他简历业务表仍由各自 BFF 管理。 |
-| 回收站任务         | 上海 `web-resume-storage-sweeper` 使用专用凭据调用相同函数的 `sweepWebResumeTrash`，可能删除文件、释放配额并更新简历表。Web Resume 文档同步关闭且源目录为空时，此定时器已暂停；重新开放文档写入前须验证唯一写方的清理服务。[启停与恢复记录](./web-resume-directory.md#上海回收站时钟)                                  |
+| 回收站任务         | 上海私有 `web-resume-storage-sweeper` 调用 `sweepWebResumeTrash` 删除文件、释放配额并更新目录。源目录为空，时钟已暂停。文档恢复写入前核验唯一清理方。[启停步骤](./web-resume-directory.md#上海回收站时钟)     |
 | 其他旧版调用方     | 已发布浏览器标签页、SDK 和原函数名重试仍可能到达上海。关闭旧端后它们收到维护错误；旧端保持冻结到明确回退或完成退役。                                                                                          |
 
 Drive 提交 `cc0809f` 的两个 URL 均优先于函数名，HTTP 请求失败时直接返回错误。在上面两个私有环境变量未核对前，源码支持切换不能证明部署已经切换。核对活动包、所有版本与别名、函数直调、数据库写权限及任何额外能写上述集合的管理员任务。
