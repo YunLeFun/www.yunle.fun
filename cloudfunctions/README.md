@@ -8,23 +8,23 @@
 
 ## 云函数列表
 
-| 云函数                            | 用途                                                                                     | 调用方式              | 超时 |
-| --------------------------------- | ---------------------------------------------------------------------------------------- | --------------------- | ---- |
-| `wxpay-order`                     | 创建支付订单（会员 / 云币充值）+ 查询订单 + 对账自愈                                     | SDK `callFunction`    | 30s  |
-| `wxpay-notify`                    | 接收微信支付异步回调通知                                                                 | HTTP 访问服务         | 10s  |
-| `reward-claim-ops`                | 每 5 分钟结束到期领取活动、恢复未知入账、清理限流窗口并投递运营告警 Outbox               | 定时触发（私有）      | 30s  |
-| `account-deletion-sweeper`        | 每小时完成已满 30 天冷静期的业务清理并删除 CloudBase Auth 身份                           | 定时触发（私有）      | 30s  |
-| `account-lifecycle-notifier`      | 每 5 分钟通过腾讯云 SES 处理注销申请、提醒、完成、延迟及运维事务邮件，并轮询实际投递状态 | 定时触发（私有）      | 30s  |
-| `user-storage-api`                | 通用用户云空间：共享 quota / 上传预留 / 确认 / 文件索引 / 下载 / 删除 / app-kind policy  | SDK `callFunction`    | 10s  |
-| `iap-order`                       | Apple 内购（IAP）凭据校验 + 权益发放                                                     | SDK `callFunction`    | 30s  |
-| `appstore-notify`                 | 接收 App Store Server Notifications V2（退款 / 撤销自动处理）                            | HTTP 访问服务         | 30s  |
-| `sso-registry-admin`              | 管理 SSO Client Registry 草稿、审批、签名快照、release intent、回滚与审计                | 管理面调用（私有）    | 30s  |
-| `sso-registry-release-dispatcher` | 用仓库级 GitHub App 有界重试发布 outbox，触发受检 generated 静态发布 CI                  | timer，禁止直接调用   | 30s  |
-| `desktop-auth`                    | 桌面 / 本地应用登录授权（设备授权码 + Ed25519 离线 entitlement）                         | SDK + HTTP 双入口     | 10s  |
-| `sso-ticket`                      | 签发/消费绑定 origin+nonce 的一次性 SSO 授权码，并在同源 HTTPS 响应中铸 CloudBase ticket | SDK + HTTP 双入口     | 10s  |
-| `sso-security-sweeper`            | 清理过期 SSO 授权码审计记录与持久化限流窗口；不持有签票私钥                              | timer，禁止直接调用   | 30s  |
-| `session-security-sweeper`        | 将到期的 Drive/CMS opaque session 置为 expired，并清理超过 90 天的终态记录               | timer，禁止直接调用   | 30s  |
-| `github-api`                      | 多用户 GitHub App 仓库连接 / 列举 / 校验（含私有仓库），短期 installation token 不落库   | SDK + HTTP 双入口     | 10s  |
+| 云函数                            | 用途                                                                                     | 调用方式            | 超时 |
+| --------------------------------- | ---------------------------------------------------------------------------------------- | ------------------- | ---- |
+| `wxpay-order`                     | 创建支付订单（会员 / 云币充值）+ 查询订单 + 对账自愈                                     | SDK `callFunction`  | 30s  |
+| `wxpay-notify`                    | 接收微信支付异步回调通知                                                                 | HTTP 访问服务       | 10s  |
+| `reward-claim-ops`                | 每 5 分钟结束到期领取活动、恢复未知入账、清理限流窗口并投递运营告警 Outbox               | 定时触发（私有）    | 30s  |
+| `account-deletion-sweeper`        | 每小时完成已满 30 天冷静期的业务清理并删除 CloudBase Auth 身份                           | 定时触发（私有）    | 30s  |
+| `account-lifecycle-notifier`      | 每 5 分钟通过腾讯云 SES 处理注销申请、提醒、完成、延迟及运维事务邮件，并轮询实际投递状态 | 定时触发（私有）    | 30s  |
+| `user-storage-api`                | 通用用户云空间：共享 quota / 上传预留 / 确认 / 文件索引 / 下载 / 删除 / app-kind policy  | SDK `callFunction`  | 10s  |
+| `iap-order`                       | Apple 内购（IAP）凭据校验 + 权益发放                                                     | SDK `callFunction`  | 30s  |
+| `appstore-notify`                 | 接收 App Store Server Notifications V2（退款 / 撤销自动处理）                            | HTTP 访问服务       | 30s  |
+| `sso-registry-admin`              | 管理 SSO Client Registry 草稿、审批、签名快照、release intent、回滚与审计                | 管理面调用（私有）  | 30s  |
+| `sso-registry-release-dispatcher` | 用仓库级 GitHub App 有界重试发布 outbox，触发受检 generated 静态发布 CI                  | timer，禁止直接调用 | 30s  |
+| `desktop-auth`                    | 桌面 / 本地应用登录授权（设备授权码 + Ed25519 离线 entitlement）                         | SDK + HTTP 双入口   | 10s  |
+| `sso-ticket`                      | 签发/消费绑定 origin+nonce 的一次性 SSO 授权码，并在同源 HTTPS 响应中铸 CloudBase ticket | SDK + HTTP 双入口   | 10s  |
+| `sso-security-sweeper`            | 清理过期 SSO 授权码审计记录与持久化限流窗口；不持有签票私钥                              | timer，禁止直接调用 | 30s  |
+| `session-security-sweeper`        | 将到期的 Drive/CMS opaque session 置为 expired，并清理超过 90 天的终态记录               | timer，禁止直接调用 | 30s  |
+| `github-api`                      | 多用户 GitHub App 仓库连接 / 列举 / 校验（含私有仓库），短期 installation token 不落库   | SDK + HTTP 双入口   | 10s  |
 
 > 云币 + 跨应用会员的整体设计见 [`docs/coin-and-membership.md`](../docs/coin-and-membership.md)。
 > 本仓支付函数共享同一份 `lib/`：权威源在 `cloudfunctions/wxpay-order/lib`，`pnpm sync:wxpay-lib` 同步到
@@ -264,13 +264,13 @@ dispatcher 是 `aclRule.invoke=false` 的每 2 分钟 Event Function，只领取
 
 下列函数通过 CloudBase「HTTP 访问服务」对外暴露 HTTPS 端点供外部系统回调；其余函数只经 SDK `callFunction` 调用，无公网入口。
 
-| 函数                | 默认端点                                                                                                                               | 配置到                                                                       |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `wxpay-notify`      | `https://<envId>.service.tcloudbase.com/wxpay-notify`                                                                                  | 微信支付商户平台回调地址（即 `WX_NOTIFY_URL`）                               |
-| `appstore-notify`   | `https://<envId>.service.tcloudbase.com/appstore-notify`                                                                               | App Store Connect → App Store Server Notifications（V2，生产与沙盒各配一次） |
-| `desktop-auth`      | `https://api.yunle.fun/desktop-auth`（设备侧 HTTP 入口，详见 [`docs/desktop-sso-integration.md`](../docs/desktop-sso-integration.md)） | 桌面客户端                                                                   |
-| `sso-ticket`        | `https://api.yunle.fun/sso-ticket`                                                                                                     | 第一方 SSO 一次性授权码兑换（精确 Origin CORS、no-store）                    |
-| `github-api`        | `https://api.yunle.fun/github-api`                                                                                                     | GitHub App 设置 → Callback URL（安装回调；函数把任意 GET 当回调处理）        |
+| 函数              | 默认端点                                                                                                                               | 配置到                                                                       |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `wxpay-notify`    | `https://<envId>.service.tcloudbase.com/wxpay-notify`                                                                                  | 微信支付商户平台回调地址（即 `WX_NOTIFY_URL`）                               |
+| `appstore-notify` | `https://<envId>.service.tcloudbase.com/appstore-notify`                                                                               | App Store Connect → App Store Server Notifications（V2，生产与沙盒各配一次） |
+| `desktop-auth`    | `https://api.yunle.fun/desktop-auth`（设备侧 HTTP 入口，详见 [`docs/desktop-sso-integration.md`](../docs/desktop-sso-integration.md)） | 桌面客户端                                                                   |
+| `sso-ticket`      | `https://api.yunle.fun/sso-ticket`                                                                                                     | 第一方 SSO 一次性授权码兑换（精确 Origin CORS、no-store）                    |
+| `github-api`      | `https://api.yunle.fun/github-api`                                                                                                     | GitHub App 设置 → Callback URL（安装回调；函数把任意 GET 当回调处理）        |
 
 > 当前环境 `<envId>` = `yunlefun-8g7ybcxc7345c490`。这些函数的 HTTP 路径绑定在网关的**通配域名 `*`** 上，因此在所有已接入域名都可达：默认域名 `https://<envId>.service.tcloudbase.com`，以及自定义域名 `api.yunle.fun` / `tcb.yunle.fun` / `tcb.api.yunle.fun`（如 `https://api.yunle.fun/desktop-auth`）。
 >
