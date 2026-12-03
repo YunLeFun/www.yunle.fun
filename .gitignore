@@ -37,3 +37,8 @@ logs
 # EdgeOne CLI local project linkage
 .edgeone/
 .cloudbase/artifacts/
+.cloudbase/releases/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
