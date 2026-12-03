@@ -9,7 +9,7 @@ export type ProfileFetcher = (query: ProfileQuery) => Promise<UserProfile | null
 
 export type PublicProfileLookup = { identifier: string } | { login: string } | { userId: string }
 
-const LOGIN_PATTERN = /^[a-z][\w-]{2,19}$/i
+const LOGIN_PATTERN = /^[a-z][\w-]{2,24}$/i
 
 /**
  * Resolve the public `/u/:identifier` contract without depending on browser auth.

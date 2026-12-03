@@ -1,7 +1,8 @@
 // @vitest-environment nuxt
 import type { User } from '../app/composables/auth/types'
-import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
+import { mockNuxtImport, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
+import { getQuery } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, shallowRef } from 'vue'
 import { clearNuxtState, useState } from '#app'
@@ -11,6 +12,8 @@ import { useSignIn } from '../app/composables/useSignIn'
 import { useUserProfile } from '../app/composables/useUserProfile'
 
 const h = vi.hoisted(() => ({ callFunction: vi.fn(), refreshCoin: vi.fn(), toast: vi.fn() }))
+const publicRead = vi.fn()
+registerEndpoint('/api/profile', { method: 'GET', handler: event => publicRead(getQuery(event)) })
 const user = shallowRef<User | null>(null)
 mockNuxtImport('useCloudbase', () => () => ({ app: { callFunction: h.callFunction } }))
 mockNuxtImport('useTcbAuth', () => () => ({ user }))
@@ -108,6 +111,16 @@ describe('test-account session feature restrictions', () => {
     wrapper.unmount()
   })
 
+  it('reads public profiles through the same web endpoint as the public page', async () => {
+    const wrapper = await mountSuspended(Harness)
+    const result = { userId: 'fixture-reader', hideFollowing: true }
+    publicRead.mockReturnValueOnce(result)
+    expect(await profile.getProfile({ userId: result.userId })).toEqual(result)
+    expect(publicRead).toHaveBeenCalledWith({ userId: result.userId })
+    expect(h.callFunction).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('shares explicit public-profile denial, skips repeated sync and keeps it scoped to the current user', async () => {
     const wrapper = await mountSuspended(Harness)
     h.callFunction.mockResolvedValue(restricted)
@@ -149,7 +162,7 @@ describe('test-account session feature restrictions', () => {
 
   it('rolls back a denied privacy update, shows the limitation and disables further edits without a failure toast', async () => {
     const harness = await mountSuspended(Harness)
-    h.callFunction.mockResolvedValueOnce({ result: null })
+    publicRead.mockReturnValueOnce(null)
     const wrapper = await mountSuspended(PrivacyTab)
     await flushPromises()
     h.callFunction.mockResolvedValueOnce(restricted)
@@ -167,7 +180,7 @@ describe('test-account session feature restrictions', () => {
 
   it('shows a retryable save failure for a genuine privacy service outage', async () => {
     const harness = await mountSuspended(Harness)
-    h.callFunction.mockResolvedValueOnce({ result: null })
+    publicRead.mockReturnValueOnce(null)
     const wrapper = await mountSuspended(PrivacyTab)
     await flushPromises()
     h.callFunction.mockRejectedValueOnce(new Error('network unavailable'))

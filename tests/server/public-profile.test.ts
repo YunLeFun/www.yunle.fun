@@ -17,6 +17,13 @@ const profile: UserProfile = {
 }
 
 describe('resolvePublicProfile', () => {
+  it('tries the original 25-character CloudBase login before an exact UID', async () => {
+    const login = 'a'.repeat(25)
+    const read = vi.fn().mockResolvedValue(profile)
+    await resolvePublicProfile({ identifier: login }, read)
+    expect(read).toHaveBeenCalledWith({ login })
+  })
+
   it('resolves a numeric route identifier as a user id', async () => {
     const fetchProfile = vi.fn().mockResolvedValue(profile)
 
