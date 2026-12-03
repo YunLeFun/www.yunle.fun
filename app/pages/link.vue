@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DeviceAuthorizationError, deviceAuthorizationResult } from '~/utils/device-authorization'
+import { DeviceAuthorizationError } from '~/utils/device-authorization'
 
 /**
  * 设备授权页（/link）—— 桌面 / 本地应用登录的「浏览器授权」环节。
@@ -15,7 +15,7 @@ import { DeviceAuthorizationError, deviceAuthorizationResult } from '~/utils/dev
 definePageMeta({ layout: 'auth' })
 
 const route = useRoute()
-const { app } = useCloudbase()
+const callDesktopAuth = useDesktopAuth()
 const { user } = useTcbAuth()
 const toast = useAppToast()
 
@@ -46,18 +46,12 @@ const device = ref<{
 const appName = computed(() => device.value?.displayName || '')
 const displayName = computed(() => user.value?.nickname || user.value?.login || '已登录用户')
 
-/** 调用 desktop-auth 云函数（携带浏览器登录态） */
-async function callDesktopAuth<T>(action: string, data: Record<string, unknown> = {}): Promise<T> {
-  const { result } = await app.callFunction({ name: 'desktop-auth', data: { action, ...data, errorFormat: 'result' } })
-  return deviceAuthorizationResult<T>(result)
-}
-
 /** 拉取设备码对应的应用信息用于展示 */
 async function describe(rawCode: string) {
   status.value = 'loading'
   message.value = ''
   try {
-    device.value = await callDesktopAuth('describeDevice', { userCode: rawCode })
+    device.value = await callDesktopAuth({ action: 'describeDevice', userCode: rawCode, errorFormat: 'result' })
     status.value = 'ready'
   }
   catch (err: unknown) {
@@ -71,7 +65,7 @@ async function approve() {
     return
   status.value = 'approving'
   try {
-    await callDesktopAuth('approveDevice', { userCode: codeInput.value })
+    await callDesktopAuth({ action: 'approveDevice', userCode: codeInput.value, errorFormat: 'result' })
     status.value = 'approved'
   }
   catch (err: unknown) {
@@ -87,7 +81,7 @@ async function approve() {
 
 async function deny() {
   try {
-    await callDesktopAuth('denyDevice', { userCode: codeInput.value })
+    await callDesktopAuth({ action: 'denyDevice', userCode: codeInput.value, errorFormat: 'result' })
   }
   catch (err: unknown) {
     status.value = 'error'

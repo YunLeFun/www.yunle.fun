@@ -2339,7 +2339,7 @@ function createRegistryAdminService(options) {
         ? {
             commitSha: targetCommitSha,
             required: environment === 'production'
-              ? ['desktop-auth', 'sso-registry-admin', 'sso-ticket']
+              ? ['sso-ticket']
               : ['sso-registry-admin', 'sso-ticket'],
           }
         : {})

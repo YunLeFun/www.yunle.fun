@@ -12,6 +12,12 @@ export class DeviceAuthorizationError extends Error {
   }
 }
 
+export function deviceAuthorizationHttpError(code: string) {
+  if (Object.hasOwn(MESSAGES, code))
+    return new DeviceAuthorizationError(code)
+  return Object.assign(new Error('授权请求暂不可用，请稍后再试。'), { code })
+}
+
 /** Unwrap opted-in business errors without displaying platform or internal data. */
 export function deviceAuthorizationResult<T>(result: unknown): T {
   if (result && typeof result === 'object' && 'ok' in result && result.ok === false

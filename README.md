@@ -93,10 +93,10 @@ pnpm dev
 node scripts/deploy-function.mjs <function-name>
 ```
 
-`sso-registry-admin`、`sso-ticket` 和 `desktop-auth` 依赖 vendored `@yunlefun/authorization-core`，必须同步构建和发布：
+Registry 发布按环境构建 vendored `@yunlefun/authorization-core`。开发环境更新 `sso-registry-admin` 和 `sso-ticket`，生产环境只更新 `sso-ticket`。上海 `desktop-auth` 是广州服务的转发桥，禁止用本仓产物覆盖。生产 Registry 构建示例：
 
 ```bash
-node scripts/build-cloud-function.mjs sso-registry-admin sso-ticket desktop-auth
+node scripts/build-cloud-function.mjs sso-ticket
 ```
 
 完整的环境变量、数据库索引、密钥轮换和函数部署说明见 [cloudfunctions/README.md](./cloudfunctions/README.md)。任何 production 变更都应先在 development 完成 smoke，并保留显式审批。

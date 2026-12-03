@@ -1642,6 +1642,22 @@ describe('sso-registry-admin service', () => {
     })
   })
 
+  it('accepts the sso-ticket commit as the complete production deployment', async () => {
+    const { memory, service } = setup({ environment: 'production' })
+    const releaseIntentId = 'release:production:test'
+    const mergeCommitSha = '9'.repeat(40)
+    await memory.store.putReleaseIntent(releaseIntentId, { status: 'deploying', mergeCommitSha })
+    const deployment = { releaseIntentId, mergeCommitSha, status: 'deployed' }
+    await expect(service.recordDeploymentResult(request({
+      ...deployment,
+      deployedConsumers: { 'sso-ticket': mergeCommitSha, 'desktop-auth': mergeCommitSha },
+    }))).rejects.toMatchObject({ code: 'deployed_consumers_incomplete' })
+    await expect(service.recordDeploymentResult(request({
+      ...deployment,
+      deployedConsumers: { 'sso-ticket': mergeCommitSha },
+    }))).resolves.toMatchObject({ status: 'deployed' })
+  })
+
   it('requires every environment consumer to report the exact deployed commit', async () => {
     const { service } = setup({ environment: 'development' })
     const draft = await service.saveDraft(request({

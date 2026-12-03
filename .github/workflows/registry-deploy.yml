@@ -183,14 +183,20 @@ jobs:
       - name: Build and deploy exact production consumers
         run: |
           pnpm build
-          node scripts/deploy-registry-consumers.mjs production
+          # A manual retry can check out a release from before the Shanghai bridge migration.
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import { REGISTRY_CONSUMER_ENVIRONMENTS, deployRegistryConsumers } from './scripts/deploy-registry-consumers.mjs'
+          assert.deepEqual(REGISTRY_CONSUMER_ENVIRONMENTS.production.functions, ['sso-ticket'])
+          deployRegistryConsumers('production')
+          JS
           pnpm sso:registry compare --environment production --operator github-actions --reason "production deployment smoke"
       - name: Record production deployment
         run: >-
           pnpm sso:registry record-deployment --environment production
           --release-intent "${{ needs.inspect.outputs.release-intent-id }}"
           --status deployed --merge-commit "${{ needs.inspect.outputs.merge-commit }}"
-          --consumers '{"desktop-auth":"${{ needs.inspect.outputs.merge-commit }}","sso-registry-admin":"${{ needs.inspect.outputs.merge-commit }}","sso-ticket":"${{ needs.inspect.outputs.merge-commit }}"}'
+          --consumers '{"sso-ticket":"${{ needs.inspect.outputs.merge-commit }}"}'
           --operator github-actions --reason "production deployment smoke passed"
       - name: Record production failure
         if: ${{ failure() }}
