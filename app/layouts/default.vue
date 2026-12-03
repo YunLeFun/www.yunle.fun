@@ -3,6 +3,7 @@ import { getCloudJourneyPath } from '~/utils/cloud-journey'
 
 const route = useRoute()
 const hasSky = computed(() => getCloudJourneyPath(route.path) !== null)
+const isHome = computed(() => getCloudJourneyPath(route.path) === '/')
 const showSky = shallowRef(hasSky.value)
 // Keep the same canvas and animation clock once a journey has started.
 watch(hasSky, (visible) => {
@@ -20,10 +21,10 @@ watch(hasSky, (visible) => {
       跳至主要内容
     </a>
 
-    <AppHeader />
+    <AppHeader :transparent-top="isHome" />
     <SiteAnnouncement />
 
-    <main id="main-content" :class="{ 'site-main--sky': hasSky }" tabindex="-1">
+    <main id="main-content" :class="{ 'site-main--sky': hasSky, 'site-main--home-bleed': isHome }" tabindex="-1">
       <LazyCloudsCloudJourneySky v-if="showSky" />
       <div class="site-main__content">
         <slot />

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SsoAccountState, SsoExplorerApp } from '~/types/app-explorer'
-import { ArrowLeftRightIcon } from '@lucide/vue'
-import { computed, onMounted, shallowRef } from 'vue'
+import { ArrowLeftRightIcon, ShuffleIcon } from '@lucide/vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import HomeAppCard from './HomeAppCard.vue'
 
 const props = withDefaults(defineProps<{
@@ -11,9 +11,31 @@ const props = withDefaults(defineProps<{
 }>(), { reducedMotion: false })
 
 const appRail = shallowRef<HTMLElement | null>(null)
-const { arrivedState, measure } = useScroll(appRail)
-useResizeObserver(appRail, measure)
-onMounted(measure)
+const arrivedLeft = shallowRef(true)
+const arrivedRight = shallowRef(false)
+const scrollProgress = shallowRef(0)
+const highlightedAppId = shallowRef<string | null>(null)
+const randomAnnouncement = shallowRef('')
+let highlightTimer: ReturnType<typeof setTimeout> | undefined
+
+function syncRailMetrics() {
+  const rail = appRail.value
+  if (!rail)
+    return
+  const maxScroll = Math.max(0, rail.scrollWidth - rail.clientWidth)
+  const left = rail.scrollLeft
+  arrivedLeft.value = left <= 1
+  arrivedRight.value = maxScroll <= 1 || left >= maxScroll - 1
+  scrollProgress.value = maxScroll > 1 ? Math.min(1, Math.max(0, left / maxScroll)) : 1
+}
+
+useResizeObserver(appRail, syncRailMetrics)
+useEventListener(appRail, 'scroll', syncRailMetrics, { passive: true })
+onMounted(syncRailMetrics)
+
+onBeforeUnmount(() => {
+  clearTimeout(highlightTimer)
+})
 
 const accountLabel = computed(() => {
   if (props.account.status === 'authenticated')
@@ -31,6 +53,44 @@ function scrollApps(direction: -1 | 1) {
   const card = rail.firstElementChild as HTMLElement | null
   const step = card ? card.offsetWidth + Number.parseFloat(getComputedStyle(rail).columnGap) : rail.clientWidth
   rail.scrollBy({ left: direction * step, behavior: props.reducedMotion ? 'auto' : 'smooth' })
+}
+
+function pickRandomApp() {
+  if (!props.apps.length)
+    return
+  const pool = props.apps.length > 1
+    ? props.apps.filter(app => app.appId !== highlightedAppId.value)
+    : props.apps
+  const chosen = pool[Math.floor(Math.random() * pool.length)]
+  if (!chosen)
+    return
+
+  highlightedAppId.value = chosen.appId
+  randomAnnouncement.value = `已为你随机选中 ${chosen.name}，${chosen.description}`
+  clearTimeout(highlightTimer)
+  highlightTimer = setTimeout(() => {
+    highlightedAppId.value = null
+  }, 1800)
+
+  const rail = appRail.value
+  const card = rail?.querySelector<HTMLElement>(`[data-testid="sso-app-${chosen.appId}"]`)
+  if (rail && card) {
+    const targetLeft = Math.max(0, card.offsetLeft - rail.clientWidth / 2 + card.offsetWidth / 2)
+    rail.scrollTo({ left: targetLeft, behavior: props.reducedMotion ? 'auto' : 'smooth' })
+    const link = card.querySelector<HTMLAnchorElement>('.home-app-card__link')
+    if (link) {
+      link.focus({ preventScroll: true })
+      const rect = link.getBoundingClientRect()
+      const headerOffset = 80
+      const deltaY = rect.top < headerOffset
+        ? rect.top - headerOffset
+        : rect.bottom > window.innerHeight - 16
+          ? rect.bottom - window.innerHeight + 16
+          : 0
+      if (deltaY !== 0 && typeof window.scrollBy === 'function')
+        window.scrollBy({ top: deltaY, behavior: props.reducedMotion ? 'auto' : 'smooth' })
+    }
+  }
 }
 </script>
 
@@ -66,11 +126,19 @@ function scrollApps(direction: -1 | 1) {
     <div
       ref="appRail"
       class="home-app-gallery__apps"
+      :data-fade-left="!arrivedLeft ? '' : undefined"
+      :data-fade-right="!arrivedRight ? '' : undefined"
       role="region"
       aria-label="支持统一账号的应用，可左右滚动浏览"
       tabindex="0"
     >
-      <HomeAppCard v-for="(app, index) in apps" :key="app.appId" :app="app" :style="{ '--i': index }" />
+      <HomeAppCard
+        v-for="(app, index) in apps"
+        :key="app.appId"
+        :app="app"
+        :highlighted="highlightedAppId === app.appId"
+        :style="{ '--i': index }"
+      />
     </div>
 
     <footer class="home-app-gallery__footer">
@@ -78,11 +146,28 @@ function scrollApps(direction: -1 | 1) {
         <ArrowLeftRightIcon aria-hidden="true" />
         左右浏览，找到你的下一朵云
       </p>
+
+      <div class="home-app-gallery__progress" role="presentation">
+        <span :style="{ transform: `scaleX(${Math.max(0.12, scrollProgress)})` }" />
+      </div>
+
       <div class="home-app-gallery__controls" aria-label="应用浏览控制">
-        <button type="button" aria-label="浏览前面的应用" :disabled="arrivedState.left" @click="scrollApps(-1)">
+        <span class="sr-only" aria-live="polite" data-testid="gallery-random-announcement">{{ randomAnnouncement }}</span>
+        <button
+          type="button"
+          class="home-app-gallery__shuffle"
+          data-testid="gallery-random-app"
+          aria-label="手气不错，随机逛一朵云"
+          title="手气不错，随机逛一朵云"
+          @click="pickRandomApp"
+        >
+          <ShuffleIcon aria-hidden="true" />
+          <span>手气不错</span>
+        </button>
+        <button type="button" aria-label="浏览前面的应用" :disabled="arrivedLeft" @click="scrollApps(-1)">
           <Icon name="i-lucide-arrow-left" aria-hidden="true" />
         </button>
-        <button type="button" aria-label="浏览后面的应用" :disabled="arrivedState.right" @click="scrollApps(1)">
+        <button type="button" aria-label="浏览后面的应用" :disabled="arrivedRight" @click="scrollApps(1)">
           <Icon name="i-lucide-arrow-right" aria-hidden="true" />
         </button>
       </div>
@@ -92,11 +177,11 @@ function scrollApps(direction: -1 | 1) {
 
 <style scoped>
 .home-app-gallery {
-  --gallery-inset: 1.75rem;
+  --gallery-inset: var(--ylf-stage-inset);
   overflow: hidden;
-  border: 1px solid var(--ui-border-muted);
-  border-radius: 2rem;
-  background: color-mix(in srgb, var(--ui-primary) 3%, var(--ui-bg-muted));
+  border: 1px solid var(--ylf-mat-stage-border);
+  border-radius: var(--ylf-radius-stage);
+  background: var(--ylf-mat-stage-bg);
   box-shadow: inset 0 1px var(--ylf-glass-highlight);
 }
 
@@ -196,6 +281,7 @@ function scrollApps(direction: -1 | 1) {
 }
 
 .home-app-gallery__apps {
+  position: relative;
   display: grid;
   grid-auto-columns: calc((100% - 2 * var(--gallery-inset) - 3 * 0.85rem) / 4);
   grid-auto-flow: column;
@@ -207,6 +293,18 @@ function scrollApps(direction: -1 | 1) {
   scroll-padding-inline: var(--gallery-inset);
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
+}
+
+.home-app-gallery__apps[data-fade-left] {
+  mask-image: linear-gradient(90deg, transparent, #000 2rem);
+}
+
+.home-app-gallery__apps[data-fade-right] {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent);
+}
+
+.home-app-gallery__apps[data-fade-left][data-fade-right] {
+  mask-image: linear-gradient(90deg, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
 }
 
 .home-app-gallery__apps::-webkit-scrollbar {
@@ -243,8 +341,29 @@ function scrollApps(direction: -1 | 1) {
   height: 1rem;
 }
 
+.home-app-gallery__progress {
+  position: relative;
+  display: none;
+  width: 6rem;
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ui-primary) 14%, transparent);
+}
+
+.home-app-gallery__progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ui-primary);
+  transform-origin: 0 50%;
+  transition: transform var(--ylf-duration-fast) var(--ylf-ease-standard);
+}
+
 .home-app-gallery__controls {
   display: flex;
+  align-items: center;
   gap: 0.5rem;
 }
 
@@ -262,6 +381,17 @@ function scrollApps(direction: -1 | 1) {
     border-color 180ms ease;
 }
 
+.home-app-gallery__controls .home-app-gallery__shuffle {
+  display: inline-flex;
+  width: auto;
+  gap: 0.35rem;
+  padding-inline: 0.9rem;
+  border-radius: 999px;
+  color: var(--ui-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
 .home-app-gallery__controls button:hover:not(:disabled) {
   border-color: var(--ylf-ring);
   background: var(--ylf-surface-hover);
@@ -276,6 +406,12 @@ function scrollApps(direction: -1 | 1) {
   height: 1rem;
 }
 
+@media (min-width: 768px) {
+  .home-app-gallery__progress {
+    display: block;
+  }
+}
+
 @media (max-width: 1023px) {
   .home-app-gallery__apps {
     grid-auto-columns: calc((100% - 2 * var(--gallery-inset) - 2 * 0.85rem) / 3);
@@ -284,8 +420,7 @@ function scrollApps(direction: -1 | 1) {
 
 @media (max-width: 767px) {
   .home-app-gallery {
-    --gallery-inset: 1rem;
-    border-radius: var(--ylf-radius-lg);
+    border-radius: var(--ylf-radius-tile);
   }
 
   .home-app-gallery__header {
@@ -309,14 +444,25 @@ function scrollApps(direction: -1 | 1) {
   }
 
   .home-app-gallery__footer p {
-    max-width: 12rem;
+    max-width: 11rem;
     font-size: 0.7rem;
+  }
+
+  .home-app-gallery__controls .home-app-gallery__shuffle span {
+    display: none;
+  }
+
+  .home-app-gallery__controls .home-app-gallery__shuffle {
+    width: 2.75rem;
+    padding-inline: 0;
+    justify-content: center;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .home-app-gallery__account,
-  .home-app-gallery__controls button {
+  .home-app-gallery__controls button,
+  .home-app-gallery__progress span {
     transition: none;
   }
 }

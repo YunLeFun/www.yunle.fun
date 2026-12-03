@@ -61,4 +61,14 @@ describe('app header', () => {
     expect(nav.findAll('ul > li > a')).toHaveLength(4)
     expect(nav.get('a[aria-current="page"]').attributes('href')).toBe('/blog')
   })
+
+  it('applies the sky surface attribute when transparentTop is enabled at top', async () => {
+    const wrapper = await mountSuspended(AppHeader, {
+      props: { transparentTop: true },
+      global: { stubs: globalStubs },
+    })
+
+    expect(wrapper.get('header').attributes('data-surface')).toBe('sky')
+    expect(wrapper.get('[data-testid="header-auth-slot"]').classes()).toContain('shrink-0')
+  })
 })

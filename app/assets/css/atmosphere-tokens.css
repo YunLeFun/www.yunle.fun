@@ -1,0 +1,118 @@
+/* Atmospheric, material, geometry, and motion-physics tokens for the sky homepage.
+   Derives from the 6-digit hex --cloud-* values in cloud-scene.css (consumed by WebGL)
+   and @yunlefun/ui tokens without changing --cloud-* formats. */
+
+:root,
+.ylf-theme-light {
+  /* 1. Atmosphere Layer */
+  --ylf-atmo-sky-top: var(--cloud-sky-top);
+  --ylf-atmo-sky-horizon: var(--cloud-sky-horizon);
+  --ylf-atmo-cloud-lit: var(--cloud-light);
+  --ylf-atmo-cloud-mid: var(--cloud-shade);
+  --ylf-atmo-cloud-deep: var(--cloud-deep);
+  --ylf-atmo-rail: var(--cloud-rail);
+  --ylf-atmo-page-bleed: color-mix(in srgb, var(--cloud-sky-horizon) 36%, var(--ui-bg));
+  --ylf-atmo-scrim: color-mix(in srgb, var(--cloud-rail) 44%, transparent);
+  --ylf-atmo-ray: color-mix(in srgb, var(--cloud-light) 28%, transparent);
+  --ylf-atmo-accent-from: #fff1b8;
+  --ylf-atmo-accent-to: #ffd4b0;
+
+  /* 2. Material & Elevation Layer */
+  --ylf-mat-sky-glass-bg: rgb(255 255 255 / 20%);
+  --ylf-mat-sky-glass-border: rgb(255 255 255 / 44%);
+  --ylf-mat-sky-glass-blur: blur(10px) saturate(150%);
+  --ylf-mat-bubble-bg: rgb(255 255 255 / 90%);
+  --ylf-mat-bubble-border: rgb(255 255 255 / 72%);
+  --ylf-mat-bubble-text: #183257;
+  --ylf-mat-bubble-shadow: 0 10px 24px -12px rgb(16 50 100 / 45%);
+  --ylf-mat-balloon-bg:
+    radial-gradient(circle at 30% 24%, rgb(255 255 255 / 92%), transparent 34%), rgb(255 255 255 / 38%);
+  --ylf-mat-balloon-border: rgb(255 255 255 / 72%);
+  --ylf-mat-balloon-shadow: inset 0 -6px 12px rgb(110 160 220 / 22%), 0 14px 24px -14px rgb(18 60 120 / 55%);
+  --ylf-mat-balloon-shadow-hover: inset 0 -6px 12px rgb(110 160 220 / 22%), 0 18px 30px -14px rgb(18 60 120 / 65%);
+  --ylf-mat-balloon-string: rgb(255 255 255 / 70%);
+  --ylf-mat-stage-bg: color-mix(in srgb, var(--ui-primary) 3%, var(--ui-bg-muted));
+  --ylf-mat-stage-border: var(--ui-border-muted);
+  --ylf-elev-card: 0 3px 5px -3px color-mix(in srgb, var(--ylf-shadow-color) 8%, transparent);
+  --ylf-elev-card-hover: 0 12px 24px -14px color-mix(in srgb, var(--ylf-shadow-color) 20%, transparent);
+
+  /* 3. Geometry & Rhythm Layer */
+  --ylf-radius-stage: var(--ylf-radius-xl);
+  --ylf-radius-tile: var(--ylf-radius-lg);
+  --ylf-radius-art: var(--ylf-radius);
+  --ylf-stage-inset: 1.75rem;
+  --ylf-section-py-top: clamp(1rem, 3.5vw, 2.5rem);
+  --ylf-section-py-bottom: clamp(3rem, 7vw, 5.5rem);
+
+  /* 4. Motion & Parallax Physics Layer */
+  --ylf-parallax-mouse-x: 24px;
+  --ylf-parallax-mouse-y: 14px;
+  --ylf-parallax-scroll: -0.32px;
+  --ylf-parallax-settle: 1000ms;
+  --ylf-stagger-step: 70ms;
+}
+
+:root[data-sky-phase='dawn'] {
+  --ylf-atmo-accent-from: #fff6e0;
+  --ylf-atmo-accent-to: #ffd1dc;
+}
+
+:root[data-sky-phase='golden'] {
+  --ylf-atmo-accent-from: #fff7d6;
+  --ylf-atmo-accent-to: #ffcf9e;
+}
+
+:root[data-sky-phase='night'] {
+  --ylf-atmo-scrim: color-mix(in srgb, var(--cloud-rail) 52%, transparent);
+}
+
+.dark,
+.ylf-theme-dark {
+  --ylf-atmo-page-bleed: color-mix(in srgb, var(--cloud-sky-top) 48%, var(--ui-bg));
+  --ylf-atmo-scrim: color-mix(in srgb, var(--cloud-rail) 56%, transparent);
+  --ylf-atmo-accent-from: #fff4c9;
+  --ylf-atmo-accent-to: #ffe0cc;
+
+  --ylf-mat-sky-glass-bg: color-mix(in srgb, #0a244d 42%, transparent);
+  --ylf-mat-sky-glass-border: rgb(255 230 225 / 26%);
+  --ylf-mat-bubble-bg: rgb(40 30 70 / 82%);
+  --ylf-mat-bubble-border: rgb(255 230 220 / 30%);
+  --ylf-mat-bubble-text: #ffeadf;
+  --ylf-mat-balloon-bg:
+    radial-gradient(circle at 30% 24%, rgb(255 240 235 / 60%), transparent 34%), rgb(255 220 230 / 18%);
+  --ylf-mat-balloon-border: rgb(255 230 225 / 42%);
+  --ylf-mat-balloon-shadow: inset 0 -6px 12px rgb(80 50 120 / 25%), 0 14px 24px -14px rgb(30 15 60 / 65%);
+  --ylf-mat-balloon-shadow-hover: inset 0 -6px 12px rgb(80 50 120 / 25%), 0 18px 30px -14px rgb(30 15 60 / 78%);
+  --ylf-mat-balloon-string: rgb(255 230 225 / 50%);
+}
+
+:root.dark[data-sky-phase='golden'] {
+  --ylf-atmo-accent-from: #fff6d8;
+  --ylf-atmo-accent-to: #ffd6be;
+}
+
+:root.dark[data-sky-phase='night'] {
+  --ylf-atmo-accent-from: #fff4d6;
+  --ylf-atmo-accent-to: #ffdcd2;
+}
+
+@media (max-width: 767px) {
+  :root,
+  .ylf-theme-light,
+  .dark,
+  .ylf-theme-dark {
+    --ylf-stage-inset: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  .ylf-theme-light,
+  .dark,
+  .ylf-theme-dark {
+    --ylf-parallax-mouse-x: 0px;
+    --ylf-parallax-mouse-y: 0px;
+    --ylf-parallax-scroll: 0px;
+    --ylf-stagger-step: 0ms;
+  }
+}

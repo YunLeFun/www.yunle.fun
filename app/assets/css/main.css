@@ -4,6 +4,7 @@
 @import '@yunlefun/ui/css';
 @import './design-tokens.css';
 @import './cloud-scene.css';
+@import './atmosphere-tokens.css';
 
 @font-face {
   font-family: 'ZCOOL XiaoWei';
@@ -1255,4 +1256,73 @@ html.ylf-vt-route::view-transition-image-pair(ylf-vt-page-header) {
 .ylf-prose :where(hr) {
   margin-block: 2em;
   border-color: var(--ui-border-muted);
+}
+
+/* ------------------------------------------------------------------ *
+ * 首页顶部透明晴空导航（跨组件布局，必须保持非 scoped 原生选择器）
+ * 仅在 <header> 紧邻 <main.site-main--home-bleed> 且无站点公告插入时生效。
+ * ------------------------------------------------------------------ */
+header.ylf-header + main.site-main--home-bleed {
+  margin-top: -4rem;
+}
+
+header.ylf-header + main.site-main--home-bleed .ylf-home-hero__inner {
+  padding-top: calc(5rem + 4rem);
+}
+
+@media (min-width: 640px) {
+  header.ylf-header + main.site-main--home-bleed .ylf-home-hero__inner {
+    padding-top: calc(7rem + 4rem);
+  }
+}
+
+@media (min-width: 1024px) {
+  header.ylf-header + main.site-main--home-bleed .ylf-home-hero__inner {
+    padding-top: calc(8rem + 4rem);
+  }
+}
+
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) {
+  border-bottom-color: rgb(255 255 255 / 14%);
+  background: linear-gradient(to bottom, rgb(12 28 58 / 68%), rgb(12 28 58 / 54%));
+  backdrop-filter: blur(8px) saturate(135%);
+  -webkit-backdrop-filter: blur(8px) saturate(135%);
+}
+
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .ylf-header__brand,
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .ylf-header__link,
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .header-disclosure__trigger {
+  color: #fff;
+  text-shadow: 0 1px 6px rgb(0 20 50 / 36%);
+}
+
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .ylf-header__brand svg,
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .header-disclosure__trigger svg {
+  color: currentColor;
+}
+
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .ylf-header__link:hover,
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .header-disclosure__trigger:hover,
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) details[open] > .header-disclosure__trigger {
+  background: rgb(12 28 58 / 36%);
+  color: #fff;
+}
+
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .ylf-header__link:focus-visible,
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .header-disclosure__trigger:focus-visible {
+  outline-color: #fff;
+}
+
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed)
+  .ylf-header__actions
+  [data-slot='button'][aria-label] {
+  color: #fff;
+  text-shadow: 0 1px 6px rgb(0 20 50 / 36%);
+}
+
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed)
+  .ylf-header__actions
+  [data-slot='button'][aria-label]:hover {
+  background: rgb(12 28 58 / 36%);
+  color: #fff;
 }

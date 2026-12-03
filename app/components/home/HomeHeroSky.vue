@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import YlfCloud from '@yunlefun/vue/components/YlfCloud.vue'
 
+withDefaults(defineProps<{
+  paused?: boolean
+}>(), {
+  paused: false,
+})
+
 // depth 决定视差幅度：越靠前的云跟随鼠标与滚动移动得越多。
 // haze 是空气透视：越远的云越接近天空的颜色、对比越低。
 const clouds = [
@@ -152,16 +158,22 @@ function onCloudAnimationEnd(event: AnimationEvent) {
   squish.value = false
 }
 
+let hintTimer: ReturnType<typeof setTimeout> | undefined
+
 onMounted(() => {
   // 稍等云朵入场后再冒出提示，让访客知道这朵云可以戳。
-  setTimeout(() => {
+  hintTimer = setTimeout(() => {
     hintVisible.value = true
   }, 2600)
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(hintTimer)
 })
 </script>
 
 <template>
-  <div ref="root" class="home-hero-sky">
+  <div ref="root" class="home-hero-sky" :class="{ 'is-paused': paused }">
     <div class="home-hero-sky__stars" aria-hidden="true">
       <span
         v-for="(star, index) in stars"
@@ -199,7 +211,7 @@ onMounted(() => {
         <span v-else class="home-hero-sky__poke-target" @click="wobble(cloud.name, $event)" />
         <span
           class="home-hero-sky__squish"
-          :class="cloud.name === 'main' ? { 'is-squished': squish, 'is-away': away } : { 'ylf-squish': wobbling.has(cloud.name) }"
+          :class="cloud.name === 'main' ? { 'ylf-squish': squish, 'is-squished': squish, 'is-away': away } : { 'ylf-squish': wobbling.has(cloud.name) }"
           @animationend="cloud.name === 'main' ? onCloudAnimationEnd($event) : settle(cloud.name)"
         >
           <YlfCloud
@@ -248,7 +260,7 @@ onMounted(() => {
   --ylf-cloud-shadow: var(--cloud-deep);
   --ylf-cloud-rim: var(--cloud-light);
   --ylf-cloud-haze-color: var(--cloud-sky-horizon);
-  --home-ray-color: rgb(255 250 226 / 26%);
+  --home-ray-color: var(--ylf-atmo-ray);
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -271,11 +283,14 @@ onMounted(() => {
   border-radius: 50%;
   background: #fff7ea;
   box-shadow: 0 0 6px 1px rgb(255 240 220 / 55%);
-  animation: home-star-twinkle 3.6s ease-in-out infinite;
 }
 
 .dark .home-hero-sky__stars {
   opacity: 1;
+}
+
+.dark .home-hero-sky__stars span {
+  animation: home-star-twinkle 3.6s ease-in-out infinite;
 }
 
 /* ---- sun / moon ---- */
@@ -302,6 +317,12 @@ onMounted(() => {
 
 .dark .home-hero-sky__rays {
   opacity: 0;
+}
+
+.dark .home-hero-sky__rays span,
+.dark .home-hero-sky__sun::before,
+.dark .home-hero-sky__sun::after {
+  animation: none;
 }
 
 .home-hero-sky__rays span {
@@ -390,7 +411,7 @@ onMounted(() => {
   position: absolute;
   z-index: 1;
   width: var(--cloud-width);
-  translate: 0 calc(var(--scroll, 0) * var(--depth) * -0.32px);
+  translate: 0 calc(var(--scroll, 0) * var(--depth) * var(--ylf-parallax-scroll));
   animation: home-cloud-enter 1500ms var(--ylf-ease-spring) var(--enter-delay) backwards;
 }
 
@@ -400,8 +421,9 @@ onMounted(() => {
   padding: 0;
   border: 0;
   background: none;
-  translate: calc(var(--px, 0) * var(--depth) * 22px) calc(var(--py, 0) * var(--depth) * 12px);
-  transition: translate 1100ms var(--ylf-ease-standard);
+  translate: calc(var(--px, 0) * var(--depth) * var(--ylf-parallax-mouse-x))
+    calc(var(--py, 0) * var(--depth) * var(--ylf-parallax-mouse-y));
+  transition: translate var(--ylf-parallax-settle) var(--ylf-ease-standard);
 }
 
 .home-hero-sky__squish {
@@ -491,10 +513,6 @@ onMounted(() => {
   --ylf-cloud-face-opacity: 0.85;
 }
 
-.home-hero-sky__squish.is-squished {
-  animation: home-cloud-squish 640ms var(--ylf-ease-standard);
-}
-
 .home-hero-sky__squish.is-away {
   animation: home-cloud-away 2600ms var(--ylf-ease-standard);
 }
@@ -506,23 +524,24 @@ onMounted(() => {
   left: 6%;
   max-width: 15rem;
   padding: 0.45rem 0.8rem;
-  border: 1px solid rgb(255 255 255 / 70%);
+  border: 1px solid var(--ylf-mat-bubble-border);
   border-radius: 1rem 1rem 1rem 0.3rem;
-  background: rgb(255 255 255 / 88%);
-  box-shadow: 0 10px 24px -12px rgb(16 50 100 / 45%);
-  color: #183257;
+  background: var(--ylf-mat-bubble-bg);
+  box-shadow: var(--ylf-mat-bubble-shadow);
+  color: var(--ylf-mat-bubble-text);
   font-size: 0.8rem;
   font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
   opacity: 0;
-  translate: calc(var(--px, 0) * var(--depth) * 22px) calc(var(--py, 0) * var(--depth) * 12px);
+  translate: calc(var(--px, 0) * var(--depth) * var(--ylf-parallax-mouse-x))
+    calc(var(--py, 0) * var(--depth) * var(--ylf-parallax-mouse-y));
   transform: translateY(8px) scale(0.8);
   transform-origin: 0 100%;
   transition:
     opacity var(--ylf-duration-fast) var(--ylf-ease-standard),
     transform var(--ylf-duration-slow) var(--ylf-ease-spring),
-    translate 1100ms var(--ylf-ease-standard);
+    translate var(--ylf-parallax-settle) var(--ylf-ease-standard);
 }
 
 .home-hero-sky__bubble.is-visible {
@@ -533,12 +552,6 @@ onMounted(() => {
 .home-hero-sky__bubble > span {
   display: inline-block;
   animation: home-bubble-pop 420ms var(--ylf-ease-spring);
-}
-
-.dark .home-hero-sky__bubble {
-  border-color: rgb(255 230 220 / 30%);
-  background: rgb(40 30 70 / 82%);
-  color: #ffeadf;
 }
 
 /* ---- confetti ---- */
@@ -568,11 +581,15 @@ onMounted(() => {
   clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
 }
 
-/* ---- dusk palette ---- */
-.dark .home-hero-sky__atmosphere {
-  background:
-    radial-gradient(ellipse at 84% 24%, rgb(255 198 176 / 14%), transparent 48%),
-    linear-gradient(100deg, rgb(24 22 65 / 54%), rgb(46 34 84 / 18%) 48%, transparent 72%);
+/* Pause decorative sky animations when scrolled out of view. */
+.home-hero-sky.is-paused .home-hero-sky__stars span,
+.home-hero-sky.is-paused .home-hero-sky__rays span,
+.home-hero-sky.is-paused .home-hero-sky__halo,
+.home-hero-sky.is-paused .home-hero-sky__sun::before,
+.home-hero-sky.is-paused .home-hero-sky__sun::after,
+.home-hero-sky.is-paused .home-hero-sky__cloud,
+.home-hero-sky.is-paused :deep(.ylf-cloud__eye) {
+  animation-play-state: paused;
 }
 
 @keyframes home-cloud-drift {
@@ -629,18 +646,6 @@ onMounted(() => {
   50% {
     opacity: 1;
     transform: scale(1.15);
-  }
-}
-
-@keyframes home-cloud-squish {
-  18% {
-    transform: scale(1.07, 0.88);
-  }
-  42% {
-    transform: scale(0.95, 1.06) translateY(-8px);
-  }
-  66% {
-    transform: scale(1.02, 0.98);
   }
 }
 

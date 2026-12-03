@@ -19,6 +19,7 @@ defineProps<{
 }>()
 
 const panel = shallowRef<HTMLElement | null>(null)
+const isVisible = useElementVisibility(panel)
 useSkyParallax(panel)
 
 // 装饰云只负责层次；带小脸的两朵可以戳，戳一下会下一阵彩色小雨。
@@ -119,25 +120,87 @@ function settle(name: string) {
   wobbling.value = next
 }
 
-// 按钮被鼠标轻轻吸住，离开时弹回原位。
+// 按钮被鼠标轻轻吸住，离开时弹回原位。通过缓存节点尺寸与 rAF 合并写入，避免高频回流。
+let magnetFrame = 0
+let magnetEl: HTMLElement | null = null
+let magnetBox: DOMRect | null = null
+let magnetPointer = { clientX: 0, clientY: 0 }
+let stopMagnetScrollInvalidate: (() => void) | undefined
+
+function invalidateMagnetBox() {
+  magnetBox = null
+}
+
+function attachMagnetScrollInvalidation() {
+  if (stopMagnetScrollInvalidate || !import.meta.client)
+    return
+  window.addEventListener('scroll', invalidateMagnetBox, { passive: true, capture: true })
+  window.addEventListener('resize', invalidateMagnetBox, { passive: true })
+  stopMagnetScrollInvalidate = () => {
+    window.removeEventListener('scroll', invalidateMagnetBox, true)
+    window.removeEventListener('resize', invalidateMagnetBox)
+    stopMagnetScrollInvalidate = undefined
+  }
+}
+
+function detachMagnetScrollInvalidation() {
+  stopMagnetScrollInvalidate?.()
+}
+
+function applyMagnet() {
+  magnetFrame = 0
+  if (!magnetEl)
+    return
+  const box = magnetBox ?? (magnetBox = magnetEl.getBoundingClientRect())
+  if (!box.width || !box.height)
+    return
+  magnetEl.style.setProperty('--mx', `${((magnetPointer.clientX - box.left) / box.width - 0.5) * 12}px`)
+  magnetEl.style.setProperty('--my', `${((magnetPointer.clientY - box.top) / box.height - 0.5) * 10}px`)
+}
+
+function cacheMagnet(event: PointerEvent) {
+  if (event.pointerType !== 'mouse')
+    return
+  magnetEl = event.currentTarget as HTMLElement
+  magnetBox = magnetEl.getBoundingClientRect()
+  attachMagnetScrollInvalidation()
+}
+
 function attract(event: PointerEvent) {
   if (event.pointerType !== 'mouse')
     return
   const el = event.currentTarget as HTMLElement
-  const box = el.getBoundingClientRect()
-  el.style.setProperty('--mx', `${((event.clientX - box.left) / box.width - 0.5) * 12}px`)
-  el.style.setProperty('--my', `${((event.clientY - box.top) / box.height - 0.5) * 10}px`)
+  if (magnetEl !== el) {
+    magnetEl = el
+    magnetBox = el.getBoundingClientRect()
+    attachMagnetScrollInvalidation()
+  }
+  magnetPointer = { clientX: event.clientX, clientY: event.clientY }
+  if (!magnetFrame)
+    magnetFrame = requestAnimationFrame(applyMagnet)
 }
 
 function release(event: PointerEvent) {
+  cancelAnimationFrame(magnetFrame)
+  magnetFrame = 0
+  magnetEl = null
+  magnetBox = null
+  detachMagnetScrollInvalidation()
   const el = event.currentTarget as HTMLElement
   el.style.setProperty('--mx', '0px')
   el.style.setProperty('--my', '0px')
 }
+
+onBeforeUnmount(() => {
+  cancelAnimationFrame(magnetFrame)
+  detachMagnetScrollInvalidation()
+  magnetEl = null
+  magnetBox = null
+})
 </script>
 
 <template>
-  <section ref="panel" v-reveal class="home-cta">
+  <section ref="panel" v-reveal class="home-cta" :class="{ 'is-paused': !isVisible }">
     <!-- 太阳藏在右上角那朵云后面，光束从云隙里漏下来。 -->
     <SkyScene clouds="none" sun sun-x="84%" sun-y="20%" />
     <span class="home-cta__atmosphere" aria-hidden="true" />
@@ -172,7 +235,7 @@ function release(event: PointerEvent) {
         :shape="cloud.shape"
         face
         class="home-cta__cloud-art"
-        :class="{ 'is-squished': squished === cloud.name }"
+        :class="{ 'ylf-squish': squished === cloud.name, 'is-squished': squished === cloud.name }"
         @animationend="squished = null"
       />
     </button>
@@ -211,6 +274,7 @@ function release(event: PointerEvent) {
           v-for="(link, index) in links"
           :key="String(link.to)"
           class="home-cta__magnet"
+          @pointerenter="cacheMagnet"
           @pointermove="attract"
           @pointerleave="release"
         >
@@ -238,10 +302,17 @@ function release(event: PointerEvent) {
   isolation: isolate;
   overflow: hidden;
   margin-top: 1rem;
-  border-radius: 2.5rem;
+  border-radius: var(--ylf-radius-stage);
   padding: clamp(3.5rem, 8vw, 5.5rem) clamp(1.25rem, 5vw, 3rem);
   text-align: center;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%);
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 24rem;
+}
+
+.home-cta.is-paused .home-cta__cloud,
+.home-cta.is-paused :deep(.ylf-cloud__eye) {
+  animation-play-state: paused;
 }
 
 /* 云隙里漏下的光只做氛围，压低亮度，不抢文字。 */
@@ -255,7 +326,7 @@ function release(event: PointerEvent) {
   position: absolute;
   z-index: 1;
   inset: 0;
-  background: radial-gradient(ellipse 60% 55% at 50% 48%, rgb(15 55 114 / 34%), transparent 75%);
+  background: radial-gradient(ellipse 60% 55% at 50% 48%, var(--ylf-atmo-scrim), transparent 75%);
 }
 
 .dark .home-cta__atmosphere {
@@ -286,8 +357,9 @@ function release(event: PointerEvent) {
 .home-cta__cloud {
   position: absolute;
   z-index: 1;
-  translate: calc(var(--px, 0) * var(--depth) * 20px) calc(var(--py, 0) * var(--depth) * 12px);
-  transition: translate 1000ms var(--ylf-ease-standard);
+  translate: calc(var(--px, 0) * var(--depth) * var(--ylf-parallax-mouse-x))
+    calc(var(--py, 0) * var(--depth) * var(--ylf-parallax-mouse-y));
+  transition: translate var(--ylf-parallax-settle) var(--ylf-ease-standard);
 }
 
 .home-cta__decor {
@@ -369,10 +441,6 @@ function release(event: PointerEvent) {
 .home-cta__cloud:focus-visible .home-cta__cloud-art,
 .home-cta__cloud-art.is-squished {
   --ylf-cloud-face-opacity: 0.85;
-}
-
-.home-cta__cloud-art.is-squished {
-  animation: home-cta-squish 640ms var(--ylf-ease-standard);
 }
 
 .home-cta__drop {
@@ -457,18 +525,6 @@ function release(event: PointerEvent) {
   }
   to {
     transform: translateX(10px);
-  }
-}
-
-@keyframes home-cta-squish {
-  18% {
-    transform: scale(1.08, 0.86);
-  }
-  42% {
-    transform: scale(0.95, 1.07) translateY(-8px);
-  }
-  66% {
-    transform: scale(1.02, 0.98);
   }
 }
 

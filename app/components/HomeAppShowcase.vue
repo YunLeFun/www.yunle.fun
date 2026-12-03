@@ -5,8 +5,10 @@ import { vReveal } from '~/composables/useReveal'
 import { useSsoAccountState } from '~/composables/useSsoAccountState'
 import { ssoExplorerApps } from '~/config/sso-explorer'
 
+const loadGallery = () => import('~/components/home/HomeAppGallery.vue')
+
 const HomeAppGallery = defineAsyncComponent({
-  loader: () => import('~/components/home/HomeAppGallery.vue'),
+  loader: loadGallery,
   suspensible: false,
 })
 
@@ -14,6 +16,23 @@ const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 const accountState = useSsoAccountState('/')
 const galleryHost = shallowRef<HTMLElement | null>(null)
 const shouldRenderGallery = shallowRef(false)
+let galleryPrefetched = false
+
+function prefetchGallery() {
+  if (galleryPrefetched || shouldRenderGallery.value)
+    return
+  galleryPrefetched = true
+  void loadGallery().catch(() => {})
+}
+
+if (import.meta.client) {
+  const stopScrollPrefetch = useEventListener('scroll', () => {
+    if (window.scrollY > 80) {
+      prefetchGallery()
+      stopScrollPrefetch()
+    }
+  }, { passive: true })
+}
 
 const { stop: stopObservingGallery } = useIntersectionObserver(
   galleryHost,
@@ -29,7 +48,7 @@ const { stop: stopObservingGallery } = useIntersectionObserver(
 </script>
 
 <template>
-  <section id="home-apps" class="home-app-showcase" aria-labelledby="home-app-showcase-title">
+  <section id="home-apps" class="home-app-showcase" tabindex="-1" aria-labelledby="home-app-showcase-title">
     <HomeMarquee :apps="ssoExplorerApps" />
 
     <AppContainer>
@@ -67,7 +86,7 @@ const { stop: stopObservingGallery } = useIntersectionObserver(
         />
         <div
           v-else
-          class="home-app-showcase__map-placeholder"
+          class="home-app-showcase__map-placeholder ylf-shimmer"
           data-testid="sso-map-placeholder"
           aria-hidden="true"
         >
@@ -80,8 +99,12 @@ const { stop: stopObservingGallery } = useIntersectionObserver(
 
 <style scoped>
 .home-app-showcase {
-  padding-block: clamp(1rem, 3vw, 2rem) clamp(3.5rem, 7vw, 6rem);
+  padding-block: var(--ylf-section-py-top) var(--ylf-section-py-bottom);
   scroll-margin-top: 4rem;
+}
+
+.home-app-showcase:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .home-app-showcase__header {
@@ -136,9 +159,8 @@ const { stop: stopObservingGallery } = useIntersectionObserver(
   min-height: 38rem;
   place-items: center;
   overflow: hidden;
-  border: 1px solid var(--ui-border-muted);
-  border-radius: 2rem;
-  background: color-mix(in srgb, var(--ui-primary) 3%, var(--ui-bg-muted));
+  border: 1px solid var(--ylf-mat-stage-border);
+  border-radius: var(--ylf-radius-stage);
   color: var(--ui-primary);
 }
 

@@ -1,9 +1,52 @@
 <script setup lang="ts">
 import { MenuIcon } from '@lucide/vue'
-import { useMediaQuery } from '@vueuse/core'
-import { defineAsyncComponent, shallowRef } from 'vue'
+import { useMediaQuery, useMounted } from '@vueuse/core'
+import { defineAsyncComponent, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetTrigger } from '@/components/ui/sheet'
+
+const props = withDefaults(defineProps<{
+  transparentTop?: boolean
+}>(), {
+  transparentTop: false,
+})
+
+const mounted = useMounted()
+const scrolled = shallowRef(false)
+let stopScrollListener: (() => void) | undefined
+
+function updateScrolled() {
+  scrolled.value = props.transparentTop && window.scrollY > 24
+}
+
+function syncScrollTracking(enabled: boolean) {
+  stopScrollListener?.()
+  stopScrollListener = undefined
+  if (!enabled || !import.meta.client) {
+    scrolled.value = false
+    return
+  }
+  updateScrolled()
+  window.addEventListener('scroll', updateScrolled, { passive: true })
+  stopScrollListener = () => {
+    window.removeEventListener('scroll', updateScrolled)
+  }
+}
+
+watch(() => props.transparentTop, (enabled) => {
+  if (mounted.value)
+    syncScrollTracking(enabled)
+}, { flush: 'post' })
+
+onMounted(() => {
+  syncScrollTracking(props.transparentTop)
+})
+
+onBeforeUnmount(() => {
+  stopScrollListener?.()
+})
+
+const isSkySurface = computed(() => props.transparentTop && (!mounted.value || !scrolled.value))
 
 // 抽屉内容（遮罩、焦点陷阱、滚动锁）不进入每个页面的入口 chunk：首次打开时才挂载，之后常驻以保留收起动画
 const loadDrawer = () => import('./AppHeaderDrawer.vue')
@@ -69,13 +112,16 @@ const items = computed(() => [
 </script>
 
 <template>
-  <header class="sticky top-0 z-40 border-b border-border/80 bg-[var(--ylf-glass-bg)] backdrop-filter-[var(--ylf-glass-blur)]">
+  <header
+    class="ylf-header sticky top-0 z-40 border-b border-border/80 bg-[var(--ylf-glass-bg)] backdrop-filter-[var(--ylf-glass-blur)]"
+    :data-surface="isSkySurface ? 'sky' : undefined"
+  >
     <span data-testid="menu-title" class="sr-only">主导航</span>
     <span data-testid="menu-description" class="sr-only">浏览云乐坊的主要页面和账号入口</span>
 
     <AppContainer class="flex h-16 items-center gap-3 md:gap-4">
       <div class="flex shrink-0 items-center gap-3">
-        <NuxtLink to="/" class="inline-flex min-h-11 shrink-0 items-center" aria-label="云乐坊首页">
+        <NuxtLink to="/" class="ylf-header__brand inline-flex min-h-11 shrink-0 items-center" aria-label="云乐坊首页">
           <AppLogo class="h-6 w-auto shrink-0 sm:h-7 [&_svg]:h-full [&_svg]:w-auto" />
         </NuxtLink>
         <YlfSiteMenu />
@@ -129,6 +175,12 @@ const items = computed(() => [
 </template>
 
 <style scoped>
+.ylf-header {
+  transition:
+    background-color var(--ylf-duration-normal) var(--ylf-ease-standard),
+    border-color var(--ylf-duration-normal) var(--ylf-ease-standard);
+}
+
 .ylf-header__link {
   position: relative;
   display: flex;

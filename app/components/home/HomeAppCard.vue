@@ -2,36 +2,103 @@
 import type { SsoExplorerApp } from '~/types/app-explorer'
 import AppProductIcon from '~/components/apps/AppProductIcon.vue'
 
-defineProps<{
+withDefaults(defineProps<{
   app: SsoExplorerApp
-}>()
+  highlighted?: boolean
+}>(), {
+  highlighted: false,
+})
+
+let tiltFrame = 0
+let activeEl: HTMLElement | null = null
+let cachedBox: DOMRect | null = null
+let pendingCoords = { clientX: 0, clientY: 0 }
+let stopScrollInvalidate: (() => void) | undefined
+
+function invalidateBounds() {
+  cachedBox = null
+}
+
+function attachHoverScrollInvalidation() {
+  if (stopScrollInvalidate || !import.meta.client)
+    return
+  window.addEventListener('scroll', invalidateBounds, { passive: true, capture: true })
+  window.addEventListener('resize', invalidateBounds, { passive: true })
+  stopScrollInvalidate = () => {
+    window.removeEventListener('scroll', invalidateBounds, true)
+    window.removeEventListener('resize', invalidateBounds)
+    stopScrollInvalidate = undefined
+  }
+}
+
+function detachHoverScrollInvalidation() {
+  stopScrollInvalidate?.()
+}
+
+function applyTilt() {
+  tiltFrame = 0
+  if (!activeEl)
+    return
+  const box = cachedBox ?? (cachedBox = activeEl.getBoundingClientRect())
+  if (!box.width || !box.height)
+    return
+  const x = (pendingCoords.clientX - box.left) / box.width
+  const y = (pendingCoords.clientY - box.top) / box.height
+  activeEl.style.setProperty('--ry', `${((x - 0.5) * 10).toFixed(2)}deg`)
+  activeEl.style.setProperty('--rx', `${((0.5 - y) * 8).toFixed(2)}deg`)
+  activeEl.style.setProperty('--gx', `${(x * 100).toFixed(1)}%`)
+  activeEl.style.setProperty('--gy', `${(y * 100).toFixed(1)}%`)
+}
+
+function cacheBounds(event: PointerEvent) {
+  if (event.pointerType !== 'mouse')
+    return
+  activeEl = event.currentTarget as HTMLElement
+  cachedBox = activeEl.getBoundingClientRect()
+  attachHoverScrollInvalidation()
+}
 
 // 鼠标经过时卡片朝指针微微倾斜，并在表面扫过一道光。触屏保持平放。
 function tilt(event: PointerEvent) {
   if (event.pointerType !== 'mouse')
     return
   const el = event.currentTarget as HTMLElement
-  const box = el.getBoundingClientRect()
-  const x = (event.clientX - box.left) / box.width
-  const y = (event.clientY - box.top) / box.height
-  el.style.setProperty('--ry', `${((x - 0.5) * 10).toFixed(2)}deg`)
-  el.style.setProperty('--rx', `${((0.5 - y) * 8).toFixed(2)}deg`)
-  el.style.setProperty('--gx', `${(x * 100).toFixed(1)}%`)
-  el.style.setProperty('--gy', `${(y * 100).toFixed(1)}%`)
+  if (activeEl !== el) {
+    activeEl = el
+    cachedBox = el.getBoundingClientRect()
+    attachHoverScrollInvalidation()
+  }
+  pendingCoords = { clientX: event.clientX, clientY: event.clientY }
+  if (!tiltFrame)
+    tiltFrame = requestAnimationFrame(applyTilt)
 }
 
 function untilt(event: PointerEvent) {
+  cancelAnimationFrame(tiltFrame)
+  tiltFrame = 0
+  activeEl = null
+  cachedBox = null
+  detachHoverScrollInvalidation()
   const el = event.currentTarget as HTMLElement
   el.style.setProperty('--ry', '0deg')
   el.style.setProperty('--rx', '0deg')
 }
+
+onBeforeUnmount(() => {
+  cancelAnimationFrame(tiltFrame)
+  detachHoverScrollInvalidation()
+  activeEl = null
+  cachedBox = null
+})
 </script>
 
 <template>
   <article
     class="home-app-card"
+    :class="{ 'is-highlighted': highlighted }"
     :style="{ '--app-accent': app.accent }"
     :data-testid="`sso-app-${app.appId}`"
+    @pointerenter="cacheBounds"
     @pointermove="tilt"
     @pointerleave="untilt"
   >
@@ -70,13 +137,14 @@ function untilt(event: PointerEvent) {
   position: relative;
   min-width: 0;
   border: 1px solid var(--ui-border-muted);
-  border-radius: 1.35rem;
+  border-radius: var(--ylf-radius-tile);
   background: var(--ui-bg-elevated);
-  box-shadow: 0 3px 5px -3px color-mix(in srgb, var(--ylf-shadow-color) 8%, transparent);
+  box-shadow: var(--ylf-elev-card);
   transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   transition:
     border-color 180ms ease,
     box-shadow 180ms ease,
+    translate var(--ylf-duration-slow) var(--ylf-ease-spring),
     transform var(--ylf-duration-slow) var(--ylf-ease-spring),
     scale var(--ylf-duration-slow) var(--ylf-ease-spring);
   animation: home-card-in 800ms var(--ylf-ease-spring) calc(var(--i, 0) * 45ms) backwards;
@@ -113,6 +181,7 @@ function untilt(event: PointerEvent) {
   gap: 0.85rem;
   border-radius: inherit;
   padding: 0.55rem;
+  scroll-margin-top: 5rem;
 }
 
 .home-app-card__art {
@@ -122,7 +191,7 @@ function untilt(event: PointerEvent) {
   flex: none;
   place-items: center;
   overflow: hidden;
-  border-radius: 0.95rem;
+  border-radius: var(--ylf-radius-art);
   background: color-mix(in srgb, var(--app-accent) 9%, var(--ui-bg-muted));
 }
 
@@ -230,6 +299,15 @@ function untilt(event: PointerEvent) {
   box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--app-accent) 25%, transparent);
 }
 
+.home-app-card.is-highlighted,
+.home-app-card.is-highlighted:focus-within {
+  border-color: color-mix(in srgb, var(--app-accent) 70%, var(--ui-primary));
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--app-accent) 28%, transparent),
+    var(--ylf-elev-card-hover);
+  translate: 0 -4px;
+}
+
 .home-app-card__link:hover .home-app-card__logo {
   transform: translateY(-4px) scale(1.1) rotate(-5deg);
 }
@@ -269,8 +347,10 @@ function untilt(event: PointerEvent) {
   }
 
   .home-app-card,
-  .home-app-card:active {
+  .home-app-card:active,
+  .home-app-card.is-highlighted {
     transform: none;
+    translate: none;
     animation: none;
     scale: none;
   }

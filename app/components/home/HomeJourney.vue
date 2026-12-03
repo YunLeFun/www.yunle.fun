@@ -75,7 +75,9 @@ const artwork = ['browse', 'launch', 'account'] as const
 
 <style scoped>
 .home-journey {
-  padding-block: clamp(1rem, 4vw, 3rem) clamp(3rem, 7vw, 5rem);
+  padding-block: var(--ylf-section-py-top) var(--ylf-section-py-bottom);
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 34rem;
 }
 
 .home-journey__header {
@@ -241,6 +243,18 @@ const artwork = ['browse', 'launch', 'account'] as const
   .home-journey__steps li:hover .home-journey__icon {
     animation: home-icon-wiggle 600ms var(--ylf-ease-standard);
   }
+
+  .home-journey__steps li:hover :deep(.journey-art__click-ring) {
+    animation: home-click-ripple calc(var(--ylf-duration-slow) * 2) var(--ylf-ease-standard);
+  }
+
+  .home-journey__steps li:hover :deep(.journey-art__cursor) {
+    animation: home-cursor-tap var(--ylf-duration-slow) var(--ylf-ease-spring);
+  }
+
+  .home-journey__steps li:hover :deep(.journey-art__connection) {
+    animation: home-connection-pulse calc(var(--ylf-duration-slow) * 2) var(--ylf-ease-standard) infinite alternate;
+  }
 }
 
 @keyframes home-plane-fly {
@@ -278,6 +292,33 @@ const artwork = ['browse', 'launch', 'account'] as const
   }
   60% {
     rotate: 10deg;
+  }
+}
+
+@keyframes home-click-ripple {
+  0% {
+    opacity: 0.9;
+    scale: 0.7;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.45;
+  }
+}
+
+@keyframes home-cursor-tap {
+  40% {
+    translate: -2px -2px;
+    scale: 0.9;
+  }
+}
+
+@keyframes home-connection-pulse {
+  from {
+    border-color: color-mix(in srgb, var(--step-accent) 30%, transparent);
+  }
+  to {
+    border-color: color-mix(in srgb, var(--step-accent) 75%, transparent);
   }
 }
 

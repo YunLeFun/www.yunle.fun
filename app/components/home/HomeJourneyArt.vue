@@ -262,11 +262,15 @@ defineProps<{
   align-items: center;
   gap: 0.6rem;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--ylf-sso-cloud-top) 25%, var(--ui-primary));
-  border-radius: 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--ylf-sso-cloud-top) 25%, var(--step-accent));
+  border-radius: var(--ylf-radius-art);
   padding: 0.95rem;
-  background: var(--ylf-sso-accent-strong);
-  box-shadow: 0 12px 22px -15px color-mix(in srgb, var(--ui-primary) 60%, transparent);
+  background: linear-gradient(
+    135deg,
+    var(--ylf-sso-accent-strong),
+    color-mix(in srgb, var(--step-accent) 36%, var(--ylf-sso-accent-strong))
+  );
+  box-shadow: 0 12px 22px -15px color-mix(in srgb, var(--step-accent) 55%, transparent);
   color: var(--ylf-sso-cloud-top);
   inset: 0.15rem auto auto 0.85rem;
   transform: rotate(-5deg);

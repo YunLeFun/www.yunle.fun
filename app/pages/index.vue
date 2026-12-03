@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import HomeCta from '~/components/home/HomeCta.vue'
+import HomeHeroAppsStrip from '~/components/home/HomeHeroAppsStrip.vue'
 import HomeHeroBalloons from '~/components/home/HomeHeroBalloons.vue'
 import HomeHeroSky from '~/components/home/HomeHeroSky.vue'
 import HomeJourney from '~/components/home/HomeJourney.vue'
+import HomeSkyPhaseDial from '~/components/home/HomeSkyPhaseDial.vue'
 import { useSkyParallax } from '~/composables/useSkyParallax'
 import { homePage as page } from '~/config/home'
 
@@ -29,11 +31,16 @@ useHead({
 })
 
 const hero = shallowRef<HTMLElement | null>(null)
+const heroVisible = useElementVisibility(hero)
 useSkyParallax(hero)
 
 function scrollToApps() {
+  const target = document.getElementById('home-apps')
+  if (!target)
+    return
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  document.getElementById('home-apps')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' })
+  target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' })
+  target.focus({ preventScroll: true })
 }
 
 const clientMounted = ref(false)
@@ -123,12 +130,17 @@ onMounted(() => {
   <div class="home-page">
     <div class="home-progress" aria-hidden="true" />
 
-    <section ref="hero" data-cloud-journey="/" class="ylf-home-hero relative isolate overflow-hidden">
-      <HomeHeroSky />
-      <HomeHeroBalloons :balloons="page.hero.balloons" />
+    <section
+      ref="hero"
+      data-cloud-journey="/"
+      class="ylf-home-hero relative isolate overflow-hidden"
+      :class="{ 'is-paused': !heroVisible }"
+    >
+      <HomeHeroSky :paused="!heroVisible" />
+      <HomeHeroBalloons :balloons="page.hero.balloons" :paused="!heroVisible" />
       <div class="ylf-home-hero__fade pointer-events-none absolute inset-x-0 bottom-0 z-[5]" aria-hidden="true" />
-      <AppContainer class="pointer-events-none relative z-[6] py-20 sm:py-28 lg:py-32">
-        <div class="pointer-events-auto max-w-2xl">
+      <AppContainer class="ylf-home-hero__inner pointer-events-none relative z-[6] pt-20 pb-24 sm:py-28 lg:py-32">
+        <div class="max-w-2xl">
           <span class="ylf-glass ylf-hero-shadow home-hero__badge inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-white">
             <span class="home-hero__pulse" aria-hidden="true" />
             <Icon name="i-lucide-cloud-sun" class="size-4" aria-hidden="true" />
@@ -136,7 +148,7 @@ onMounted(() => {
           </span>
           <h1 class="ylf-display ylf-hero-shadow mt-5 text-white">
             <span>云之彼端，</span>
-            <span class="ylf-home-hero__accent">
+            <span class="ylf-home-hero__accent pointer-events-auto">
               <span class="ylf-gradient-text home-hero__accent-char">乐</span>
               <span class="ylf-gradient-text home-hero__accent-char">趣</span>
             </span>
@@ -145,14 +157,14 @@ onMounted(() => {
           <p class="ylf-hero-shadow mt-5 max-w-xl text-base/relaxed text-white/90 sm:text-lg/relaxed">
             {{ page.description }}
           </p>
-          <div class="home-hero__actions mt-7 flex flex-wrap items-center gap-2.5 sm:mt-8">
+          <div class="home-hero__actions pointer-events-auto mt-7 flex flex-wrap items-center gap-2.5 sm:mt-8">
             <AppButton
               :to="page.hero.links[0]?.to"
               :label="page.hero.links[0]?.label"
               :icon="page.hero.links[0]?.icon"
               :trailing="page.hero.links[0]?.trailing"
               data-cloud-link
-              size="lg"
+              :size="page.hero.links[0]?.size ?? 'xl'"
               variant="hero"
               class="rounded-[var(--ylf-radius)] font-semibold"
             />
@@ -161,14 +173,16 @@ onMounted(() => {
               :to="accountAction.to"
               :label="accountAction.label"
               :icon="accountAction.icon"
-              size="lg"
+              size="xl"
               color="neutral"
               variant="outline"
               class="ylf-glass-btn rounded-[var(--ylf-radius)]"
             />
           </div>
+          <HomeHeroAppsStrip class="pointer-events-auto" :apps="page.hero.balloons" @explore="scrollToApps" />
         </div>
       </AppContainer>
+      <HomeSkyPhaseDial />
       <a href="#home-apps" class="home-hero__scroll" aria-label="向下浏览应用" @click.prevent="scrollToApps">
         <span aria-hidden="true" />
       </a>
@@ -240,13 +254,13 @@ onMounted(() => {
 
 .home-hero__accent-char {
   display: inline-block;
-  background-image: linear-gradient(115deg, #fff1b8, #ffd4b0);
+  background-image: linear-gradient(115deg, var(--ylf-atmo-accent-from), var(--ylf-atmo-accent-to));
   text-shadow: none;
   cursor: default;
 }
 
-.dark .home-hero__accent-char {
-  background-image: linear-gradient(115deg, #fff4c9, #ffe0cc);
+.home-hero__actions {
+  min-height: 3.5rem;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -315,11 +329,12 @@ onMounted(() => {
 /* 首屏天空不在页面边缘戛然而止：hero 先淡入与天色相接的余晖，
    正文区从同一颜色开始，再慢慢回到页面底色。 */
 .home-page {
-  --home-page-top: #e8f2fd;
+  --home-page-top: var(--ylf-atmo-page-bleed);
 }
 
-.dark .home-page {
-  --home-page-top: #1c1a3a;
+.ylf-home-hero.is-paused .home-hero__pulse::after,
+.ylf-home-hero.is-paused .home-hero__scroll span {
+  animation-play-state: paused;
 }
 
 .home-page__body {

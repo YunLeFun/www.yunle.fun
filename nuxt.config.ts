@@ -216,6 +216,16 @@ export default defineNuxtConfig({
         'cache-control': 'public, max-age=31536000, immutable',
       },
     },
+    '/fonts/**': {
+      headers: {
+        'cache-control': 'public, max-age=604800, stale-while-revalidate=86400',
+      },
+    },
+    '/app-icons/**': {
+      headers: {
+        'cache-control': 'public, max-age=604800, stale-while-revalidate=86400',
+      },
+    },
     '/favicon.ico': {
       headers: {
         'cache-control': 'public, max-age=604800, stale-while-revalidate=86400',

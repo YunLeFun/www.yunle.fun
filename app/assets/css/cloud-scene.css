@@ -43,6 +43,15 @@
   --cloud-rail: #373e5b;
 }
 
+:root.dark[data-sky-phase='dawn'] {
+  --cloud-sky-top: #3e3a66;
+  --cloud-sky-horizon: #c497b0;
+  --cloud-light: #f2d8e0;
+  --cloud-shade: #b492b2;
+  --cloud-deep: #6e638c;
+  --cloud-rail: #474166;
+}
+
 :root.dark[data-sky-phase='golden'] {
   --cloud-sky-top: #42466e;
   --cloud-sky-horizon: #ca9aa2;

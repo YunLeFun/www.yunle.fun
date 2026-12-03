@@ -5,12 +5,15 @@ import AppProductIcon from '~/components/apps/AppProductIcon.vue'
 defineProps<{
   apps: SsoExplorerApp[]
 }>()
+
+const marqueeRoot = shallowRef<HTMLElement | null>(null)
+const isVisible = useElementVisibility(marqueeRoot)
 </script>
 
 <template>
   <!-- 一条安静漂过的云路：应用名像远处的云一样缓缓经过。
        只做装饰，应用的可访问列表在下方画廊中。 -->
-  <div class="home-marquee" aria-hidden="true">
+  <div ref="marqueeRoot" class="home-marquee" :class="{ 'is-paused': !isVisible }" aria-hidden="true">
     <p class="home-marquee__verse">
       云之彼端，总有新的应用在等你
     </p>
@@ -60,7 +63,8 @@ defineProps<{
   animation: home-marquee 90s linear infinite;
 }
 
-.home-marquee__stream:hover .home-marquee__track {
+.home-marquee__stream:hover .home-marquee__track,
+.home-marquee.is-paused .home-marquee__track {
   animation-play-state: paused;
 }
 

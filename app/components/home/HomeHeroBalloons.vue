@@ -7,22 +7,29 @@ interface Balloon {
   href: string
 }
 
-defineProps<{
+withDefaults(defineProps<{
   balloons: readonly Balloon[]
-}>()
+  paused?: boolean
+}>(), {
+  paused: false,
+})
 
-// 每只气球有自己的位置、深度与摆动节奏，避免整齐划一地上下跳。
+const mounted = useMounted()
+const isDesktop = useMediaQuery('(min-width: 1024px)')
+const showBalloons = computed(() => mounted.value && isDesktop.value)
+
+// 每只气球有自己的位置、深度与摆动节奏，避免整齐划一地上下跳，并与主云气泡及文案区错开。
 const layout = [
-  { x: 57, y: 12, depth: 0.55, duration: 6.4, delay: -1.2, size: 3.6 },
+  { x: 58, y: 12, depth: 0.55, duration: 6.4, delay: -1.2, size: 3.6 },
   { x: 75, y: 8, depth: 0.35, duration: 7.2, delay: -3.4, size: 3 },
   { x: 91, y: 22, depth: 0.5, duration: 5.8, delay: -0.4, size: 3.3 },
   { x: 67, y: 58, depth: 0.9, duration: 6.8, delay: -2.6, size: 3.9 },
-  { x: 55, y: 44, depth: 0.7, duration: 7.6, delay: -4.8, size: 3.2 },
+  { x: 56, y: 44, depth: 0.7, duration: 7.6, delay: -4.8, size: 3.2 },
 ]
 </script>
 
 <template>
-  <ul class="home-hero-balloons" aria-label="漂在云上的应用">
+  <ul class="home-hero-balloons" :class="{ 'is-paused': paused }" aria-label="漂在云上的应用">
     <li
       v-for="(balloon, index) in balloons.slice(0, layout.length)"
       :key="balloon.appId"
@@ -44,7 +51,7 @@ const layout = [
         class="home-hero-balloons__link"
       >
         <span class="home-hero-balloons__bubble">
-          <img :src="appIcons[balloon.appId]" alt="" width="48" height="48" fetchpriority="low" decoding="async">
+          <img v-if="showBalloons" :src="appIcons[balloon.appId]" alt="" width="48" height="48" fetchpriority="low" decoding="async">
         </span>
         <svg class="home-hero-balloons__string" viewBox="0 0 12 44" fill="none" aria-hidden="true">
           <path d="M6 0 C 1 11, 11 22, 6 32 S 3 40, 6 44" stroke-width="1.3" stroke-linecap="round" />
@@ -70,13 +77,17 @@ const layout = [
   pointer-events: none;
 }
 
+.home-hero-balloons.is-paused .home-hero-balloons__link {
+  animation-play-state: paused;
+}
+
 .home-hero-balloons__item {
   position: absolute;
   top: var(--y);
   left: var(--x);
-  translate: calc(var(--px, 0) * var(--depth) * 30px)
-    calc(var(--py, 0) * var(--depth) * 18px + var(--scroll, 0) * var(--depth) * -0.5px);
-  transition: translate 1000ms var(--ylf-ease-standard);
+  translate: calc(var(--px, 0) * var(--depth) * var(--ylf-parallax-mouse-x))
+    calc(var(--py, 0) * var(--depth) * var(--ylf-parallax-mouse-y) + var(--scroll, 0) * var(--depth) * -0.5px);
+  transition: translate var(--ylf-parallax-settle) var(--ylf-ease-standard);
   animation: home-balloon-enter 1300ms var(--ylf-ease-spring) var(--enter-delay) backwards;
 }
 
@@ -96,15 +107,15 @@ const layout = [
   width: var(--size);
   height: var(--size);
   place-items: center;
-  border: 1px solid rgb(255 255 255 / 72%);
+  border: 1px solid var(--ylf-mat-balloon-border);
   border-radius: 50% 50% 48% 48% / 54% 54% 46% 46%;
-  background: radial-gradient(circle at 30% 24%, rgb(255 255 255 / 92%), transparent 34%), rgb(255 255 255 / 38%);
-  box-shadow:
-    inset 0 -6px 12px rgb(110 160 220 / 22%),
-    0 14px 24px -14px rgb(18 60 120 / 55%);
+  background: var(--ylf-mat-balloon-bg);
+  box-shadow: var(--ylf-mat-balloon-shadow);
+  opacity: calc(0.74 + var(--depth) * 0.26);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   transition:
+    opacity var(--ylf-duration-fast) var(--ylf-ease-standard),
     transform var(--ylf-duration-slow) var(--ylf-ease-spring),
     scale var(--ylf-duration-slow) var(--ylf-ease-spring),
     box-shadow var(--ylf-duration-fast) var(--ylf-ease-standard);
@@ -126,7 +137,7 @@ const layout = [
   width: 0.75rem;
   height: 2.6rem;
   margin-top: -2px;
-  stroke: rgb(255 255 255 / 70%);
+  stroke: var(--ylf-mat-balloon-string);
 }
 
 .home-hero-balloons__label {
@@ -136,10 +147,11 @@ const layout = [
   align-items: center;
   gap: 0.2rem;
   padding: 0.3rem 0.65rem;
+  border: 1px solid var(--ylf-mat-bubble-border);
   border-radius: 999px;
-  background: rgb(255 255 255 / 92%);
-  box-shadow: 0 8px 18px -10px rgb(16 50 100 / 50%);
-  color: #183257;
+  background: var(--ylf-mat-bubble-bg);
+  box-shadow: var(--ylf-mat-bubble-shadow);
+  color: var(--ylf-mat-bubble-text);
   font-size: 0.75rem;
   font-weight: 650;
   white-space: nowrap;
@@ -157,10 +169,9 @@ const layout = [
 
 .home-hero-balloons__link:hover .home-hero-balloons__bubble,
 .home-hero-balloons__link:focus-visible .home-hero-balloons__bubble {
+  opacity: 1;
   transform: scale(1.16) rotate(-4deg);
-  box-shadow:
-    inset 0 -6px 12px rgb(110 160 220 / 22%),
-    0 18px 30px -14px rgb(18 60 120 / 65%);
+  box-shadow: var(--ylf-mat-balloon-shadow-hover);
 }
 
 .home-hero-balloons__link:hover .home-hero-balloons__label,
@@ -180,23 +191,6 @@ const layout = [
 .home-hero-balloons__link:focus-visible .home-hero-balloons__bubble {
   outline: 2px solid #fff;
   outline-offset: 3px;
-}
-
-.dark .home-hero-balloons__bubble {
-  border-color: rgb(255 230 225 / 42%);
-  background: radial-gradient(circle at 30% 24%, rgb(255 240 235 / 60%), transparent 34%), rgb(255 220 230 / 18%);
-  box-shadow:
-    inset 0 -6px 12px rgb(80 50 120 / 25%),
-    0 14px 24px -14px rgb(30 15 60 / 65%);
-}
-
-.dark .home-hero-balloons__string {
-  stroke: rgb(255 230 225 / 50%);
-}
-
-.dark .home-hero-balloons__label {
-  background: rgb(40 30 70 / 90%);
-  color: #ffeadf;
 }
 
 @keyframes home-balloon-bob {

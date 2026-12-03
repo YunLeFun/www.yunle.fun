@@ -30,7 +30,7 @@ function handleLogoError() {
 
 <template>
   <span class="app-product-icon" :class="{ 'app-product-icon--mark': isMark }" aria-hidden="true">
-    <img v-if="!logoFailed" :src="iconSrc" alt="" loading="lazy" width="64" height="64" @error="handleLogoError">
+    <img v-if="!logoFailed" :src="iconSrc" alt="" loading="lazy" decoding="async" width="64" height="64" @error="handleLogoError">
     <span v-else>{{ app.fallbackMark }}</span>
   </span>
 </template>

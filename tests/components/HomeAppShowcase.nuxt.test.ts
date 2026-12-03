@@ -62,6 +62,16 @@ describe('home app showcase', () => {
     const appList = wrapper.get('.home-app-gallery__apps')
     for (const app of ssoExplorerApps)
       expect(appList.get(`[data-testid="sso-app-${app.appId}"]`).exists()).toBe(true)
+
+    expect(wrapper.find('.home-app-gallery__progress').exists()).toBe(true)
+    const randomBtn = wrapper.get('[data-testid="gallery-random-app"]')
+    expect(randomBtn.attributes('aria-label')).toContain('手气不错')
+    await randomBtn.trigger('click')
+    await nextTick()
+    const highlighted = appList.findAll('.home-app-card.is-highlighted')
+    expect(highlighted).toHaveLength(1)
+    const chosenName = highlighted[0]!.get('.home-app-card__copy strong').text()
+    expect(wrapper.get('[data-testid="gallery-random-announcement"]').text()).toContain(chosenName)
   })
 
   it('links an authenticated account entry to the profile', async () => {

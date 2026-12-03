@@ -18,10 +18,14 @@ const canvas = useTemplateRef('canvas')
 const available = shallowRef(false)
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 const visibility = useDocumentVisibility()
+const HIGH_FPS_WINDOW_MS = 1200
+const IDLE_FRAME_INTERVAL_MS = 33
+
 let renderer: ReturnType<typeof createCloudSea> = null
 const canPaint = computed(() => props.playing && !props.paused && visibility.value === 'visible')
 let frame = 0
 let lastPaint = 0
+let lastInteraction = -Infinity
 let sceneTime = 0
 let entranceStart = -Infinity
 let travelStart = -Infinity
@@ -47,6 +51,11 @@ function draw(now: number) {
   if (!renderer || !canPaint.value)
     return
   const still = reducedMotion.value
+  const needsHighFps = !available.value || layoutDirty || props.traveling || props.entering || (now - lastInteraction < HIGH_FPS_WINDOW_MS)
+  if (!still && !needsHighFps && lastPaint && (now - lastPaint) < IDLE_FRAME_INTERVAL_MS) {
+    requestPaint()
+    return
+  }
   const dt = lastPaint ? Math.min(now - lastPaint, 60) : 0
   const travel = !still && props.traveling ? Math.sin(Math.PI * Math.min(1, (now - travelStart) / CLOUD_TRAVEL_DURATION)) : 0
   const entrance = !still && props.entering ? (1 - Math.min(1, (now - entranceStart) / HOME_ENTRANCE_DURATION)) ** 3 : 0
@@ -69,6 +78,7 @@ function draw(now: number) {
 }
 
 function redraw() {
+  lastInteraction = performance.now()
   stop()
   requestPaint()
 }
@@ -105,12 +115,16 @@ async function initialize() {
 }
 
 watch(() => props.entering, (active) => {
-  if (active)
+  if (active) {
     entranceStart = performance.now()
+    lastInteraction = entranceStart
+  }
 })
 watch(() => props.traveling, (active) => {
-  if (active)
+  if (active) {
     travelStart = performance.now()
+    lastInteraction = travelStart
+  }
 })
 watch([canPaint, reducedMotion], () => {
   lastPaint = 0
@@ -129,8 +143,10 @@ useMutationObserver(import.meta.client ? document.documentElement : undefined, (
   redraw()
 }, { attributes: true, attributeFilter: ['class', 'data-sky-phase'] })
 useEventListener('pointermove', (event: PointerEvent) => {
-  if (event.pointerType === 'mouse' && canPaint.value && !reducedMotion.value)
+  if (event.pointerType === 'mouse' && canPaint.value && !reducedMotion.value) {
     pointer = [event.clientX / window.innerWidth * 2 - 1, event.clientY / window.innerHeight * 2 - 1]
+    lastInteraction = performance.now()
+  }
 }, { passive: true })
 useEventListener('blur', () => {
   pointer = [0, 0]
