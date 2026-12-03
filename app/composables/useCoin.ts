@@ -59,6 +59,7 @@ export interface RewardHistoryPage {
  */
 export function useCoin() {
   const { app } = useCloudbase()
+  const callFinance = useYunleFinance()
   const { user } = useTcbAuth()
 
   const account = useState<AccountSnapshot | null>('coin_account', () => null)
@@ -79,13 +80,10 @@ export function useCoin() {
     error.value = null
     const requestedUserId = user.value.id
     try {
-      const res = await app.callFunction({
-        name: 'account-api',
-        data: { action: 'getAccount' },
-      })
+      const result = await callFinance<AccountSnapshot>({ action: 'getAccount' }, { requiresAuth: true })
       if (user.value?.id !== requestedUserId)
         return null
-      account.value = res.result as AccountSnapshot
+      account.value = result
       return account.value
     }
     catch (err) {
@@ -117,11 +115,10 @@ export function useCoin() {
   }): Promise<{ balance: number, deduped: boolean }> {
     if (!app)
       throw new Error('账户服务暂不可用')
-    const res = await app.callFunction({
-      name: 'account-api',
-      data: { action: 'deductCoin', ...params },
-    })
-    const result = res.result as { balance: number, deduped: boolean }
+    const result = await callFinance<{ balance: number, deduped: boolean }>(
+      { action: 'deductCoin', ...params },
+      { requiresAuth: true },
+    )
     // 同步本地余额
     if (account.value)
       account.value = { ...account.value, coin: result.balance }
@@ -157,11 +154,10 @@ export function useCoin() {
   }> {
     if (!app)
       return { items: [], nextSkip: null }
-    const res = await app.callFunction({
-      name: 'account-api',
-      data: { action: 'listTransactions', skip: params.skip ?? 0, limit: params.limit ?? 20 },
-    })
-    return res.result as { items: CoinTransaction[], nextSkip: number | null }
+    return callFinance<{ items: CoinTransaction[], nextSkip: number | null }>(
+      { action: 'listTransactions', skip: params.skip ?? 0, limit: params.limit ?? 20 },
+      { requiresAuth: true },
+    )
   }
 
   /** 订单历史分页（会员 / 云币充值订单，按时间倒序） */
@@ -171,24 +167,23 @@ export function useCoin() {
   }> {
     if (!app)
       return { items: [], nextSkip: null }
-    const res = await app.callFunction({
-      name: 'account-api',
-      data: { action: 'listOrders', skip: params.skip ?? 0, limit: params.limit ?? 10 },
-    })
-    return res.result as { items: OrderSummary[], nextSkip: number | null }
+    return callFinance<{ items: OrderSummary[], nextSkip: number | null }>(
+      { action: 'listOrders', skip: params.skip ?? 0, limit: params.limit ?? 10 },
+      { requiresAuth: true },
+    )
   }
 
   /** 运营奖励历史（云币与会员统一来源记录）。 */
   async function listRewardHistory(params: { skip?: number, limit?: number } = {}): Promise<RewardHistoryPage> {
     if (!app)
       return { items: [], nextSkip: null }
-    const res = await app.callFunction({
-      name: 'account-api',
-      data: { action: 'listRewardHistory', skip: params.skip ?? 0, limit: params.limit ?? 20 },
-    })
-    if (isTestAccountFeatureRestriction(res.result))
+    const raw = await callFinance<unknown>(
+      { action: 'listRewardHistory', skip: params.skip ?? 0, limit: params.limit ?? 20 },
+      { requiresAuth: true },
+    )
+    if (isTestAccountFeatureRestriction(raw))
       return { items: [], nextSkip: null, restricted: true }
-    const result = res.result as RewardHistoryPage
+    const result = raw as RewardHistoryPage
     if (!Array.isArray(result?.items) || (result.nextSkip !== null && !Number.isSafeInteger(result.nextSkip)))
       throw new Error('奖励历史响应无效')
     return result

@@ -38,6 +38,7 @@ export interface LeaderboardItem {
 
 export function useAppTips() {
   const { app } = useCloudbase()
+  const callFinance = useYunleFinance()
   const { user } = useTcbAuth()
   const coin = useCoin()
 
@@ -46,11 +47,10 @@ export function useAppTips() {
     if (!app)
       return null
     try {
-      const res = await app.callFunction({
-        name: 'account-api',
-        data: { action: 'getAppSupport', appId },
-      })
-      return res.result as AppSupport
+      return await callFinance<AppSupport | null>(
+        { action: 'getAppSupport', appId },
+        { requiresAuth: false },
+      )
     }
     catch (err) {
       console.warn('[useAppTips] getAppSupport failed:', err)
@@ -62,11 +62,10 @@ export function useAppTips() {
   async function tip(appId: string): Promise<TipResult> {
     if (!user.value || !app)
       throw new Error('请先登录')
-    const res = await app.callFunction({
-      name: 'account-api',
-      data: { action: 'tip', appId },
-    })
-    const result = res.result as TipResult
+    const result = await callFinance<TipResult>(
+      { action: 'tip', appId },
+      { requiresAuth: true },
+    )
     await coin.refresh()
     return result
   }
@@ -76,11 +75,11 @@ export function useAppTips() {
     if (!app)
       return []
     try {
-      const res = await app.callFunction({
-        name: 'account-api',
-        data: { action: 'getTipLeaderboard', limit },
-      })
-      return (res.result as { items: LeaderboardItem[] }).items
+      const result = await callFinance<{ items: LeaderboardItem[] }>(
+        { action: 'getTipLeaderboard', limit },
+        { requiresAuth: false },
+      )
+      return result.items
     }
     catch (err) {
       console.warn('[useAppTips] getLeaderboard failed:', err)
