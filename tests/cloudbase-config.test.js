@@ -17,6 +17,8 @@ describe('cloudBase test identity deployment manifest', () => {
 
   it('versions every private test-identity environment variable as a placeholder', () => {
     expect(functions.has('account-api')).toBe(false)
+    expect(functions.has('shortlink-resolve')).toBe(false)
+    expect(functions.has('shortlink-stat')).toBe(false)
     expect(functions.get('sso-ticket').envVariables).toMatchObject({
       AUTH_ISSUER_ENVIRONMENT: '{{env.AUTH_ISSUER_ENVIRONMENT}}',
       SSO_IDENTITY_SIGNING_KEY: '{{env.SSO_IDENTITY_SIGNING_KEY}}',

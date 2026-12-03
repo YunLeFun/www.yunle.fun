@@ -1,8 +1,8 @@
 import { Buffer } from 'node:buffer'
 import { createServer } from 'node:http'
 import process from 'node:process'
-import resolver from '../../cloudfunctions/shortlink-resolve/index.js'
-import statistics from '../../cloudfunctions/shortlink-stat/index.js'
+import resolver from './resolve.cjs'
+import statistics from './stat.cjs'
 
 const handlers = new Map([['shortlink-resolve', resolver.main], ['shortlink-stat', statistics.main]])
 

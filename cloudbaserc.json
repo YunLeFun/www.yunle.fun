@@ -342,23 +342,6 @@
       }
     },
     {
-      "name": "shortlink-resolve",
-      "timeout": 10,
-      "runtime": "Nodejs18.15",
-      "handler": "index.main",
-      "installDependency": false
-    },
-    {
-      "name": "shortlink-stat",
-      "timeout": 10,
-      "runtime": "Nodejs18.15",
-      "handler": "index.main",
-      "installDependency": false,
-      "envVariables": {
-        "SHORTLINK_STATS_SECRET": "{{env.SHORTLINK_STATS_SECRET}}"
-      }
-    },
-    {
       "name": "github-api",
       "timeout": 10,
       "runtime": "Nodejs18.15",
