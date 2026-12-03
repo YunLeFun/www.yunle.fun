@@ -218,7 +218,7 @@ Drive 素材服务端使用独立的 `DRIVE_STORAGE_INTERNAL_TOKEN` 调用 `invo
 预览仅使用 Drive worker 生成的 PNG。浏览器直接调用通用存储 action 不能预留、
 确认、下载或删除 `kind=asset`，避免绕过 Drive 的引用保护。
 
-删除 Web Resume 文档先把元数据标记为回收站状态。私有 `web-resume-storage-sweeper` 每小时处理保留满 30 天的记录，通过带租约的 `purging` 状态阻止恢复竞态，删除 COS 对象并释放配额后才移除元数据。清理使用独立的 `WEB_RESUME_SWEEPER_INTERNAL_TOKEN`，不能与 BFF 委托令牌复用。
+删除 Web Resume 文档先把元数据标记为回收站状态。启用后，私有 `web-resume-storage-sweeper` 每小时处理保留满 30 天的记录，通过带租约的 `purging` 状态阻止恢复竞态，删除 COS 对象并释放配额后才移除元数据。清理使用独立的 `WEB_RESUME_SWEEPER_INTERNAL_TOKEN`，不能与 BFF 委托令牌复用。当前上海时钟已暂停，重新开放文档写入前先验证清理服务。[时钟状态与恢复步骤](./web-resume-directory.md#上海回收站时钟)
 
 ### `downloadStorageFile`
 

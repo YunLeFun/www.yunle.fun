@@ -2,6 +2,16 @@
 
 Drive 的 Web Resume BFF 验证会话并取得原始 UID，负责保存计划、版本冲突副本、改名、回收站和恢复。原数据位于上海 `yunlefun-8g7ybcxc7345c490/web_resume_documents`，YAML 字节、预留和配额由 `user-storage-api` 维护。2026-12-03 核实原 `web-resume-storage-sweeper` 包 SHA-256 为 `ea773815405c1111d9d06752ba82063a5da539e28482c4816cf57851eaa3b470`，每小时 :45 由 `webResumeStorageSweepHourly` 触发，一次最多 20 条。它使用受限内部令牌调用原文件函数的 `sweepWebResumeTrash`。同日上海只读事务连续两次扫描目录，均为零条。
 
+## 上海回收站时钟
+
+12 月 3 日 09:21（北京时间），上海已完成停用、恢复、再次停用演练。函数及其专用内部身份保留，定时器 `webResumeStorageSweepHourly` 的最终状态为 `CLOSE`。当时上海目录权限为 `ADMINONLY`，连续两次计数为零，`user_storage_files` 中归属 Web Resume 或类型为 `resume` 的全部状态记录也为零。08:45 最后一次定时调用及下游文件函数均已成功返回，扫描、删除、延期和错误计数均为零。
+
+Drive 正式域和 EdgeOne 当时可访问的 4 个已发布版本均返回文档同步关闭；其余 68 个历史版本地址返回平台 404。登录仍可用。`NUXT_WEB_RESUME_ENABLED` 单独控制文档保存、上传完成、改名、删除和恢复；这些路由在验证会话及访问存储之前检查开关。旧浏览器标签页也必须经过相同的服务端入口。常规 CloudBase 部署清单省略该函数的 `triggers`，使发布新代码时继续保留现场的时钟状态。
+
+**恢复上海清理。** 在重新开放上海文档写入或发布可写的历史版本前，先读回定时器状态、名称、限定版本与原 cron，再对现有触发器调用腾讯云 `UpdateTriggerStatus`。地域为 `ap-shanghai`、命名空间为 `yunlefun-8g7ybcxc7345c490`、函数为 `web-resume-storage-sweeper`，`TriggerName=webResumeStorageSweepHourly`、`Type=timer`、`Qualifier=$LATEST`、`Enable=OPEN`。用 `ListTriggers` 核实 `Enable=1` 及 cron `0 45 * * * * *`，再检查下一次 :45 的调用与下游返回。未来如果广州目录已接管，以当前唯一写方为准，先验收广州 worker，再开放对应文档写入口。SSO 登录有独立开关。[腾讯云触发器启停接口](https://cloud.tencent.com/document/api/583/89800)
+
+原包和完整触发器配置以 Restic 标签 `web-resume-timer` 加密归档。恢复点 `3b98dd02f792907fcdb94f742785be790ca40e2bb1e3335e2c7ea7d5084ef1ed` 的 `/web-resume-sweeper/original.tar.gz` 已经异机读回，文件 SHA-256 为 `2fbc4e980ebe6bb3acbfdc7daafabc0ebc698bb65e693f44d6cd351e89b547f2`。
+
 ## 预置和影子验证
 
 1. 在同一广州文件数据库创建独立普通角色 `file_service_resume_worker`。运维可以创建同名普通 LOGIN，或预置 NOLOGIN 组并仅授予专用运行账号。该账号无需文件 API、GC、COS 或会员凭据。schema owner 顺序安装 `packages/storage-service/resume-directory.sql` 和 `resume-worker.sql`，无需 CREATEROLE。保留文件服务原有专用 API 和物理 GC 身份。
