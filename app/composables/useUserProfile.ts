@@ -5,7 +5,7 @@ import { isTestAccountFeatureRestriction } from '~/utils/account-feature-restric
 /**
  * 用户公开资料 composable。
  *
- * - 对接 account-api 的 `getProfile` / `upsertMyProfile`
+ * - 同源 /api/profile 读取公开资料，账号云函数处理本人资料同步。
  * - 资料是 CloudBase Auth 的去规范化缓存，用于关注 / 粉丝等需要展示「他人身份」的场景
  *   （Auth 资料前端只能取自己，故落一张公开资料表）
  */
@@ -18,17 +18,12 @@ export function useUserProfile() {
 
   /** 公开读取用户资料（按 uid 或 login，二选一），不存在返回 null */
   async function getProfile(params: { userId?: string, login?: string }): Promise<UserProfile | null> {
-    if (!app)
-      return null
     try {
-      const res = await app.callFunction({
-        name: 'account-api',
-        data: { action: 'getProfile', ...params },
-      })
-      return (res.result as UserProfile | null) ?? null
+      return await $fetch<UserProfile>('/api/profile', { query: params, retry: 0 })
     }
     catch (err) {
-      console.warn('[useUserProfile] getProfile failed:', err)
+      if ((err as { statusCode?: number } | null)?.statusCode !== 404)
+        console.warn('[useUserProfile] getProfile failed:', err)
       return null
     }
   }

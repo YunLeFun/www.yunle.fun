@@ -12,11 +12,12 @@ function firstQueryString(value: unknown): string {
 /**
  * SSR 代理：服务端取用户公开资料，用于 /u/[login] 的 SSR 与 SEO/OG。
  *
- * 经 CloudBase account-api 的 HTTP 访问服务（公开 action getProfile，无需登录态）。
+ * 由服务端选择上海公开资料函数或广州只读入口。
  * 路由参数是公开 identifier：优先按合法 login 查询，否则/查不到时按 uid 查询。
  * 该接口是公开资料的唯一 Web 读取边界，不依赖浏览器 CloudBase 登录态。
  */
 export default defineEventHandler(async (event): Promise<UserProfile> => {
+  setResponseHeader(event, 'cache-control', 'no-store')
   const query = getQuery(event)
   const identifier = firstQueryString(query.identifier)
   const login = firstQueryString(query.login)
@@ -36,25 +37,40 @@ export default defineEventHandler(async (event): Promise<UserProfile> => {
     })
   }
 
-  const base = useRuntimeConfig().accountApiHttpUrl as string
-  if (!base) {
-    throw createError({
-      statusCode: 503,
-      message: '公开用户资料服务未配置',
-    })
-  }
+  const config = useRuntimeConfig(event)
+  const backend = config.publicProfileBackend
+  if (backend !== 'shanghai' && backend !== 'guangzhou')
+    throw createError({ statusCode: 503, message: '公开用户资料读取来源未配置' })
+  if (backend === 'shanghai' && !config.accountApiHttpUrl)
+    throw createError({ statusCode: 503, message: '公开用户资料服务未配置' })
 
   let profile: UserProfile | null
   try {
-    profile = await resolvePublicProfile(lookup, profileQuery => $fetch<UserProfile | null>(base, {
-      method: 'POST',
-      body: { action: 'getProfile', ...profileQuery },
-      timeout: UPSTREAM_TIMEOUT_MS,
-      retry: 1,
-    }))
+    profile = await resolvePublicProfile(lookup, async (profileQuery) => {
+      if (backend === 'shanghai') {
+        return $fetch<UserProfile | null>(config.accountApiHttpUrl, {
+          method: 'POST',
+          body: { action: 'getProfile', ...profileQuery },
+          timeout: UPSTREAM_TIMEOUT_MS,
+          retry: 1,
+        })
+      }
+      const response = await $fetch.raw<UserProfile>('https://api.yunle.fun/v1/account/public-profile', {
+        query: profileQuery,
+        redirect: 'error',
+        retry: 0,
+        timeout: UPSTREAM_TIMEOUT_MS,
+        ignoreResponseError: true,
+      })
+      if (response.status === 404)
+        return null
+      if (response.status !== 200 || !response._data || typeof response._data.userId !== 'string')
+        throw new Error('Invalid Guangzhou public profile response')
+      return response._data
+    })
   }
   catch (error) {
-    console.error('[profile-api] account-api request failed', error)
+    console.error('[profile-api] public profile request failed', backend)
     throw createError({
       statusCode: 502,
       message: '公开用户资料服务暂时不可用',
