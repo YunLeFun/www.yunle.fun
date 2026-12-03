@@ -3,6 +3,8 @@ import process from 'node:process'
 import yaml from '@rollup/plugin-yaml'
 
 const DEFAULT_ACCOUNT_API_HTTP_URL = 'https://api.yunle.fun/account-api'
+const DEFAULT_CLOUDBASE_ENV_ID = 'yunlefun-8g7ybcxc7345c490'
+const CLOUDBASE_ENV_ID = process.env.NUXT_PUBLIC_CLOUDBASE_ENV_ID || DEFAULT_CLOUDBASE_ENV_ID
 const DEFAULT_APPS_PLATFORM_API_URL = 'https://apps.yunle.fun'
 const DEFAULT_CLOUDBASE_STORAGE_PUBLIC_ORIGIN
   = 'https://7975-yunlefun-8g7ybcxc7345c490-1325586649.tcb.qcloud.la'
@@ -109,8 +111,11 @@ export default defineNuxtConfig({
       smsRegistrationEnabled: false,
       siteUrl: process.env.NUXT_PUBLIC_SITE_URL || 'https://www.yunle.fun',
       apiBaseUrl: process.env.NUXT_PUBLIC_API_BASE_URL || 'http://localhost:3000',
+      // 留空时由客户端根据运行时 cloudbaseEnvId 自动决定（仅默认生产租户走 https://api.yunle.fun）；
+      // 设为 'sdk'/'disabled' 可在运行时强制走 SDK；若覆盖为其他自定义域名，需同步将其加入 edgeone.json 的 connect-src。
+      financeOrigin: process.env.NUXT_PUBLIC_FINANCE_ORIGIN || '',
       githubClientId: process.env.NUXT_PUBLIC_GITHUB_CLIENT_ID || '',
-      cloudbaseEnvId: process.env.NUXT_PUBLIC_CLOUDBASE_ENV_ID || 'yunlefun-8g7ybcxc7345c490',
+      cloudbaseEnvId: CLOUDBASE_ENV_ID,
       cloudbaseStoragePublicOrigin: process.env.NUXT_PUBLIC_CLOUDBASE_STORAGE_PUBLIC_ORIGIN
         || DEFAULT_CLOUDBASE_STORAGE_PUBLIC_ORIGIN,
       cloudbaseRegion: process.env.NUXT_PUBLIC_CLOUDBASE_REGION || 'ap-shanghai',

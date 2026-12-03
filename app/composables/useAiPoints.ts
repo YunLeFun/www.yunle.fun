@@ -12,6 +12,7 @@ function errorMessage(error: unknown): string {
 
 export function useAiPoints() {
   const { app } = useCloudbase()
+  const callFinance = useYunleFinance()
   const { user } = useTcbAuth()
   const account = shallowRef<AiPointAccount | null>(null)
   const transactions = shallowRef<AiPointTransaction[]>([])
@@ -45,20 +46,12 @@ export function useAiPoints() {
     loadingMore.value = false
     error.value = null
     try {
-      const [accountResult, transactionResult] = await Promise.all([
-        app.callFunction({
-          name: 'account-api',
-          data: { action: 'getMyAiPointAccount' },
-        }),
-        app.callFunction({
-          name: 'account-api',
-          data: { action: 'listMyAiPointTransactions', limit: 20 },
-        }),
+      const [accountResponse, transactionPage] = await Promise.all([
+        callFinance<AiPointAccountResponse>({ action: 'getMyAiPointAccount' }, { requiresAuth: true }),
+        callFinance<AiPointTransactionPage>({ action: 'listMyAiPointTransactions', limit: 20 }, { requiresAuth: true }),
       ])
       if (epoch !== requestEpoch || user.value?.id !== requestedUserId)
         return
-      const accountResponse = accountResult.result as AiPointAccountResponse
-      const transactionPage = transactionResult.result as AiPointTransactionPage
       account.value = accountResponse.account
       transactions.value = transactionPage.items
       nextCursor.value = transactionPage.nextCursor
@@ -82,17 +75,12 @@ export function useAiPoints() {
     loadingMore.value = true
     error.value = null
     try {
-      const result = await app.callFunction({
-        name: 'account-api',
-        data: {
-          action: 'listMyAiPointTransactions',
-          cursor,
-          limit: 20,
-        },
-      })
+      const page = await callFinance<AiPointTransactionPage>(
+        { action: 'listMyAiPointTransactions', cursor, limit: 20 },
+        { requiresAuth: true },
+      )
       if (epoch !== requestEpoch || user.value?.id !== requestedUserId)
         return
-      const page = result.result as AiPointTransactionPage
       transactions.value = [...transactions.value, ...page.items]
       nextCursor.value = page.nextCursor
     }

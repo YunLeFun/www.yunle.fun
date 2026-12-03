@@ -27,6 +27,7 @@ function deriveState(record: MembershipRecord | null, now: number): MembershipSt
  */
 export function useMembership() {
   const { app } = useCloudbase()
+  const callFinance = useYunleFinance()
   const { user } = useTcbAuth()
 
   const record = useState<MembershipRecord | null>('membership_record', () => null)
@@ -49,13 +50,9 @@ export function useMembership() {
     error.value = null
     const requestedUserId = user.value.id
     try {
-      const response = await app.callFunction({
-        name: 'account-api',
-        data: { action: 'getMembership' },
-      })
+      const value = await callFinance<unknown>({ action: 'getMembership' }, { requiresAuth: true })
       if (user.value?.id !== requestedUserId)
         return null
-      const value = response.result
       record.value = value && typeof value === 'object' ? value as MembershipRecord : null
       return record.value
     }

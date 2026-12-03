@@ -19,6 +19,7 @@ async function publicTokenDigest(token: string) {
 
 export function useRewardClaim() {
   const { app } = useCloudbase()
+  const callFinance = useYunleFinance()
   const coin = useCoin()
   const loading = ref(false)
   const claiming = ref(false)
@@ -28,14 +29,10 @@ export function useRewardClaim() {
       throw new Error('领取服务暂不可用')
     loading.value = true
     try {
-      const response = await app.callFunction({
-        name: 'account-api',
-        data: {
-          action: 'getRewardClaimCampaign',
-          token,
-        },
-      })
-      return response.result as RewardClaimCampaignView
+      return await callFinance<RewardClaimCampaignView>(
+        { action: 'getRewardClaimCampaign', token },
+        { requiresAuth: false },
+      )
     }
     finally {
       loading.value = false
@@ -52,15 +49,10 @@ export function useRewardClaim() {
         method: 'POST',
         body: { linkDigest },
       })
-      const response = await app.callFunction({
-        name: 'account-api',
-        data: {
-          action: 'claimRewardCampaign',
-          token,
-          rateTicket: ticket.rateTicket,
-        },
-      })
-      const result = response.result as RewardClaimResult
+      const result = await callFinance<RewardClaimResult>(
+        { action: 'claimRewardCampaign', token, rateTicket: ticket.rateTicket },
+        { requiresAuth: true },
+      )
       if (result.status === 'succeeded')
         await coin.refresh()
       return result

@@ -55,6 +55,7 @@ export interface SignInDay {
 
 export function useSignIn() {
   const { app } = useCloudbase()
+  const callFinance = useYunleFinance()
   const { user } = useTcbAuth()
   const coin = useCoin()
 
@@ -105,13 +106,13 @@ export function useSignIn() {
     }
     loading.value = true
     try {
-      const res = await app.callFunction({
-        name: 'account-api',
-        data: { action: 'getSignInStatus', restrictionResponse: 'v1' },
-      })
-      if (user.value?.id !== uid || acceptRestriction(res.result, uid))
+      const raw = await callFinance<unknown>(
+        { action: 'getSignInStatus', restrictionResponse: 'v1' },
+        { requiresAuth: true },
+      )
+      if (user.value?.id !== uid || acceptRestriction(raw, uid))
         return null
-      const result = res.result as SignInStatus
+      const result = raw as SignInStatus
       if (typeof result?.signedToday !== 'boolean')
         throw new Error('签到状态响应无效')
       status.value = result
@@ -134,13 +135,13 @@ export function useSignIn() {
     }
     historyLoading.value = true
     try {
-      const res = await app.callFunction({
-        name: 'account-api',
-        data: { action: 'getSignInHistory', restrictionResponse: 'v1' },
-      })
-      if (user.value?.id !== uid || acceptRestriction(res.result, uid))
+      const raw = await callFinance<unknown>(
+        { action: 'getSignInHistory', restrictionResponse: 'v1' },
+        { requiresAuth: true },
+      )
+      if (user.value?.id !== uid || acceptRestriction(raw, uid))
         return []
-      const result = res.result as { days?: SignInDay[] }
+      const result = raw as { days?: SignInDay[] }
       if (!Array.isArray(result?.days))
         throw new Error('签到历史响应无效')
       history.value = result.days
@@ -164,13 +165,13 @@ export function useSignIn() {
       return null
     submitting.value = true
     try {
-      const res = await app.callFunction({
-        name: 'account-api',
-        data: { action: 'signIn', restrictionResponse: 'v1' },
-      })
-      if (user.value?.id !== uid || acceptRestriction(res.result, uid))
+      const raw = await callFinance<unknown>(
+        { action: 'signIn', restrictionResponse: 'v1' },
+        { requiresAuth: true },
+      )
+      if (user.value?.id !== uid || acceptRestriction(raw, uid))
         return null
-      const result = res.result as SignInResult
+      const result = raw as SignInResult
       if (typeof result?.alreadySigned !== 'boolean' || !Number.isSafeInteger(result.reward))
         throw new Error('签到响应无效')
       status.value = {

@@ -1,3 +1,5 @@
+import { FinanceHttpError } from '~/utils/yunle-finance-http'
+
 export type AccountAccessState
   = | 'active'
     | 'deletion_pending'
@@ -49,6 +51,7 @@ export function normalizeAccountAccessResponse(response: unknown): AccountAccess
 
 export function useAccountAccess() {
   const { app } = useCloudbase()
+  const callFinance = useYunleFinance()
   const access = useState<AccountAccessStatus>('account_access', () => ({ ...ACTIVE_ACCESS }))
   const loading = useState<boolean>('account_access_loading', () => false)
   const loadedFor = useState<string | null>('account_access_loaded_for', () => null)
@@ -68,9 +71,15 @@ export function useAccountAccess() {
 
     loading.value = true
     try {
-      const response = await app.callFunction({
-        name: 'account-api',
-        data: { action: 'getAccountAccessStatus' },
+      const response = await callFinance<unknown>(
+        { action: 'getAccountAccessStatus' },
+        { requiresAuth: true },
+      ).catch(async (err) => {
+        if (err instanceof FinanceHttpError && err.httpStatus === 404 && err.code === 'unsupported_action' && app) {
+          const fallback = await app.callFunction({ name: 'account-api', data: { action: 'getAccountAccessStatus' } })
+          return fallback.result
+        }
+        throw err
       })
       access.value = normalizeAccountAccessResponse(response)
       loadedFor.value = userId || loadedFor.value
@@ -92,10 +101,10 @@ export function useAccountAccess() {
       throw new Error('账号服务暂不可用')
     loading.value = true
     try {
-      await app.callFunction({
-        name: 'account-api',
-        data: { action: 'cancelAccountDeletion' },
-      })
+      await callFinance(
+        { action: 'cancelAccountDeletion' },
+        { requiresAuth: true },
+      )
       access.value = { ...ACTIVE_ACCESS }
       loadedAt.value = Date.now()
       return access.value

@@ -12,6 +12,7 @@ const requestLanes = new WeakMap<object, { tail: Promise<unknown> }>()
 export function useCloudAchievements() {
   const nuxtApp = useNuxtApp()
   const { app } = useCloudbase()
+  const callFinance = useYunleFinance()
   const toast = useAppToast()
   const user = useState<User | null>('auth_user', () => null)
   const ownerId = useState<string | null>('cloud-achievements-owner', () => null)
@@ -51,21 +52,26 @@ export function useCloudAchievements() {
       loading.value = !collection.value
       saving.value = isSave
       try {
-        const response = await app.callFunction({
-          name: 'account-api',
-          data: { action, ...payload, restrictionResponse: 'v1' },
-        })
+        const raw = action === 'recordCloudAchievementEvent' && payload.kind === 'explore'
+          ? (await app.callFunction({
+              name: 'account-api',
+              data: { action, ...payload, restrictionResponse: 'v1' },
+            })).result
+          : await callFinance<unknown>(
+              { action, ...payload, restrictionResponse: 'v1' },
+              { requiresAuth: true },
+            )
         if (!current())
           return false
-        if (isTestAccountFeatureRestriction(response.result)) {
+        if (isTestAccountFeatureRestriction(raw)) {
           restricted.value = true
           collection.value = null
           error.value = '测试账号暂不支持云朵成就'
           return false
         }
-        if (!isCloudAchievementCollection(response.result))
+        if (!isCloudAchievementCollection(raw))
           throw new Error('云朵成就服务返回了无效数据')
-        const next = response.result
+        const next = raw
         if ((next.revision ?? 0) < (collection.value?.revision ?? 0))
           return false
         const previous = collection.value

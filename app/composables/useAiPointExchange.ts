@@ -11,6 +11,7 @@ interface ExchangeIntent {
 
 export function useAiPointExchange() {
   const { app } = useCloudbase()
+  const callFinance = useYunleFinance()
   const { user } = useTcbAuth()
   const coin = useCoin()
   const policy = shallowRef<AiPointExchangePolicy | null>(null)
@@ -34,15 +35,15 @@ export function useAiPointExchange() {
     error.value = ''
     restricted.value = false
     try {
-      const response = await app.callFunction({ name: 'account-api', data: { action: 'getAiPointExchangePolicy' } })
+      const raw = await callFinance<unknown>({ action: 'getAiPointExchangePolicy' }, { requiresAuth: true })
       if (requestEpoch !== epoch || user.value?.id !== userId)
         return
-      if (isTestAccountFeatureRestriction(response.result)) {
+      if (isTestAccountFeatureRestriction(raw)) {
         restricted.value = true
         policy.value = null
         return
       }
-      const value = response.result as AiPointExchangePolicy
+      const value = raw as AiPointExchangePolicy
       if (typeof value?.enabled !== 'boolean' || !Number.isSafeInteger(value.pointsPerCoin) || value.pointsPerCoin <= 0
         || !Number.isSafeInteger(value.minCoin) || value.minCoin < 1 || !Number.isSafeInteger(value.maxCoin) || value.maxCoin < value.minCoin) {
         throw new Error('兑换规则暂不可用')
@@ -70,13 +71,12 @@ export function useAiPointExchange() {
     submitting.value = true
     error.value = ''
     try {
-      const response = await app.callFunction({
-        name: 'account-api',
-        data: { action: 'exchangeCoinForAiPoints', coinAmount: intent.coinAmount, pointsPerCoin: intent.pointsPerCoin, idempotencyKey: intent.idempotencyKey },
-      })
+      const result = await callFinance<AiPointExchangeResult | { rejected: true, message: string }>(
+        { action: 'exchangeCoinForAiPoints', coinAmount: intent.coinAmount, pointsPerCoin: intent.pointsPerCoin, idempotencyKey: intent.idempotencyKey },
+        { requiresAuth: true },
+      )
       if (user.value?.id !== userId)
         return null
-      const result = response.result as AiPointExchangeResult | { rejected: true, message: string }
       if ('rejected' in result) {
         storedIntent.value = null
         await Promise.all([refresh(), coin.refresh()])
