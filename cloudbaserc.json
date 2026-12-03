@@ -136,14 +136,7 @@
       },
       "envVariables": {
         "WEB_RESUME_SWEEPER_INTERNAL_TOKEN": "{{env.WEB_RESUME_SWEEPER_INTERNAL_TOKEN}}"
-      },
-      "triggers": [
-        {
-          "name": "webResumeStorageSweepHourly",
-          "type": "timer",
-          "config": "0 45 * * * * *"
-        }
-      ]
+      }
     },
     {
       "name": "drive-publication-api",

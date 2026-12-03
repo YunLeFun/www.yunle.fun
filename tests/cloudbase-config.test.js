@@ -78,7 +78,7 @@ describe('cloudBase test identity deployment manifest', () => {
     })
   })
 
-  it('runs Web Resume trash cleanup hourly with an isolated service token', () => {
+  it('keeps Web Resume cleanup private and leaves its paused timer unmanaged', () => {
     expect(functions.get('user-storage-api')).toMatchObject({
       timeout: 120,
       envVariables: {
@@ -88,13 +88,14 @@ describe('cloudBase test identity deployment manifest', () => {
         WEB_RESUME_SWEEPER_INTERNAL_TOKEN: '{{env.WEB_RESUME_SWEEPER_INTERNAL_TOKEN}}',
       },
     })
-    expect(functions.get('web-resume-storage-sweeper')).toMatchObject({
+    const sweeper = functions.get('web-resume-storage-sweeper')
+    expect(sweeper).toMatchObject({
       aclRule: { invoke: false },
       timeout: 30,
       installDependency: true,
       envVariables: { WEB_RESUME_SWEEPER_INTERNAL_TOKEN: '{{env.WEB_RESUME_SWEEPER_INTERNAL_TOKEN}}' },
-      triggers: [{ name: 'webResumeStorageSweepHourly', type: 'timer', config: '0 45 * * * * *' }],
     })
+    expect(sweeper).not.toHaveProperty('triggers')
   })
 
   it('runs due account deletion hourly without a public invocation surface', () => {
