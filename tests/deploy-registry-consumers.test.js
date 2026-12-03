@@ -35,24 +35,27 @@ describe('registry consumer deployment', () => {
     }
   })
 
-  it('keeps production consumers complete without performing a deployment', () => {
-    expect(REGISTRY_CONSUMER_ENVIRONMENTS.production.functions).toEqual([
-      'desktop-auth',
-      'sso-registry-admin',
-      'sso-ticket',
-    ])
-  })
+  it('only builds and updates sso-ticket in production, preserving the Shanghai bridge', () => {
+    const build = vi.fn(names => names.map(name => `/artifacts/${name}`))
+    const run = vi.fn(() => ({ status: 0 }))
 
-  it('blocks production builds and code updates when desktop indexes are incompatible', () => {
-    const build = vi.fn()
-    const run = vi.fn()
-    const checkDesktopIndexes = vi.fn(() => {
-      throw new Error('indexes incompatible')
-    })
-    expect(() => deployRegistryConsumers('production', { build, run, env: {}, checkDesktopIndexes }))
-      .toThrow('indexes incompatible')
-    expect(checkDesktopIndexes).toHaveBeenCalledWith(REGISTRY_CONSUMER_ENVIRONMENTS.production.envId, { run, env: {} })
-    expect(build).not.toHaveBeenCalled()
-    expect(run).not.toHaveBeenCalled()
+    deployRegistryConsumers('production', { build, env: {}, run })
+
+    expect(REGISTRY_CONSUMER_ENVIRONMENTS.production.functions).toEqual(['sso-ticket'])
+    expect(build).toHaveBeenCalledExactlyOnceWith(['sso-ticket'])
+    expect(run).toHaveBeenCalledExactlyOnceWith('pnpm', [
+      '--package=@cloudbase/cli@3.6.4',
+      'dlx',
+      'tcb',
+      '--config-file',
+      REGISTRY_CONSUMER_ENVIRONMENTS.production.config,
+      'fn',
+      'code',
+      'update',
+      'sso-ticket',
+      '--dir',
+      '/artifacts/sso-ticket',
+      '--json',
+    ], expect.any(Object))
   })
 })

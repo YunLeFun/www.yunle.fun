@@ -496,7 +496,8 @@ tcb login
 # Client Registry / authorization-core 变更先生成 vendored 产物。
 # 随后使用 CloudBase 的“仅更新函数代码”能力上传对应 artifact，
 # 保留线上环境变量、HTTP 路由、权限和触发器配置。
-node scripts/build-cloud-function.mjs sso-registry-admin desktop-auth sso-ticket
+# 生产 Registry 只构建 sso-ticket，上海 desktop-auth 保留为广州服务的转发桥。
+node scripts/build-cloud-function.mjs sso-ticket
 
 # 部署单个云函数（脚本会校验该函数的全部环境变量占位符）
 # account-api 从 YunLeFun/api 仓库通过 pnpm deploy:account-api 发布
@@ -507,8 +508,6 @@ node scripts/deploy-function.mjs wxpay-notify
 node scripts/deploy-function.mjs iap-order
 node scripts/deploy-function.mjs appstore-notify
 node scripts/deploy-function.mjs github-api
-# 仅在集合、权限、独立密钥和代码信任锚均就绪后：
-# node scripts/deploy-function.mjs sso-registry-admin
 ```
 
 > ⚠️ 不要直接执行 `tcb fn deploy` 或 `tcb fn deploy --all`。CLI 会按
@@ -520,7 +519,7 @@ node scripts/deploy-function.mjs github-api
 > `wxpay-order` / `wxpay-notify` / `account-api` / `iap-order` / `appstore-notify`——
 > 只部署其中一个会导致各函数 `lib/` 版本不一致。先 `pnpm sync:wxpay-lib && pnpm test`，再从 API 仓库同步支付快照并测试；账户函数从 API 发布，其余支付函数在本仓逐个部署。
 >
-> `sso-registry-admin`、`desktop-auth` 和 `sso-ticket` 共同依赖 `packages/authorization-core`；修改 Registry Schema、签名或 generated 产物时必须从 `.cloudbase/artifacts` 同步更新三者。`github-api`、`user-storage-api` 各有独立 `lib/`，改自身代码只需部署对应函数；AI 资产、签到 / 投币 / 关注·粉丝功能是 API 仓库的 `account-api` 代码、未改支付 `lib/` 时只需部署 `account-api`。
+> Registry 发布按环境更新消费者：开发环境为 `sso-registry-admin` 和 `sso-ticket`，生产环境仅为 `sso-ticket`。`github-api`、`user-storage-api` 各有独立 `lib/`，改自身代码只需部署对应函数；AI 资产、签到 / 投币 / 关注·粉丝功能是 API 仓库的 `account-api` 代码、未改支付 `lib/` 时只需部署 `account-api`。
 
 ## 数据库
 

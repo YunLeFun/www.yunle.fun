@@ -101,6 +101,11 @@ describe('registry protected workflows', () => {
     expect(source).toContain('group: sso-registry-production')
     expect(source).toContain('record-deployment')
     expect(source).toContain('"sso-registry-admin":"$' + '{{ needs.inspect.outputs.merge-commit }}"')
+    const guard = 'assert.deepEqual(REGISTRY_CONSUMER_ENVIRONMENTS.production.functions, [\'sso-ticket\'])'
+    expect(source).toContain(guard)
+    expect(source.indexOf(guard)).toBeLessThan(source.indexOf('deployRegistryConsumers(\'production\')'))
+    const productionRecord = source.slice(source.indexOf('- name: Record production deployment'))
+    expect(productionRecord).toContain('--consumers \'{"sso-ticket":"$' + '{{ needs.inspect.outputs.merge-commit }}"}\'')
     expect(source).not.toContain('SSO_IDENTITY_SIGNING_KEY: $' + '{{ secrets.SSO_IDENTITY_SIGNING_KEY }}')
     expect(source).not.toContain('SSO_TICKET_PRIVATE_KEY: $' + '{{ secrets.SSO_TICKET_PRIVATE_KEY }}')
     expect(source).toContain('vars.SSO_REGISTRY_PRODUCTION_DEPLOY_ENABLED == \'true\'')

@@ -18,7 +18,9 @@ node scripts/check-desktop-auth-indexes.mjs production --apply \
 
 脚本默认只读。发现重复／非字符串 hash、同名索引定义不一致、额外明文唯一约束、公开 ACL 或执行过程中权限／其它索引变化时停止。数据库计数和索引元数据可输出，验证码、令牌和私钥不可输出。API 定义见 [CloudBase UpdateTable](https://cloud.tencent.com/document/product/876/127964)。
 
-`deploy-registry-consumers.mjs` 和 `deploy-function.mjs` 在部署 `desktop-auth` 前执行只读检查；部署脚本不会自动修改数据库。直接从控制台／原始 CLI 绕过部署脚本时，操作者也必须先通过此检查。
+Registry 生产发布只更新 `sso-ticket`。
+
+`deploy-function.mjs` 在部署 `desktop-auth` 前执行只读检查；部署脚本不会自动修改数据库。直接从控制台／原始 CLI 绕过部署脚本时，操作者也必须先通过此检查。
 
 ## 2026-09-22 执行记录
 
