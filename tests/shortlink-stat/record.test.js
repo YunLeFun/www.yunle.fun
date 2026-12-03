@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import resolver from '../../cloudfunctions/shortlink-resolve/index.js'
-import stats from '../../cloudfunctions/shortlink-stat/index.js'
+import resolver from '../../packages/shortlink-http/resolve.cjs'
+import stats from '../../packages/shortlink-http/stat.cjs'
 
 const base = 'https://shortlinks-api.yunle.fun'
 const rule = { found: true, enabled: true, expireAt: 0, redirectType: 301, target: 'https://example.org/' }

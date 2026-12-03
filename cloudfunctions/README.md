@@ -21,8 +21,6 @@
 | `sso-registry-admin`              | 管理 SSO Client Registry 草稿、审批、签名快照、release intent、回滚与审计                | 管理面调用（私有）    | 30s  |
 | `sso-registry-release-dispatcher` | 用仓库级 GitHub App 有界重试发布 outbox，触发受检 generated 静态发布 CI                  | timer，禁止直接调用   | 30s  |
 | `desktop-auth`                    | 桌面 / 本地应用登录授权（设备授权码 + Ed25519 离线 entitlement）                         | SDK + HTTP 双入口     | 10s  |
-| `shortlink-resolve`               | 旧 SDK / HTTP 短链解析，通过自托管 API 返回公开跳转字段                                  | HTTP 访问服务         | 10s  |
-| `shortlink-stat`                  | 旧 SDK / HTTP 点击上报和 SDK 读数，通过自托管 API 访问                                   | HTTP（写）+ SDK（读） | 10s  |
 | `sso-ticket`                      | 签发/消费绑定 origin+nonce 的一次性 SSO 授权码，并在同源 HTTPS 响应中铸 CloudBase ticket | SDK + HTTP 双入口     | 10s  |
 | `sso-security-sweeper`            | 清理过期 SSO 授权码审计记录与持久化限流窗口；不持有签票私钥                              | timer，禁止直接调用   | 30s  |
 | `session-security-sweeper`        | 将到期的 Drive/CMS opaque session 置为 expired，并清理超过 90 天的终态记录               | timer，禁止直接调用   | 30s  |
@@ -271,7 +269,6 @@ dispatcher 是 `aclRule.invoke=false` 的每 2 分钟 Event Function，只领取
 | `wxpay-notify`      | `https://<envId>.service.tcloudbase.com/wxpay-notify`                                                                                  | 微信支付商户平台回调地址（即 `WX_NOTIFY_URL`）                               |
 | `appstore-notify`   | `https://<envId>.service.tcloudbase.com/appstore-notify`                                                                               | App Store Connect → App Store Server Notifications（V2，生产与沙盒各配一次） |
 | `desktop-auth`      | `https://api.yunle.fun/desktop-auth`（设备侧 HTTP 入口，详见 [`docs/desktop-sso-integration.md`](../docs/desktop-sso-integration.md)） | 桌面客户端                                                                   |
-| `shortlink-resolve` | `https://<envId>.service.tcloudbase.com/shortlink-resolve`                                                                             | 保留旧 HTTP 地址；EdgeOne 默认直连自托管解析端点                             |
 | `sso-ticket`        | `https://api.yunle.fun/sso-ticket`                                                                                                     | 第一方 SSO 一次性授权码兑换（精确 Origin CORS、no-store）                    |
 | `github-api`        | `https://api.yunle.fun/github-api`                                                                                                     | GitHub App 设置 → Callback URL（安装回调；函数把任意 GET 当回调处理）        |
 
@@ -510,8 +507,6 @@ node scripts/deploy-function.mjs wxpay-notify
 node scripts/deploy-function.mjs iap-order
 node scripts/deploy-function.mjs appstore-notify
 node scripts/deploy-function.mjs github-api
-node scripts/deploy-function.mjs shortlink-resolve
-node scripts/deploy-function.mjs shortlink-stat
 # 仅在集合、权限、独立密钥和代码信任锚均就绪后：
 # node scripts/deploy-function.mjs sso-registry-admin
 ```
@@ -851,7 +846,7 @@ join `user_profiles`）。通知是异步可拉取的，**不走 WebSocket**。�
 
 ### 短链规则和点击分片
 
-生产交接前保留 `short_links` 与 `shortlink_stats` 的文档、原 ID、索引和 ADMINONLY 规则，供末次导入、统计追平及回退使用。交接后的两个兼容函数直接调用 `shortlinks-api.yunle.fun`。规则与增量点击存入广州 PostgreSQL。新客户端应直连自托管服务。部署兼容函数前，确认自托管服务已开放写入，并为 `shortlink-stat` 配置独立的逐路由统计读取令牌。旧 HTTP 和函数名入口仍接受原有的参数，公开响应仅含业务字段。[交接与回退说明](https://github.com/YunLeFun/api/tree/main/services/shortlinks)
+上海云函数 `shortlink-resolve` / `shortlink-stat` 及其 CloudBase 文档集合 `short_links` / `shortlink_stats` 已于 2026-12-03 正式退役。国内短链规则与增量点击均由广州 PostgreSQL 承载；旧 HTTP 兼容代理代码已独立收口至 `packages/shortlink-http/`，EdgeOne 默认直连 `https://shortlinks-api.yunle.fun`。[交接与回退说明](https://github.com/YunLeFun/api/tree/main/services/shortlinks)
 
 ### GitHub 安装映射：github_installations（需新建）
 
