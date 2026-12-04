@@ -7,7 +7,7 @@ declare const WeixinJSBridge: undefined | {
   invoke: (api: string, params: Record<string, string>, callback: (res: { err_msg: string }) => void) => void
 }
 
-const { app } = useCloudbase()
+const callFinance = useYunleFinance()
 const { user } = useTcbAuth()
 const toast = useAppToast()
 
@@ -72,17 +72,15 @@ async function handlePay() {
   addLog(`发起支付: ${amountYuan.value} 元, payType=${pt}`)
 
   try {
-    const res = await app.callFunction({
-      name: 'wxpay-order',
-      data: {
+    const result = await callFinance<CreateOrderResult>(
+      {
         action: 'createTestOrder',
         amount: amountFen.value,
         payType: pt,
         description: description.value || undefined,
       },
-    })
-
-    const result = res.result as CreateOrderResult
+      { functionName: 'wxpay-order', requiresAuth: true },
+    )
     currentOrder.value = result
     phase.value = 'paying'
     addLog(`订单创建成功: ${result.outTradeNo}`)
@@ -154,11 +152,10 @@ function startPolling(outTradeNo: string) {
     }
 
     try {
-      const res = await app.callFunction({
-        name: 'wxpay-order',
-        data: { action: 'queryOrder', outTradeNo },
-      })
-      const result = res.result as QueryOrderResult
+      const result = await callFinance<QueryOrderResult>(
+        { action: 'queryOrder', outTradeNo },
+        { functionName: 'wxpay-order', requiresAuth: true },
+      )
       if (result.status === 'paid') {
         stopPolling()
         phase.value = 'success'

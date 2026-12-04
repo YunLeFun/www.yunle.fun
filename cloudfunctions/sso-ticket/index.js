@@ -82,13 +82,49 @@ const ssoRateLimiter = createSsoRateLimiter(db)
 const cookWeChatBindings = createCookWeChatBindingStore(db)
 const appsIOSWeChatStore = createAppsIOSWeChatStore(db)
 const COOK_MOBILE_REDIRECT = `${COOK_ORIGIN}/auth/callback?platform=native`
-const callAccountApi = data => contextApp.callFunction({ name: 'account-api', data }).then(r => r.result)
+const ACCOUNT_API_URL = (process.env.ACCOUNT_API_URL || (process.env.AUTH_ISSUER_ENVIRONMENT === 'production' ? 'https://api.yunle.fun/account-api' : '')).trim()
+async function callAccountApi(data) {
+  if (!ACCOUNT_API_URL)
+    return contextApp.callFunction({ name: 'account-api', data }).then(r => r.result)
+  const response = await fetch(ACCOUNT_API_URL, {
+    method: 'POST',
+    redirect: 'error',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(data),
+    signal: AbortSignal.timeout(8500),
+  })
+  const parsed = await response.json().catch(() => null)
+  if (!response.ok) {
+    const message = typeof parsed?.error === 'string' && parsed.error ? parsed.error : `请求失败 (${response.status})`
+    const error = new Error(message)
+    if (typeof parsed?.code === 'string' && parsed.code)
+      error.code = parsed.code
+    throw error
+  }
+  return parsed
+}
 // Analytics gets its own short request budget; account access checks keep their existing policy.
-function callAcquisitionApi(data) {
-  return contextApp.callFunction({ name: 'account-api', data }, {
-    timeout: 1000,
-    retryOptions: { retries: 0 },
-  }).then(r => r.result)
+async function callAcquisitionApi(data) {
+  if (!ACCOUNT_API_URL) {
+    return contextApp.callFunction({ name: 'account-api', data }, {
+      timeout: 1000,
+      retryOptions: { retries: 0 },
+    }).then(r => r.result)
+  }
+  const response = await fetch(ACCOUNT_API_URL, {
+    method: 'POST',
+    redirect: 'error',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(data),
+    signal: AbortSignal.timeout(1000),
+  })
+  const parsed = await response.json().catch(() => null)
+  if (!response.ok) {
+    return parsed && typeof parsed === 'object'
+      ? parsed
+      : { ok: false, statusCode: response.status, retryable: response.status === 503 }
+  }
+  return parsed
 }
 
 function assertActiveAccount(uid) {

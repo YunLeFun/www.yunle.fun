@@ -167,4 +167,50 @@ describe('authentication acquisition recording', () => {
     expect(bindAcquisitionOAuthState(stale, 'prd-github-new123')).toBe(false)
     expect(currentAcquisitionAttempt()?.oauthState).toBeUndefined()
   })
+
+  it('sends recordUserAcquisition over direct HTTPS and preserves 409 / 503 retry contracts', async () => {
+    vi.useFakeTimers()
+    captureAcquisitionEntry(new URL('https://www.yunle.fun/?utm_source=direct-http'), '', {})
+    const callFunction = vi.fn()
+    const httpFetch = vi.fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        _data: { ok: false, code: 'acquisition_unavailable', error: 'busy', statusCode: 503, retryable: true },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        _data: { ok: true, status: 'recorded' },
+      })
+    const authWithToken = {
+      getSession: vi.fn().mockResolvedValue({ data: { session: { access_token: 'acq-jwt', user: { id: userId } } }, error: null }),
+    }
+    const recorder = useAuthAcquisition({ callFunction } as never, authWithToken as never, {
+      financeOrigin: 'https://api.yunle.fun',
+      httpFetch,
+    })
+    await recorder.recordAfterAuthentication('github', userId)
+    expect(output).toHaveBeenCalledWith('[acquisition]', expect.objectContaining({ outcome: 'retryable_failure', statusCode: 503 }))
+    await vi.advanceTimersByTimeAsync(11_000)
+    expect(output).toHaveBeenCalledWith('[acquisition]', expect.objectContaining({ outcome: 'recorded' }))
+    expect(callFunction).not.toHaveBeenCalled()
+    expect(httpFetch).toHaveBeenCalledWith('https://api.yunle.fun/account-api', expect.objectContaining({
+      headers: { 'content-type': 'application/json', 'authorization': 'Bearer acq-jwt' },
+      body: expect.objectContaining({ action: 'recordUserAcquisition', expectedUserId: userId, authMethod: 'github' }),
+    }))
+
+    captureAcquisitionEntry(new URL('https://www.yunle.fun/?utm_source=mismatch'), '', {})
+    const mismatchFetch = vi.fn().mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      _data: { ok: false, code: 'acquisition_account_changed', error: 'changed', statusCode: 409, retryable: false },
+    })
+    await useAuthAcquisition({ callFunction } as never, authWithToken as never, {
+      financeOrigin: 'https://api.yunle.fun',
+      httpFetch: mismatchFetch,
+    }).recordAfterAuthentication('phone_otp', userId)
+    expect(output).toHaveBeenCalledWith('[acquisition]', expect.objectContaining({ outcome: 'identity_changed', statusCode: 409 }))
+    expect(readPendingAcquisition()).toBeNull()
+  })
 })
