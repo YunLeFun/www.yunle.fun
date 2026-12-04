@@ -68,19 +68,25 @@ describe('sSO v3 Provider page', () => {
         getSession: vi.fn(async () => {
           callOrder.push('get-session')
           return {
-            data: { session: { user: { id: 'user-1', is_anonymous: false } } },
+            data: { session: { access_token: 'sso-test-token', user: { id: 'user-1', is_anonymous: false } } },
             error: null,
           }
         }),
       },
       app: {
         callFunction: vi.fn(async () => {
-          callOrder.push('issue-code')
-          return h.state.functionResponse
+          throw new Error('Unexpected CloudBase callFunction')
         }),
       },
     }
     h.state.functionResponse = { ok: true, code: 'b'.repeat(43) }
+    h.state.httpFetch = vi.spyOn($fetch, 'raw').mockImplementation(async () => {
+      callOrder.push('issue-code')
+      return Object.assign(
+        Response.json(h.state.functionResponse, { status: h.state.functionResponse?.ok === false ? 403 : 200 }),
+        { _data: h.state.functionResponse },
+      ) as any
+    })
     h.state.authSession = {
       authReady,
       authStatus,
@@ -104,10 +110,15 @@ describe('sSO v3 Provider page', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     await mount()
 
-    expect(h.state.callOrder).toEqual(['restore-session', 'get-session', 'issue-code'])
-    expect(h.state.cloudbase.app.callFunction).toHaveBeenCalledWith({
-      name: 'sso-ticket',
-      data: {
+    expect(h.state.callOrder).toEqual(['restore-session', 'get-session', 'get-session', 'issue-code'])
+    expect(h.state.cloudbase.app.callFunction).not.toHaveBeenCalled()
+    expect(h.state.httpFetch).toHaveBeenCalledWith('https://api.yunle.fun/sso-ticket', expect.objectContaining({
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'authorization': 'Bearer sso-test-token',
+      },
+      body: {
         action: 'issueSsoCode',
         clientId: 'cms-web',
         mode: 'redirect',
@@ -120,7 +131,7 @@ describe('sSO v3 Provider page', () => {
         acquisition: null,
         acquisitionAuthMethod: 'unknown',
       },
-    })
+    }))
     expect(errorSpy).not.toHaveBeenCalled()
   })
 
@@ -140,8 +151,8 @@ describe('sSO v3 Provider page', () => {
       registerTouch: null,
     }
     await mount(requestRoute({ acquisition: JSON.stringify(source) }))
-    expect(h.state.cloudbase.app.callFunction.mock.calls[0]?.[0].data.acquisition).toEqual(source)
-    expect(h.state.cloudbase.app.callFunction.mock.calls[0]?.[0].data.clientId).toBe('cms-web')
+    expect(h.state.httpFetch.mock.calls[0]?.[1].body.acquisition).toEqual(source)
+    expect(h.state.httpFetch.mock.calls[0]?.[1].body.clientId).toBe('cms-web')
   })
 
   it('shows the current account and waits for confirmation when account selection is requested', async () => {
@@ -149,17 +160,17 @@ describe('sSO v3 Provider page', () => {
 
     expect(wrapper.text()).toContain('云游君')
     expect(wrapper.text()).toContain('@yunyou')
-    expect(h.state.cloudbase.app.callFunction).not.toHaveBeenCalled()
+    expect(h.state.httpFetch).not.toHaveBeenCalled()
 
     await wrapper.get('[data-testid="sso-continue-current-account"]').trigger('click')
     await flushPromises()
 
-    expect(h.state.cloudbase.app.callFunction).toHaveBeenCalledTimes(1)
+    expect(h.state.httpFetch).toHaveBeenCalledTimes(1)
   })
 
   it('announces pending authorization without keeping confirmation actions or issuing duplicate codes', async () => {
-    let resolveAuthorization: ((result: { ok: true, code: string }) => void) | undefined
-    h.state.cloudbase.app.callFunction.mockReturnValueOnce(new Promise((resolve) => {
+    let resolveAuthorization: ((result: any) => void) | undefined
+    h.state.httpFetch.mockReturnValueOnce(new Promise((resolve) => {
       resolveAuthorization = resolve
     }))
     const wrapper = await mount(requestRoute({ prompt: 'select_account' }))
@@ -178,21 +189,21 @@ describe('sSO v3 Provider page', () => {
     expect(wrapper.find('[data-testid="sso-continue-current-account"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="sso-use-other-account"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="sso-deny-authorization"]').exists()).toBe(false)
-    expect(h.state.cloudbase.app.callFunction).toHaveBeenCalledTimes(1)
+    expect(h.state.httpFetch).toHaveBeenCalledTimes(1)
 
-    resolveAuthorization?.({ ok: true, code: 'd'.repeat(43) })
+    resolveAuthorization?.(Object.assign(Response.json({ ok: true, code: 'd'.repeat(43) }), { _data: { ok: true, code: 'd'.repeat(43) } }))
     await flushPromises()
 
     expect(wrapper.get('[role="status"]').text()).toBe('登录成功，即将返回应用。')
     expect(wrapper.get('[role="progressbar"]').attributes('aria-label')).toBe(wrapper.get('h1').text())
     expect(wrapper.get('[role="progressbar"]').attributes('aria-label')).toContain('正在返回')
-    expect(h.state.cloudbase.app.callFunction).toHaveBeenCalledTimes(1)
+    expect(h.state.httpFetch).toHaveBeenCalledTimes(1)
   })
 
   it('honors consent without offering a Provider account switch', async () => {
     const wrapper = await mount(requestRoute({ prompt: 'consent' }))
 
-    expect(h.state.cloudbase.app.callFunction).not.toHaveBeenCalled()
+    expect(h.state.httpFetch).not.toHaveBeenCalled()
     expect(wrapper.find('[data-testid="sso-continue-current-account"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="sso-use-other-account"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="sso-deny-authorization"]').exists()).toBe(true)
@@ -204,7 +215,7 @@ describe('sSO v3 Provider page', () => {
     await wrapper.get('[data-testid="sso-deny-authorization"]').trigger('click')
     await flushPromises()
 
-    expect(h.state.cloudbase.app.callFunction).not.toHaveBeenCalled()
+    expect(h.state.httpFetch).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('已取消授权')
   })
 
@@ -220,14 +231,14 @@ describe('sSO v3 Provider page', () => {
     const preserved = new URL(destination.query.redirect, 'https://www.yunle.fun')
     expect(preserved.pathname).toBe('/auth/sso')
     expect(preserved.searchParams.get('prompt')).toBe('select_account')
-    expect(h.state.cloudbase.app.callFunction).not.toHaveBeenCalled()
+    expect(h.state.httpFetch).not.toHaveBeenCalled()
   })
 
-  it('accepts the CloudBase SDK result envelope without changing protocol semantics', async () => {
-    h.state.functionResponse = { result: { ok: true, code: 'c'.repeat(43) } }
+  it('accepts direct JSON response envelope without changing protocol semantics', async () => {
+    h.state.functionResponse = { ok: true, code: 'c'.repeat(43) }
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     await mount()
-    expect(h.state.callOrder).toEqual(['restore-session', 'get-session', 'issue-code'])
+    expect(h.state.callOrder).toEqual(['restore-session', 'get-session', 'get-session', 'issue-code'])
     expect(errorSpy).not.toHaveBeenCalled()
   })
 
@@ -267,7 +278,7 @@ describe('sSO v3 Provider page', () => {
       const wrapper = await mount(route)
       expect(wrapper.text()).toContain('SSO 请求参数无效')
     }
-    expect(h.state.cloudbase.app.callFunction).not.toHaveBeenCalled()
+    expect(h.state.httpFetch).not.toHaveBeenCalled()
   })
 
   it('rejects a forged native result callback before issuing a code', async () => {
@@ -276,7 +287,7 @@ describe('sSO v3 Provider page', () => {
     }))
 
     expect(wrapper.text()).toContain('SSO 请求参数无效')
-    expect(h.state.cloudbase.app.callFunction).not.toHaveBeenCalled()
+    expect(h.state.httpFetch).not.toHaveBeenCalled()
   })
 
   it('accepts a native result callback only for explicit account selection', async () => {
@@ -285,7 +296,7 @@ describe('sSO v3 Provider page', () => {
     }))
 
     expect(wrapper.text()).toContain('SSO 请求参数无效')
-    expect(h.state.cloudbase.app.callFunction).not.toHaveBeenCalled()
+    expect(h.state.httpFetch).not.toHaveBeenCalled()
   })
 
   it('never redirects to a callback rejected by the authoritative registry', async () => {
@@ -295,7 +306,7 @@ describe('sSO v3 Provider page', () => {
       redirect_uri: 'https://evil.example/',
     }))
 
-    expect(h.state.cloudbase.app.callFunction).toHaveBeenCalledTimes(1)
+    expect(h.state.httpFetch).toHaveBeenCalledTimes(1)
     expect(wrapper.text()).toContain('SSO 请求未获授权')
     expect(wrapper.get('[role="status"]').text()).toContain('SSO 请求未获授权')
     expect(wrapper.find('[role="status"]').element.closest('[aria-busy="true"]')).toBeNull()

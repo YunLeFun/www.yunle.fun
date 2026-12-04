@@ -21,6 +21,7 @@ import {
   buildNativeSsoCallbackUrl,
   readNativeSsoCallbackUri,
 } from '~/utils/native-sso-callback'
+import { resolveFinanceOrigin } from '~/utils/yunle-finance-http'
 
 definePageMeta({
   layout: 'auth',
@@ -37,6 +38,7 @@ useHead({
 
 const route = useRoute()
 const router = useRouter()
+const config = useRuntimeConfig()
 const { app, auth } = useCloudbase()
 const { authReady, authStatus, checkAuthStatus, logout, user } = useTcbAuthSession()
 const { ssoAcquisition } = useAuthAcquisition(app, auth)
@@ -102,17 +104,33 @@ async function issueSsoCode(input: {
   nonce: string
   codeChallenge: string
 }): Promise<string> {
-  const result = readSsoCodeResult(await app.callFunction({
-    name: 'sso-ticket',
-    data: {
+  const credentials = await auth.getSession()
+  const session = credentials?.data?.session
+  const token = session && !isAnonymousSession(session) && typeof session.access_token === 'string'
+    ? session.access_token.trim()
+    : ''
+  if (!token)
+    throw new Error('not_authenticated')
+
+  const financeOrigin = resolveFinanceOrigin(config.public.financeOrigin, config.public.cloudbaseEnvId)
+  const ssoUrl = `${financeOrigin || 'https://api.yunle.fun'}/sso-ticket`
+  const response = await $fetch.raw(ssoUrl, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'authorization': `Bearer ${token}`,
+    },
+    body: {
       action: 'issueSsoCode',
       mode: 'redirect',
       ...input,
       codeChallengeMethod: 'S256',
       ...ssoAcquisition(input.clientId, input.returnUrl, input.nonce),
     },
-  }))
-  if (result.ok !== true || typeof result.code !== 'string' || !/^[\w-]{43}$/.test(result.code))
+    ignoreResponseError: true,
+  })
+  const result = readSsoCodeResult(response._data)
+  if (!response.ok || result.ok !== true || typeof result.code !== 'string' || !/^[\w-]{43}$/.test(result.code))
     throw new Error(typeof result.reason === 'string' ? result.reason : 'code_issue_failed')
   return result.code
 }

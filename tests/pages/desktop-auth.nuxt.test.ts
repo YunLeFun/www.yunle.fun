@@ -40,29 +40,19 @@ beforeEach(() => {
 enableAutoUnmount(afterEach)
 afterEach(() => vi.restoreAllMocks())
 
-describe.each(['Bearer', 'CloudBase'] as const)('desktop-auth via %s', (transport) => {
+describe('desktop-auth via Bearer', () => {
   function setupTransport(...results: unknown[]) {
     const http = vi.spyOn($fetch, 'raw').mockRejectedValue(new Error('Unexpected HTTP request'))
-    getSession.mockResolvedValue({ data: { session: { access_token: transport === 'Bearer' ? ' token ' : '  ' } } })
-    for (const result of results) {
-      if (transport === 'Bearer')
-        http.mockResolvedValueOnce(httpResponse(result))
-      else
-        callFunction.mockResolvedValueOnce({ result })
-    }
+    getSession.mockResolvedValue({ data: { session: { access_token: ' token ' } } })
+    for (const result of results)
+      http.mockResolvedValueOnce(httpResponse(result))
     return (...payloads: Record<string, unknown>[]) => {
-      if (transport === 'Bearer') {
-        expect(callFunction).not.toHaveBeenCalled()
-        expect(http.mock.calls).toEqual(payloads.map(body => ['https://api.yunle.fun/desktop-auth', expect.objectContaining({
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'authorization': 'Bearer token' },
-          body,
-        })]))
-      }
-      else {
-        expect(http).not.toHaveBeenCalled()
-        expect(callFunction.mock.calls).toEqual(payloads.map(data => [{ name: 'desktop-auth', data }]))
-      }
+      expect(callFunction).not.toHaveBeenCalled()
+      expect(http.mock.calls).toEqual(payloads.map(body => ['https://api.yunle.fun/desktop-auth', expect.objectContaining({
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'authorization': 'Bearer token' },
+        body,
+      })]))
     }
   }
 
@@ -120,10 +110,9 @@ it('keeps approval available for retry after an HTTP server error', async () => 
   expect(callFunction).not.toHaveBeenCalled()
 })
 
-it('propagates a legacy SDK error with its original code', async () => {
+it('rejects unauthenticated callers without falling back to CloudBase SDK', async () => {
   getSession.mockResolvedValue({ data: { session: null } })
-  const error = Object.assign(new Error('Device revoked'), { code: 'grant_revoked' })
-  callFunction.mockRejectedValueOnce(error)
   const { revoke } = useDesktopDevices()
-  await expect(revoke(device.appId, device.deviceId)).rejects.toBe(error)
+  await expect(revoke(device.appId, device.deviceId)).rejects.toMatchObject({ code: 'login_required' })
+  expect(callFunction).not.toHaveBeenCalled()
 })

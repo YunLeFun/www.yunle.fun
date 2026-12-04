@@ -7,16 +7,14 @@ type DeviceRequest
     | { action: 'revokeDevice', appId: string, deviceId: string }
 
 export function useDesktopAuth() {
-  const { app, auth } = useCloudbase()
+  const { auth } = useCloudbase()
 
   return async function callDesktopAuth<T>(data: DeviceRequest): Promise<T> {
     const credentials = await auth.getSession().catch(() => null)
     const session = credentials?.data?.session
     const token = session && !isAnonymousSession(session) ? session.access_token?.trim() : ''
-    if (!token) {
-      const { result } = await app.callFunction({ name: 'desktop-auth', data })
-      return deviceAuthorizationResult<T>(result)
-    }
+    if (!token)
+      throw deviceAuthorizationHttpError('login_required')
 
     const response = await $fetch.raw<{ code?: unknown }>('https://api.yunle.fun/desktop-auth', {
       method: 'POST',

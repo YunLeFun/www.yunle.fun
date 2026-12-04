@@ -1,5 +1,3 @@
-import { FinanceHttpError } from '~/utils/yunle-finance-http'
-
 export type AccountAccessState
   = | 'active'
     | 'deletion_pending'
@@ -74,13 +72,7 @@ export function useAccountAccess() {
       const response = await callFinance<unknown>(
         { action: 'getAccountAccessStatus' },
         { requiresAuth: true },
-      ).catch(async (err) => {
-        if (err instanceof FinanceHttpError && err.httpStatus === 404 && err.code === 'unsupported_action' && app) {
-          const fallback = await app.callFunction({ name: 'account-api', data: { action: 'getAccountAccessStatus' } })
-          return fallback.result
-        }
-        throw err
-      })
+      )
       access.value = normalizeAccountAccessResponse(response)
       loadedFor.value = userId || loadedFor.value
       loadedAt.value = Date.now()
