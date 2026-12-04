@@ -74,6 +74,7 @@ export interface UsePaymentFlowOptions {
  */
 export function usePaymentFlow(options: UsePaymentFlowOptions) {
   const { app, auth } = useCloudbase()
+  const callFinance = useYunleFinance()
   const routingEnabled = useRuntimeConfig().public.enableWechatCheckoutRouting === true
   let createEpoch = 0
   let activeIntent: Pick<CheckoutIntent, 'key' | 'requestId'> | null = null
@@ -173,8 +174,10 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
       if (!uid)
         throw new Error('无法确认当前支付账号，请重新登录')
       intent = await checkoutIntent(options.pendingKey, uid, orderData, payType, routingEnabled, async (requestId) => {
-        const response = await app.callFunction({ name: 'wxpay-order', data: { ...orderData, action: 'selectOrderWriter', payType, requestId } })
-        return response.result as { writer?: unknown, outTradeNo?: unknown }
+        return await callFinance<{ writer?: unknown, outTradeNo?: unknown }>(
+          { ...orderData, action: 'selectOrderWriter', payType, requestId },
+          { functionName: 'wxpay-order', requiresAuth: true },
+        )
       })
       if (epoch !== createEpoch)
         return
@@ -183,19 +186,18 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
       if (intent?.writer === 'guangzhou' && intent.outTradeNo) {
         writePending({ outTradeNo: intent.outTradeNo, payType, startedAt: Date.now(), meta, intent: { key: intent.key, requestId: intent.requestId }, awaitingPrepay: true })
       }
-      const res = await app.callFunction({
-        name: 'wxpay-order',
-        data: { ...orderData, payType, ...(intent?.writer === 'guangzhou'
+      const result = await callFinance<CreateOrderResult & {
+        status?: string
+        synthetic?: boolean
+      }>(
+        { ...orderData, payType, ...(intent?.writer === 'guangzhou'
           ? { action: 'createDelegatedOrder', requestId: intent.requestId, expectedOrder: intent.outTradeNo }
           : { action: 'createOrder' }) },
-      })
+        { functionName: 'wxpay-order', requiresAuth: true },
+      )
 
       if (epoch !== createEpoch)
         return
-      const result = res.result as CreateOrderResult & {
-        status?: string
-        synthetic?: boolean
-      }
       currentOrder.value = result
 
       if (result.synthetic === true && result.status === 'synthetic') {
@@ -316,11 +318,10 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
       }
 
       try {
-        const res = await app.callFunction({
-          name: 'wxpay-order',
-          data: { action: 'queryOrder', outTradeNo },
-        })
-        const result = res.result as QueryOrderResult
+        const result = await callFinance<QueryOrderResult>(
+          { action: 'queryOrder', outTradeNo },
+          { functionName: 'wxpay-order', requiresAuth: true },
+        )
         if (result.status === 'paid') {
           paidRefreshInFlight = true
           try {

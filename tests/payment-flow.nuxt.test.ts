@@ -33,7 +33,9 @@ const Harness = defineComponent({
 describe('payment flow', () => {
   beforeEach(() => {
     vi.useFakeTimers()
-    useRuntimeConfig().public.enableWechatCheckoutRouting = false
+    const pub = useRuntimeConfig().public
+    pub.financeOrigin = 'sdk'
+    pub.enableWechatCheckoutRouting = false
     localStorage.clear()
     sessionStorage.clear()
     sessionStorage.setItem(PENDING_KEY, JSON.stringify({
@@ -125,6 +127,51 @@ describe('payment flow', () => {
       retry.unmount()
     }
     finally {
+      if (oldLocks)
+        Object.defineProperty(navigator, 'locks', oldLocks)
+      else Reflect.deleteProperty(navigator, 'locks')
+    }
+  })
+
+  it('routes selectOrderWriter, createDelegatedOrder, and queryOrder directly to /wxpay-order over Bearer HTTP', async () => {
+    sessionStorage.clear()
+    const pub = useRuntimeConfig().public
+    pub.financeOrigin = 'https://api.yunle.fun'
+    pub.enableWechatCheckoutRouting = true
+    const oldLocks = Object.getOwnPropertyDescriptor(navigator, 'locks')
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: (_key: string, next: () => unknown) => next() } })
+    h.auth.getSession.mockResolvedValue({
+      data: { session: { access_token: 'pay-jwt', user: { id: 'u-pay', user_metadata: { is_anonymous: false } } } },
+      error: null,
+    })
+    const outTradeNo = `YGZ${'b'.repeat(29)}`
+    const rawFetch = vi.fn().mockImplementation(async (_url: string, init: { body: Record<string, unknown> }) => {
+      if (init.body.action === 'selectOrderWriter')
+        return { ok: true, status: 200, _data: { writer: 'guangzhou', outTradeNo } }
+      if (init.body.action === 'createDelegatedOrder')
+        return { ok: true, status: 200, _data: { outTradeNo, payType: 'native', codeUrl: 'weixin://wxpay/bizpayurl?http' } }
+      if (init.body.action === 'queryOrder')
+        return { ok: true, status: 200, _data: { status: 'paid', transactionId: 'wx-http', paidAt: Date.now() } }
+      throw new Error(`Unexpected action: ${String(init.body.action)}`)
+    })
+    vi.spyOn($fetch, 'raw').mockImplementation(rawFetch as never)
+    try {
+      const wrapper = await mountSuspended(Harness)
+      await wrapper.vm.createPayment({ orderType: 'recharge_coin', appId: 'yunle', coin: 100 })
+      expect(wrapper.vm.phase).toBe('paying')
+      await vi.advanceTimersByTimeAsync(5000)
+      await flushPromises()
+      expect(wrapper.vm.phase).toBe('success')
+      expect(h.app.callFunction).not.toHaveBeenCalled()
+      expect(rawFetch.mock.calls.map(([u, init]) => [u, init.headers.authorization, init.body.action])).toEqual([
+        ['https://api.yunle.fun/wxpay-order', 'Bearer pay-jwt', 'selectOrderWriter'],
+        ['https://api.yunle.fun/wxpay-order', 'Bearer pay-jwt', 'createDelegatedOrder'],
+        ['https://api.yunle.fun/wxpay-order', 'Bearer pay-jwt', 'queryOrder'],
+      ])
+      wrapper.unmount()
+    }
+    finally {
+      vi.restoreAllMocks()
       if (oldLocks)
         Object.defineProperty(navigator, 'locks', oldLocks)
       else Reflect.deleteProperty(navigator, 'locks')

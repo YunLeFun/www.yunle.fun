@@ -1,16 +1,35 @@
 import type { AcquisitionAuthMethod } from '~/utils/acquisition'
 import type { AcquisitionRetryTrigger } from '~/utils/acquisition-retry'
+import type { FinanceHttpFetch } from '~/utils/yunle-finance-http'
 import { isAnonymousSession } from '@yunlefun/sso'
 import { clearPendingAcquisition, readPendingAcquisition, writePendingAcquisition } from '~/utils/acquisition-pending'
 import { createAcquisitionRetry } from '~/utils/acquisition-retry'
 import { clearAcquisitionAttempt, currentAcquisitionAttempt, oauthAcquisitionAttempt, setAcquisitionAuthMethod } from '~/utils/acquisition-storage'
+import { callYunleFinanceTransport, FinanceHttpError, resolveFinanceOrigin } from '~/utils/yunle-finance-http'
 
 export { ACQUISITION_WRITE_TIMEOUT_MS } from '~/utils/acquisition-retry'
 type AcquisitionApp = Pick<ReturnType<typeof useCloudbase>['app'], 'callFunction'>
 type AcquisitionAuth = Pick<ReturnType<typeof useCloudbase>['auth'], 'getSession'>
+export interface UseAuthAcquisitionOptions {
+  financeOrigin?: string
+  cloudbaseEnvId?: string
+  httpFetch?: FinanceHttpFetch
+}
 const recorders = new WeakMap<AcquisitionApp, ReturnType<typeof createAcquisitionRetry>>()
 
-export function useAuthAcquisition(app?: AcquisitionApp, auth?: AcquisitionAuth) {
+function configuredFinanceOrigin(options?: UseAuthAcquisitionOptions): string {
+  if (options?.financeOrigin !== undefined || options?.cloudbaseEnvId !== undefined)
+    return resolveFinanceOrigin(options.financeOrigin, options.cloudbaseEnvId)
+  try {
+    const pub = typeof useRuntimeConfig === 'function' ? useRuntimeConfig().public : undefined
+    return resolveFinanceOrigin(pub?.financeOrigin, pub?.cloudbaseEnvId)
+  }
+  catch {
+    return ''
+  }
+}
+
+export function useAuthAcquisition(app?: AcquisitionApp, auth?: AcquisitionAuth, options?: UseAuthAcquisitionOptions) {
   function recorder() {
     if (!app || !auth)
       return null
@@ -31,8 +50,28 @@ export function useAuthAcquisition(app?: AcquisitionApp, auth?: AcquisitionAuth)
           return session && !isAnonymousSession(session) && typeof session.user?.id === 'string' ? session.user.id : null
         },
         async send(pending) {
-          const response = await app.callFunction({ name: 'account-api', data: { action: 'recordUserAcquisition', expectedUserId: pending.userId, context: pending.context, authMethod: pending.authMethod } })
-          return response.result
+          const origin = configuredFinanceOrigin(options)
+          try {
+            return await callYunleFinanceTransport(
+              { action: 'recordUserAcquisition', expectedUserId: pending.userId, context: pending.context, authMethod: pending.authMethod },
+              { origin, app, auth, httpFetch: options?.httpFetch },
+              { requiresAuth: true },
+            )
+          }
+          catch (err) {
+            if (err instanceof FinanceHttpError) {
+              if (err.data && typeof err.data === 'object' && (err.data as Record<string, unknown>).ok === false)
+                return err.data
+              return {
+                ok: false,
+                code: err.code || 'acquisition_unavailable',
+                error: err.message,
+                statusCode: err.httpStatus,
+                retryable: err.httpStatus === 503 && err.code !== 'acquisition_not_configured' && err.code !== 'acquisition_service_unconfigured',
+              }
+            }
+            throw err
+          }
         },
         // eslint-disable-next-line no-console -- Safe structured outcomes are required for diagnosing delivery.
         log: event => console.info('[acquisition]', event),

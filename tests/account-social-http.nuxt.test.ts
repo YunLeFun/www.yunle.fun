@@ -3,11 +3,14 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, shallowRef } from 'vue'
 import { clearNuxtState, useRuntimeConfig, useState } from '#imports'
+import { useAvatarUpload } from '../app/composables/useAvatarUpload'
 import { useCloudAchievements } from '../app/composables/useCloudAchievements'
+import { useCoin } from '../app/composables/useCoin'
 import { useFeed } from '../app/composables/useFeed'
 import { useFollow } from '../app/composables/useFollow'
 import { useNotifications } from '../app/composables/useNotifications'
 import { useUserProfile } from '../app/composables/useUserProfile'
+import { toPublicAvatarUrl } from '../app/utils/avatar'
 
 const h = vi.hoisted(() => ({
   callFunction: vi.fn(),
@@ -27,6 +30,8 @@ let notifFlow: ReturnType<typeof useNotifications>
 let profileFlow: ReturnType<typeof useUserProfile>
 let feedFlow: ReturnType<typeof useFeed>
 let achievementsFlow: ReturnType<typeof useCloudAchievements>
+let avatarFlow: ReturnType<typeof useAvatarUpload>
+let coinFlow: ReturnType<typeof useCoin>
 
 const Harness = defineComponent({
   setup() {
@@ -35,6 +40,8 @@ const Harness = defineComponent({
     profileFlow = useUserProfile()
     feedFlow = useFeed()
     achievementsFlow = useCloudAchievements()
+    avatarFlow = useAvatarUpload()
+    coinFlow = useCoin()
     return () => null
   },
 })
@@ -253,6 +260,51 @@ describe('account social & inbox HTTP transport path', () => {
       timeout: 15_000,
       retry: 0,
     })
+    expect(h.callFunction).not.toHaveBeenCalled()
+    harness.unmount()
+  })
+
+  it('routes uploadAvatar and reconcileOrders over Bearer HTTP and resolves both new and legacy avatar URLs', async () => {
+    const harness = await mountSuspended(Harness)
+    h.getSession.mockResolvedValue({
+      data: { session: { access_token: 'user-jwt', user: { user_metadata: { is_anonymous: false } } } },
+    })
+    h.rawFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        _data: {
+          fileID: 'https://api.yunle.fun/v1/avatars/0123456789abcdef_1790000000000_12345678.png',
+          cloudPath: 'avatars/0123456789abcdef_1790000000000_12345678.png',
+        },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        _data: { reconciled: 2, paid: 1 },
+      })
+
+    const file = new File([new Uint8Array([0x89, 0x50, 0x4E, 0x47])], 'avatar.png', { type: 'image/png' })
+    const uploaded = await avatarFlow.uploadAvatar(file)
+    expect(uploaded.fileID).toBe('https://api.yunle.fun/v1/avatars/0123456789abcdef_1790000000000_12345678.png')
+    expect(h.rawFetch).toHaveBeenNthCalledWith(1, 'https://api.yunle.fun/account-api', expect.objectContaining({
+      headers: { 'content-type': 'application/json', 'authorization': 'Bearer user-jwt' },
+      body: expect.objectContaining({
+        action: 'uploadAvatar',
+        avatar: expect.objectContaining({ contentType: 'image/png', data: expect.stringMatching(/^data:image\/png;base64,/) }),
+      }),
+    }))
+
+    await expect(coinFlow.reconcileOrders()).resolves.toEqual({ reconciled: 2, paid: 1 })
+    expect(h.rawFetch).toHaveBeenNthCalledWith(2, 'https://api.yunle.fun/wxpay-order', expect.objectContaining({
+      headers: { 'content-type': 'application/json', 'authorization': 'Bearer user-jwt' },
+      body: { action: 'reconcileOrders' },
+    }))
+
+    expect(toPublicAvatarUrl(uploaded.fileID, 'yunlefun-8g7ybcxc7345c490', 'https://7975-yunlefun-8g7ybcxc7345c490-1325586649.tcb.qcloud.la'))
+      .toBe(uploaded.fileID)
+    expect(toPublicAvatarUrl('cloud://yunlefun-8g7ybcxc7345c490.7975-yunlefun-8g7ybcxc7345c490-1325586649/avatars/old.png', 'yunlefun-8g7ybcxc7345c490', 'https://7975-yunlefun-8g7ybcxc7345c490-1325586649.tcb.qcloud.la'))
+      .toBe('https://7975-yunlefun-8g7ybcxc7345c490-1325586649.tcb.qcloud.la/avatars/old.png')
     expect(h.callFunction).not.toHaveBeenCalled()
     harness.unmount()
   })

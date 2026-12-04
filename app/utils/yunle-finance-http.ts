@@ -10,13 +10,16 @@ export interface FinanceCallOptions {
 export class FinanceHttpError extends Error {
   code?: string
   httpStatus: number
+  data?: unknown
 
-  constructor(message: string, httpStatus: number, code?: string) {
+  constructor(message: string, httpStatus: number, code?: string, data?: unknown) {
     super(message)
     this.name = 'FinanceHttpError'
     this.httpStatus = httpStatus
     if (code)
       this.code = code
+    if (data !== undefined)
+      this.data = data
   }
 }
 
@@ -124,7 +127,7 @@ export async function callYunleFinanceTransport<T = unknown>(
       : null
     const message = typeof errBody?.error === 'string' && errBody.error ? errBody.error : '请求失败'
     const code = typeof errBody?.code === 'string' && errBody.code ? errBody.code : undefined
-    throw new FinanceHttpError(message, response.status, code)
+    throw new FinanceHttpError(message, response.status, code, response._data)
   }
   return response._data as T
 }

@@ -26,25 +26,26 @@ function isAvatarUploadResult(value: unknown): value is AvatarUploadResult {
 
 export function useAvatarUpload() {
   const { app } = useCloudbase()
+  const callFinance = useYunleFinance()
 
   async function uploadAvatar(file: File): Promise<AvatarUploadResult> {
     if (!app)
       throw new Error('头像上传服务不可用')
 
     const data = await readFileAsDataUrl(file)
-    const res = await app.callFunction({
-      name: 'account-api',
-      data: {
+    const result = await callFinance<unknown>(
+      {
         action: 'uploadAvatar',
         avatar: {
           contentType: file.type || 'image/jpeg',
           data,
         },
       },
-    })
-    if (!isAvatarUploadResult(res.result))
+      { requiresAuth: true },
+    )
+    if (!isAvatarUploadResult(result))
       throw new Error('头像上传失败')
-    return res.result
+    return result
   }
 
   return { uploadAvatar }

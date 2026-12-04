@@ -261,4 +261,37 @@ describe('callYunleFinanceTransport', () => {
     expect(resolveFinanceOrigin('https://staging-api.yunle.fun', 'yunlefun-dev-0ge03bdod37093d1')).toBe('https://staging-api.yunle.fun')
     expect(resolveFinanceOrigin('sdk', 'yunlefun-8g7ybcxc7345c490')).toBe('')
   })
+
+  it('routes wxpay-order calls to /wxpay-order and exposes response payload on FinanceHttpError.data', async () => {
+    const httpFetch = vi.fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, _data: { reconciled: 1, paid: 1 } })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        _data: { ok: false, code: 'acquisition_account_changed', error: '登录账号已变化', statusCode: 409, retryable: false },
+      })
+    const deps = {
+      origin: 'https://api.yunle.fun',
+      app: null,
+      auth: {
+        getSession: vi.fn().mockResolvedValue({
+          data: { session: { access_token: 'wx-jwt', user: { is_anonymous: false } } },
+        }),
+      },
+      httpFetch,
+    }
+
+    await expect(callYunleFinanceTransport({ action: 'reconcileOrders' }, deps, { functionName: 'wxpay-order', requiresAuth: true })).resolves.toEqual({ reconciled: 1, paid: 1 })
+    expect(httpFetch).toHaveBeenCalledWith('https://api.yunle.fun/wxpay-order', expect.objectContaining({
+      headers: { 'content-type': 'application/json', 'authorization': 'Bearer wx-jwt' },
+      body: { action: 'reconcileOrders' },
+    }))
+
+    await expect(callYunleFinanceTransport({ action: 'recordUserAcquisition' }, deps, { requiresAuth: true })).rejects.toMatchObject({
+      name: 'FinanceHttpError',
+      httpStatus: 409,
+      code: 'acquisition_account_changed',
+      data: { ok: false, code: 'acquisition_account_changed', error: '登录账号已变化', statusCode: 409, retryable: false },
+    })
+  })
 })

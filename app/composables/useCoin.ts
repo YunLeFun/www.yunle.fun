@@ -135,11 +135,10 @@ export function useCoin() {
     if (!user.value || !app)
       return { reconciled: 0, paid: 0 }
     try {
-      const res = await app.callFunction({
-        name: 'wxpay-order',
-        data: { action: 'reconcileOrders' },
-      })
-      return res.result as { reconciled: number, paid: number }
+      return await callFinance<{ reconciled: number, paid: number }>(
+        { action: 'reconcileOrders' },
+        { functionName: 'wxpay-order', requiresAuth: true },
+      )
     }
     catch (err) {
       console.warn('[useCoin] reconcile failed:', err)
