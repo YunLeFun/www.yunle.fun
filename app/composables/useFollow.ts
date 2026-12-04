@@ -9,13 +9,12 @@ const EMPTY_RELATION: FollowRelation = { isFollowing: false, isFollowedBy: false
  * - 单向关注（微博 / B 站式），跨站平台级（uid 维度，与云币 / 会员一致）
  */
 export function useFollow() {
-  const { app } = useCloudbase()
   const callFinance = useYunleFinance()
   const { user } = useTcbAuth()
 
   /** 读取我与某用户的关系（公开；未登录均为 false） */
   async function getRelation(targetId: string): Promise<FollowRelation> {
-    if (!app || !targetId)
+    if (import.meta.server || !targetId)
       return { ...EMPTY_RELATION }
     try {
       const result = await callFinance<FollowRelation | null>(
@@ -32,7 +31,7 @@ export function useFollow() {
 
   /** 关注（需登录，幂等）。失败抛错。 */
   async function follow(targetId: string): Promise<FollowResult> {
-    if (!user.value || !app)
+    if (!user.value || import.meta.server)
       throw new Error('请先登录')
     return await callFinance<FollowResult>(
       { action: 'followUser', targetId },
@@ -42,7 +41,7 @@ export function useFollow() {
 
   /** 取关（需登录，幂等）。失败抛错。 */
   async function unfollow(targetId: string): Promise<FollowResult> {
-    if (!user.value || !app)
+    if (!user.value || import.meta.server)
       throw new Error('请先登录')
     return await callFinance<FollowResult>(
       { action: 'unfollowUser', targetId },
@@ -57,7 +56,7 @@ export function useFollow() {
     params: { skip?: number, limit?: number } = {},
   ): Promise<FollowListResult> {
     const empty: FollowListResult = { items: [], nextSkip: null }
-    if (!app || !userId)
+    if (import.meta.server || !userId)
       return empty
     try {
       const result = await callFinance<FollowListResult | null>(

@@ -15,7 +15,12 @@ const h = vi.hoisted(() => ({ callFunction: vi.fn(), refreshCoin: vi.fn(), toast
 const publicRead = vi.fn()
 registerEndpoint('/api/profile', { method: 'GET', handler: event => publicRead(getQuery(event)) })
 const user = shallowRef<User | null>(null)
-mockNuxtImport('useCloudbase', () => () => ({ app: { callFunction: h.callFunction } }))
+mockNuxtImport('useYunleAuthClient', () => () => ({
+  getSession: async () => ({
+    data: { session: user.value ? { access_token: 'user-jwt', user: { id: user.value.id } } : null },
+    error: null,
+  }),
+}))
 mockNuxtImport('useTcbAuth', () => () => ({ user }))
 mockNuxtImport('useCoin', () => () => ({ refresh: h.refreshCoin }))
 mockNuxtImport('useAppToast', () => () => ({ add: h.toast }))
@@ -42,6 +47,10 @@ describe('test-account session feature restrictions', () => {
     h.callFunction.mockReset()
     h.refreshCoin.mockReset()
     h.toast.mockReset()
+    vi.spyOn($fetch, 'raw').mockImplementation((async (_url: string, init: { body: Record<string, unknown> }) => {
+      const res = await h.callFunction({ name: 'account-api', data: init.body })
+      return { ok: true, status: 200, _data: res?.result }
+    }) as never)
     vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
   afterEach(() => vi.restoreAllMocks())
@@ -97,6 +106,7 @@ describe('test-account session feature restrictions', () => {
     let complete!: (value: unknown) => void
     h.callFunction.mockImplementationOnce(() => new Promise(resolve => complete = resolve))
     const pending = signIn.fetchStatus()
+    await vi.waitFor(() => expect(complete).toBeTypeOf('function'))
     user.value = regularUser('user-2')
     complete(restricted)
     await pending
@@ -153,6 +163,7 @@ describe('test-account session feature restrictions', () => {
     let complete!: (value: unknown) => void
     h.callFunction.mockImplementationOnce(() => new Promise(resolve => complete = resolve))
     const pending = profile.upsertMyProfile({ nickname: 'test' })
+    await vi.waitFor(() => expect(complete).toBeTypeOf('function'))
     useState<User | null>('auth_user').value = regularUser('user-2')
     complete(restricted)
     expect(await pending).toBeNull()

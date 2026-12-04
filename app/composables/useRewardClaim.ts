@@ -18,14 +18,13 @@ async function publicTokenDigest(token: string) {
 }
 
 export function useRewardClaim() {
-  const { app } = useCloudbase()
   const callFinance = useYunleFinance()
   const coin = useCoin()
   const loading = ref(false)
   const claiming = ref(false)
 
   async function inspect(token: string): Promise<RewardClaimCampaignView> {
-    if (!app)
+    if (import.meta.server)
       throw new Error('领取服务暂不可用')
     loading.value = true
     try {
@@ -40,7 +39,7 @@ export function useRewardClaim() {
   }
 
   async function claim(token: string): Promise<RewardClaimResult> {
-    if (!app)
+    if (import.meta.server)
       throw new Error('领取服务暂不可用')
     claiming.value = true
     try {

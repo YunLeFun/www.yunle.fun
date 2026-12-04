@@ -5,7 +5,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useApps } from '../app/composables/useApps'
 
 const { requestFetch, currentUser } = vi.hoisted(() => ({ requestFetch: vi.fn(), currentUser: { value: null as { id: string, login: string } | null } }))
-mockNuxtImport('useCloudbase', () => () => ({ app: null, auth: { getSession: async () => ({ data: { session: { access_token: 'test-owner-token' } } }) } }))
+mockNuxtImport('useYunleAuthClient', () => () => ({
+  getSession: async () => ({
+    data: { session: { access_token: 'test-owner-token', refresh_token: '', expires_at: Date.now() + 60_000, user: { id: 'alice-id' } } },
+    error: null,
+  }),
+}))
 mockNuxtImport('useTcbAuth', () => () => ({ user: currentUser }))
 mockNuxtImport('useRequestFetch', () => () => requestFetch)
 function app(ownerLogin: string, isPublic = true): AppRecord {

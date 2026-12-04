@@ -1,4 +1,3 @@
-import { isAnonymousSession } from '@yunlefun/sso'
 import { deviceAuthorizationHttpError, deviceAuthorizationResult } from '~/utils/device-authorization'
 
 type DeviceRequest
@@ -7,12 +6,11 @@ type DeviceRequest
     | { action: 'revokeDevice', appId: string, deviceId: string }
 
 export function useDesktopAuth() {
-  const { auth } = useCloudbase()
+  const auth = useYunleAuthClient()
 
   return async function callDesktopAuth<T>(data: DeviceRequest): Promise<T> {
     const credentials = await auth.getSession().catch(() => null)
-    const session = credentials?.data?.session
-    const token = session && !isAnonymousSession(session) ? session.access_token?.trim() : ''
+    const token = credentials?.data?.session?.access_token?.trim() || ''
     if (!token)
       throw deviceAuthorizationHttpError('login_required')
 

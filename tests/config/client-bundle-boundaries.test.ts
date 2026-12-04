@@ -5,18 +5,17 @@ function source(path: string) {
   return readFile(new URL(`../../${path}`, import.meta.url), 'utf8')
 }
 
-// CloudBase SDK（~800KB）与 MDC 解析器（~550KB）一旦被入口或公开页面静态引用，
-// 就会进入每个匿名访客的首屏 JS。这些模块只能通过 `await import()` 按需加载。
+// 按需模块只能通过 `await import()` 加载，避免进入每个匿名访客的首屏 JS。
 describe('client bundle boundaries', () => {
-  it('keeps the CloudBase SDK out of the entry chunk', async () => {
+  it('keeps the acquisition client out of the entry chunk', async () => {
     const plugin = await source('app/plugins/acquisition.client.ts')
 
-    expect(plugin).not.toMatch(/^import .* from ['"]~\/composables\/(?:useCloudbase|auth\/useAcquisition)['"]/m)
-    expect(plugin).toContain('import(\'~/composables/useCloudbase\')')
+    expect(plugin).not.toMatch(/^import .* from ['"]~\/composables\/(?:useYunleAuthClient|auth\/useAcquisition)['"]/m)
+    expect(plugin).toContain('import(\'~/composables/useYunleAuthClient\')')
     expect(plugin).toContain('import(\'~/composables/auth/useAcquisition\')')
   })
 
-  it('lets the public app atlas render without the CloudBase SDK', async () => {
+  it('lets the public app atlas render without heavy app catalog state', async () => {
     const page = await source('app/pages/explore.vue')
 
     expect(page).not.toMatch(/^import .* from ['"]~\/composables\/auth\//m)

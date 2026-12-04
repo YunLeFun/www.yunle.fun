@@ -1,0 +1,116 @@
+import { Buffer } from 'node:buffer'
+import { createHash } from 'node:crypto'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  buildOidcAuthorizeUrl,
+  buildOidcLogoutUrl,
+  consumeOidcFlowState,
+  decodeJwtExpMs,
+  derivePkceChallenge,
+  generatePkceVerifier,
+  isPlaceholderAuthEmail,
+  saveOidcFlowState,
+} from '~/utils/yunle-oidc'
+
+function createMemoryStorage() {
+  const map = new Map<string, string>()
+  return {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      map.set(key, value)
+    },
+    removeItem: (key: string) => {
+      map.delete(key)
+    },
+  }
+}
+
+function makeJwt(payload: Record<string, unknown>): string {
+  const header = Buffer.from(JSON.stringify({ alg: 'EdDSA', typ: 'at+jwt' })).toString('base64url')
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url')
+  return `${header}.${body}.signature`
+}
+
+describe('yunle-oidc client utilities', () => {
+  it('derives an RFC 7636 S256 PKCE code challenge without padding', async () => {
+    const verifier = generatePkceVerifier()
+    const challenge = await derivePkceChallenge(verifier)
+    const expected = createHash('sha256').update(verifier).digest('base64url')
+
+    expect(verifier).toMatch(/^[\w-]{43}$/)
+    expect(challenge).toBe(expected)
+    expect(challenge).not.toContain('=')
+  })
+
+  it('stores OIDC flow state, enforces single-use consumption, and drops expired entries', () => {
+    const storage = createMemoryStorage()
+    const now = 1_700_000_000_000
+    vi.spyOn(Date, 'now').mockReturnValue(now)
+
+    saveOidcFlowState({
+      state: 'state-fresh',
+      verifier: 'verifier-fresh',
+      redirect: '/wallet',
+      createdAt: now,
+    }, storage)
+    saveOidcFlowState({
+      state: 'state-stale',
+      verifier: 'verifier-stale',
+      redirect: '/profile',
+      createdAt: now - 11 * 60_000,
+    }, storage)
+
+    expect(consumeOidcFlowState('state-stale', storage)).toBeNull()
+    expect(consumeOidcFlowState('state-unknown', storage)).toBeNull()
+    expect(consumeOidcFlowState('state-fresh', storage)).toEqual({
+      state: 'state-fresh',
+      verifier: 'verifier-fresh',
+      redirect: '/wallet',
+      createdAt: now,
+    })
+    // Single-use: second consume returns null
+    expect(consumeOidcFlowState('state-fresh', storage)).toBeNull()
+    vi.restoreAllMocks()
+  })
+
+  it('builds valid OIDC authorize and logout URLs targeting auth.yunle.fun', () => {
+    const authorize = new URL(buildOidcAuthorizeUrl({
+      authOrigin: 'https://auth.yunle.fun/',
+      clientId: 'www-web',
+      redirectUri: 'https://www.yunle.fun/auth/callback',
+      resource: 'https://api.yunle.fun',
+      state: 'state-1',
+      codeChallenge: 'challenge-1',
+    }))
+
+    expect(authorize.origin).toBe('https://auth.yunle.fun')
+    expect(authorize.pathname).toBe('/api/auth/oauth2/authorize')
+    expect(authorize.searchParams.get('client_id')).toBe('www-web')
+    expect(authorize.searchParams.get('redirect_uri')).toBe('https://www.yunle.fun/auth/callback')
+    expect(authorize.searchParams.get('response_type')).toBe('code')
+    expect(authorize.searchParams.get('resource')).toBe('https://api.yunle.fun')
+    expect(authorize.searchParams.get('code_challenge')).toBe('challenge-1')
+    expect(authorize.searchParams.get('code_challenge_method')).toBe('S256')
+    expect(authorize.searchParams.get('scope')).toBe('openid profile email offline_access')
+
+    const logout = new URL(buildOidcLogoutUrl({
+      authOrigin: 'https://auth.yunle.fun/',
+      clientId: 'www-web',
+      postLogoutRedirectUri: 'https://www.yunle.fun/login',
+    }))
+    expect(logout.pathname).toBe('/logout')
+    expect(logout.searchParams.get('client_id')).toBe('www-web')
+    expect(logout.searchParams.get('post_logout_redirect_uri')).toBe('https://www.yunle.fun/login')
+  })
+
+  it('identifies synthetic placeholder emails and decodes JWT exp timestamps in ms', () => {
+    expect(isPlaceholderAuthEmail('phone_138@auth.invalid')).toBe(true)
+    expect(isPlaceholderAuthEmail('13800138000@PHONE.AUTH.INVALID')).toBe(true)
+    expect(isPlaceholderAuthEmail('me@yunyoujun.cn')).toBe(false)
+    expect(isPlaceholderAuthEmail(null)).toBe(false)
+
+    const token = makeJwt({ sub: 'u1', exp: 1_800_000_000 })
+    expect(decodeJwtExpMs(token)).toBe(1_800_000_000_000)
+    expect(decodeJwtExpMs('invalid.jwt')).toBeNull()
+  })
+})

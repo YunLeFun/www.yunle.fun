@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { UpdateUserReq } from '@cloudbase/js-sdk/auth'
 import {
   ArrowRightIcon,
   AtSignIcon,
@@ -65,6 +64,7 @@ const emit = defineEmits<{
 }>()
 
 const { user, fetchUser, setUsername } = useTcbAuth()
+const { upsertMyProfile } = useUserProfile()
 const { uploadAvatar } = useAvatarUpload()
 const toast = useAppToast()
 
@@ -278,31 +278,31 @@ async function save() {
 
   try {
     saving.value = true
-    const { auth } = useCloudbase()
-    const updateData: UpdateUserReq = {}
+    const profileUpdate: {
+      nickname?: string
+      avatar?: string | null
+      description?: string
+    } = {}
 
     if (normalizedNickname.value !== (user.value?.nickname || '')) {
-      updateData.nickname = normalizedNickname.value
+      profileUpdate.nickname = normalizedNickname.value
     }
     if (form.avatar !== (user.value?.avatar || '')) {
-      updateData.avatar_url = form.avatar
+      profileUpdate.avatar = form.avatar || null
     }
     if (form.description !== (user.value?.description || '')) {
-      (updateData as Record<string, unknown>).description = form.description
-    }
-    if (form.gender !== (user.value?.gender || '')) {
-      (updateData as Record<string, unknown>).gender = form.gender || undefined
+      profileUpdate.description = form.description
     }
 
-    if (Object.keys(updateData).length === 0) {
+    if (Object.keys(profileUpdate).length === 0) {
       editing.value = false
       emit('editFinished')
       return
     }
 
-    const { error: updateError } = await auth.updateUser(updateData)
-    if (updateError)
-      throw updateError
+    const synced = await upsertMyProfile(profileUpdate)
+    if (!synced)
+      throw new Error('个人资料保存失败，请稍后重试')
 
     await fetchUser()
     editing.value = false

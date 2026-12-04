@@ -7,7 +7,7 @@ import { usePublicApps } from './usePublicApps'
  * 读取和下架统一走应用平台服务端；创建编辑由应用平台承载。
  */
 export function useApps() {
-  const { auth } = useCloudbase()
+  const auth = useYunleAuthClient()
   const { user } = useTcbAuth()
   const requestFetch = useRequestFetch()
   const { getOfficialApps } = usePublicApps()

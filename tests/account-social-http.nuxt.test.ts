@@ -13,15 +13,13 @@ import { useUserProfile } from '../app/composables/useUserProfile'
 import { toPublicAvatarUrl } from '../app/utils/avatar'
 
 const h = vi.hoisted(() => ({
-  callFunction: vi.fn(),
   getSession: vi.fn(),
   rawFetch: vi.fn(),
 }))
 const user = shallowRef<{ id: string } | null>(null)
 
-mockNuxtImport('useCloudbase', () => () => ({
-  app: { callFunction: h.callFunction },
-  auth: { getSession: h.getSession },
+mockNuxtImport('useYunleAuthClient', () => () => ({
+  getSession: h.getSession,
 }))
 mockNuxtImport('useTcbAuth', () => () => ({ user }))
 
@@ -54,7 +52,6 @@ describe('account social & inbox HTTP transport path', () => {
     pub.cloudbaseEnvId = 'test-tenant-env'
     user.value = { id: 'user-1' }
     useState<{ id: string } | null>('auth_user').value = { id: 'user-1' }
-    h.callFunction.mockReset()
     h.getSession.mockReset()
     h.rawFetch.mockReset()
     vi.spyOn($fetch, 'raw').mockImplementation(h.rawFetch)
@@ -126,7 +123,6 @@ describe('account social & inbox HTTP transport path', () => {
       timeout: 15_000,
       retry: 0,
     })
-    expect(h.callFunction).not.toHaveBeenCalled()
     harness.unmount()
   })
 
@@ -169,7 +165,6 @@ describe('account social & inbox HTTP transport path', () => {
       retry: 0,
     })
     expect(notifFlow.restricted.value).toBe(true)
-    expect(h.callFunction).not.toHaveBeenCalled()
     harness.unmount()
   })
 
@@ -205,7 +200,6 @@ describe('account social & inbox HTTP transport path', () => {
       _data: { userId: 'user-1', nickname: '测试昵称' },
     })
     await expect(pendingWrite).resolves.toBeNull()
-    expect(h.callFunction).not.toHaveBeenCalled()
     harness.unmount()
   })
 
@@ -260,7 +254,6 @@ describe('account social & inbox HTTP transport path', () => {
       timeout: 15_000,
       retry: 0,
     })
-    expect(h.callFunction).not.toHaveBeenCalled()
     harness.unmount()
   })
 
@@ -305,7 +298,6 @@ describe('account social & inbox HTTP transport path', () => {
       .toBe(uploaded.fileID)
     expect(toPublicAvatarUrl('cloud://yunlefun-8g7ybcxc7345c490.7975-yunlefun-8g7ybcxc7345c490-1325586649/avatars/old.png', 'yunlefun-8g7ybcxc7345c490', 'https://7975-yunlefun-8g7ybcxc7345c490-1325586649.tcb.qcloud.la'))
       .toBe('https://7975-yunlefun-8g7ybcxc7345c490-1325586649.tcb.qcloud.la/avatars/old.png')
-    expect(h.callFunction).not.toHaveBeenCalled()
     harness.unmount()
   })
 })

@@ -6,13 +6,10 @@ import { ref } from 'vue'
 import { useDesktopDevices } from '../../app/composables/useDesktopDevices'
 import LinkPage from '../../app/pages/link.vue'
 
-const { callFunction, getSession } = vi.hoisted(() => ({
-  callFunction: vi.fn(),
+const { getSession } = vi.hoisted(() => ({
   getSession: vi.fn(),
 }))
-vi.mock('../../app/composables/useCloudbase', () => ({
-  useCloudbase: () => ({ app: { callFunction }, auth: { getSession } }),
-}))
+mockNuxtImport('useYunleAuthClient', () => () => ({ getSession }))
 mockNuxtImport('useTcbAuth', () => () => ({ user: ref({ id: 'user-1' }) }))
 
 const userCode = 'ABCD-1234'
@@ -34,7 +31,6 @@ async function mountLink() {
 }
 
 beforeEach(() => {
-  callFunction.mockReset()
   getSession.mockReset()
 })
 enableAutoUnmount(afterEach)
@@ -47,7 +43,6 @@ describe('desktop-auth via Bearer', () => {
     for (const result of results)
       http.mockResolvedValueOnce(httpResponse(result))
     return (...payloads: Record<string, unknown>[]) => {
-      expect(callFunction).not.toHaveBeenCalled()
       expect(http.mock.calls).toEqual(payloads.map(body => ['https://api.yunle.fun/desktop-auth', expect.objectContaining({
         method: 'POST',
         headers: { 'content-type': 'application/json', 'authorization': 'Bearer token' },
@@ -95,7 +90,6 @@ it.each([
   vi.spyOn($fetch, 'raw').mockResolvedValueOnce(httpResponse(body, 401))
   const { revoke } = useDesktopDevices()
   await expect(revoke(device.appId, device.deviceId)).rejects.toMatchObject({ code: 'login_required' })
-  expect(callFunction).not.toHaveBeenCalled()
 })
 
 it('keeps approval available for retry after an HTTP server error', async () => {
@@ -107,12 +101,10 @@ it('keeps approval available for retry after an HTTP server error', async () => 
   await page.findAll('button').find(button => button.text() === '授权')!.trigger('click')
   await flushPromises()
   expect(page.text()).toContain('授权 云乐坊')
-  expect(callFunction).not.toHaveBeenCalled()
 })
 
 it('rejects unauthenticated callers without falling back to CloudBase SDK', async () => {
   getSession.mockResolvedValue({ data: { session: null } })
   const { revoke } = useDesktopDevices()
   await expect(revoke(device.appId, device.deviceId)).rejects.toMatchObject({ code: 'login_required' })
-  expect(callFunction).not.toHaveBeenCalled()
 })

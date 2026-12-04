@@ -10,7 +10,12 @@ import { useNotifications } from '../app/composables/useNotifications'
 
 const h = vi.hoisted(() => ({ callFunction: vi.fn() }))
 const user = shallowRef<{ id: string } | null>(null)
-mockNuxtImport('useCloudbase', () => () => ({ app: { callFunction: h.callFunction } }))
+mockNuxtImport('useYunleAuthClient', () => () => ({
+  getSession: async () => ({
+    data: { session: user.value ? { access_token: 'user-jwt', user: { id: user.value.id } } : null },
+    error: null,
+  }),
+}))
 mockNuxtImport('useTcbAuth', () => () => ({ user }))
 let flow: ReturnType<typeof useNotifications>
 const Harness = defineComponent({
@@ -27,6 +32,10 @@ describe('notification capability restrictions', () => {
     clearNuxtState()
     user.value = { id: 'user-1' }
     h.callFunction.mockReset()
+    vi.spyOn($fetch, 'raw').mockImplementation((async (_url: string, init: { body: Record<string, unknown> }) => {
+      const res = await h.callFunction({ name: 'account-api', data: init.body })
+      return { ok: true, status: 200, _data: res?.result }
+    }) as never)
     vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
   afterEach(() => vi.restoreAllMocks())
@@ -126,6 +135,7 @@ describe('notification capability restrictions', () => {
     let complete!: (value: unknown) => void
     h.callFunction.mockImplementationOnce(() => new Promise(resolve => complete = resolve))
     const pending = flow.refreshUnread()
+    await vi.waitFor(() => expect(complete).toBeTypeOf('function'))
     user.value = { id: 'user-2' }
     complete(restriction)
     await pending

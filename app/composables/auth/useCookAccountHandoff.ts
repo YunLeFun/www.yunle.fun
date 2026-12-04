@@ -1,5 +1,4 @@
 import type { CookHandoffReply } from '~~/shared/utils/cook-web-handoff'
-import { isAnonymousSession } from '@yunlefun/sso'
 import { useTcbAuthSession } from './useAuthSession'
 import { useServerSession } from './useServerSession'
 
@@ -8,7 +7,7 @@ const TOKEN = /^[\w-]{43}$/
 type ViewState = 'opening' | 'switch' | 'switching' | 'cancelled' | 'failed'
 
 export function useCookAccountHandoff() {
-  const { auth } = useCloudbase()
+  const auth = useYunleAuthClient()
   const { user, checkAuthStatus } = useTcbAuthSession()
   const { bootstrapFromCookie } = useServerSession()
   const config = useRuntimeConfig()
@@ -20,17 +19,12 @@ export function useCookAccountHandoff() {
   let destination = '/settings?tab=account'
 
   async function browserAccessToken() {
-    let { data, error } = await auth.getSession()
-    // The SDK can discard an expired refresh token and still report that first
-    // read as an error. Re-read so an unknown identity is never treated as absent.
-    if (error && !abort.signal.aborted)
-      ({ data, error } = await auth.getSession())
-    // The SDK returns this exact error when there are no local credentials.
+    const { data, error } = await auth.getSession()
     if (!data?.session && error?.code === 'unauthenticated' && error.message === 'credentials not found')
       return ''
     if (error)
       throw new Error('Could not check the browser session')
-    return data?.session && !isAnonymousSession(data.session) ? data.session.access_token : ''
+    return data?.session?.access_token || ''
   }
 
   async function complete(confirmed: string) {
@@ -62,17 +56,11 @@ export function useCookAccountHandoff() {
 
         const subject = reply.subject
         if (reply.state === 'issued') {
-          // Recheck after the request so a concurrent tab switch isn't silently overwritten.
           if (await browserAccessToken() !== accessToken || abort.signal.aborted)
             break
-          let ticket: string | undefined = reply.ticket
-          await auth.signInWithCustomTicket(async () => {
-            if (!ticket)
-              throw new Error('Account handoff ticket already used')
-            const value = ticket
-            ticket = undefined
-            return value
-          })
+          // CloudBase custom-ticket login has been replaced by auth.yunle.fun OIDC.
+          await auth.startLogin({ redirect: destination, prompt: 'login' })
+          return
         }
         await checkAuthStatus()
         if (abort.signal.aborted)

@@ -7,7 +7,12 @@ import WalletAiPointExchange from '../app/components/wallet/WalletAiPointExchang
 import { useAiPointExchange } from '../app/composables/useAiPointExchange'
 
 const h = vi.hoisted(() => ({ state: {} as Record<string, any> }))
-mockNuxtImport('useCloudbase', () => () => ({ app: { callFunction: h.state.callFunction } }))
+mockNuxtImport('useYunleAuthClient', () => () => ({
+  getSession: async () => ({
+    data: { session: h.state.user?.value ? { access_token: 'user-jwt', user: { id: h.state.user.value.id } } : null },
+    error: null,
+  }),
+}))
 mockNuxtImport('useTcbAuth', () => () => ({ user: h.state.user }))
 mockNuxtImport('useCoin', () => () => ({
   refresh: h.state.refreshCoin,
@@ -30,8 +35,15 @@ describe('aI exchange request lifecycle', () => {
     h.state.user = ref({ id: 'user-1' })
     h.state.callFunction = vi.fn()
     h.state.refreshCoin = vi.fn()
+    vi.spyOn($fetch, 'raw').mockImplementation((async (_url: string, init: { body: Record<string, unknown> }) => {
+      const res = await h.state.callFunction({ name: 'account-api', data: init.body })
+      return { ok: true, status: 200, _data: res?.result }
+    }) as never)
   })
-  afterEach(() => sessionStorage.clear())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    sessionStorage.clear()
+  })
 
   it('separates a test-account restriction from a temporary policy failure', async () => {
     const wrapper = await mountSuspended(Harness)
@@ -92,6 +104,7 @@ describe('aI exchange request lifecycle', () => {
     let complete!: (value: unknown) => void
     h.state.callFunction.mockImplementation(() => new Promise(resolve => complete = resolve))
     const refresh = h.state.flow.refresh()
+    await vi.waitFor(() => expect(complete).toBeTypeOf('function'))
     h.state.user.value = { id: 'user-2' }
     complete({ result: { ok: false, code: 'synthetic_action_forbidden' } })
     await refresh
@@ -148,6 +161,7 @@ describe('aI exchange request lifecycle', () => {
     let complete!: (value: unknown) => void
     h.state.callFunction.mockImplementation(() => new Promise(resolve => complete = resolve))
     const first = h.state.flow.exchange(10, 10)
+    await vi.waitFor(() => expect(complete).toBeTypeOf('function'))
     h.state.user.value = { id: 'user-2' }
     complete({ result })
     expect(await first).toBeNull()

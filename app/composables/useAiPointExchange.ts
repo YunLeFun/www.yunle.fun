@@ -10,7 +10,6 @@ interface ExchangeIntent {
 }
 
 export function useAiPointExchange() {
-  const { app } = useCloudbase()
   const callFinance = useYunleFinance()
   const { user } = useTcbAuth()
   const coin = useCoin()
@@ -27,7 +26,7 @@ export function useAiPointExchange() {
   let epoch = 0
 
   async function refresh() {
-    if (!user.value || !app)
+    if (!user.value || import.meta.server)
       return
     const requestEpoch = ++epoch
     const userId = user.value.id
@@ -63,7 +62,7 @@ export function useAiPointExchange() {
   }
 
   async function exchange(coinAmount: number, pointsPerCoin: number): Promise<AiPointExchangeResult | null> {
-    if (submitting.value || restricted.value || !app || !user.value)
+    if (submitting.value || restricted.value || import.meta.server || !user.value)
       return null
     const userId = user.value.id
     const intent = pending.value ?? { userId, coinAmount, pointsPerCoin, idempotencyKey: crypto.randomUUID() }

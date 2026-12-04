@@ -10,7 +10,6 @@ import { isTestAccountFeatureRestriction } from '~/utils/account-feature-restric
  *   （Auth 资料前端只能取自己，故落一张公开资料表）
  */
 export function useUserProfile() {
-  const { app } = useCloudbase()
   const callFinance = useYunleFinance()
   // Read shared auth state directly: useTcbAuth itself depends on this composable.
   const user = useState<User | null>('auth_user', () => null)
@@ -31,7 +30,7 @@ export function useUserProfile() {
 
   /** 同步本人公开资料（需登录；计数字段由服务端忽略），失败返回 null 不抛错 */
   async function upsertMyProfile(profile: MyProfileInput): Promise<UserProfile | null> {
-    if (!app || syncRestricted.value)
+    if (import.meta.server || syncRestricted.value)
       return null
     const uid = user.value?.id
     try {

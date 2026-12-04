@@ -1,7 +1,7 @@
 /**
- * 双层会话 · 清 cookie（Phase 1，见 docs/cookie-session-migration.md）
+ * 双层会话 · 清 cookie
  *
- * 清除持久会话 cookie。客户端另需 CloudBase SDK signOut（清内存 token）。
+ * 清除持久会话 httpOnly cookie。客户端另行清理内存令牌并跳转 YunLeFun ID /logout。
  */
 export default defineEventHandler(async (event) => {
   disableSessionResponseCaching(event)

@@ -73,7 +73,7 @@ export interface UsePaymentFlowOptions {
  * 以及中断恢复。会员订阅、云币充值等业务复用同一份逻辑，只需传入各自的下单 data 与恢复 meta。
  */
 export function usePaymentFlow(options: UsePaymentFlowOptions) {
-  const { app, auth } = useCloudbase()
+  const auth = useYunleAuthClient()
   const callFinance = useYunleFinance()
   const routingEnabled = useRuntimeConfig().public.enableWechatCheckoutRouting === true
   let createEpoch = 0
@@ -133,7 +133,7 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
   ) {
     if (loading.value)
       return
-    if (!app) {
+    if (import.meta.server) {
       errorMessage.value = '支付服务暂不可用，请刷新页面后重试'
       phase.value = 'fail'
       return
@@ -149,7 +149,7 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
       const { data: sessionData } = await auth.getSession()
       if (epoch !== createEpoch)
         return
-      uid = sessionData?.session?.user?.id
+      uid = sessionData?.session?.user?.id || useState<{ id?: string } | null>('auth_user', () => null).value?.id
       if (!sessionData?.session?.access_token) {
         loading.value = false
         errorMessage.value = '登录状态已失效，请重新登录后再支付'
@@ -298,7 +298,7 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
 
   /** 轮询订单状态 */
   function startPolling(outTradeNo: string) {
-    if (!app)
+    if (import.meta.server)
       return
     stopPolling()
 

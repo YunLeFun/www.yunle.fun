@@ -32,7 +32,6 @@ const EMPTY_DELETION_STATUS: AccountDeletionStatus = {
 
 const { user, logout } = useTcbAuth()
 const { isActive: isMember, state: membershipState, refresh: refreshMembership } = useMembership()
-const { app } = useCloudbase()
 const callFinance = useYunleFinance()
 const { refresh: refreshAccountAccess } = useAccountAccess()
 const toast = useAppToast()
@@ -49,13 +48,13 @@ const canDelete = computed(() => deleteConfirmText.value.trim() === DELETE_KEYWO
 let clockTimer: ReturnType<typeof setInterval> | undefined
 
 async function callDeletionApi(action: 'requestAccountDeletion' | 'getAccountDeletionStatus' | 'cancelAccountDeletion') {
-  if (!app)
+  if (import.meta.server)
     throw new Error('账号服务暂不可用')
   return callFinance<AccountDeletionStatus>({ action }, { requiresAuth: true })
 }
 
 async function refreshDeletionStatus() {
-  if (!app) {
+  if (import.meta.server) {
     deletionStatusLoading.value = false
     return
   }
@@ -80,7 +79,7 @@ function openDeleteConfirm() {
 }
 
 async function handleDeleteAccount() {
-  if (!canDelete.value || !app)
+  if (!canDelete.value || import.meta.server)
     return
   deleting.value = true
   try {

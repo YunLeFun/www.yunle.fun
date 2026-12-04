@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
   encodeSsoRedirectResult,
-  isAnonymousSession,
   readSsoClientId,
   readSsoCodeChallenge,
   readSsoCodeChallengeMethod,
@@ -39,9 +38,9 @@ useHead({
 const route = useRoute()
 const router = useRouter()
 const config = useRuntimeConfig()
-const { app, auth } = useCloudbase()
+const auth = useYunleAuthClient()
 const { authReady, authStatus, checkAuthStatus, logout, user } = useTcbAuthSession()
-const { ssoAcquisition } = useAuthAcquisition(app, auth)
+const { ssoAcquisition } = useAuthAcquisition(auth)
 
 const status = shallowRef<'checking' | 'confirmation' | 'success' | 'error'>('checking')
 const message = shallowRef('正在确认你的云乐坊账号…')
@@ -106,13 +105,13 @@ async function issueSsoCode(input: {
 }): Promise<string> {
   const credentials = await auth.getSession()
   const session = credentials?.data?.session
-  const token = session && !isAnonymousSession(session) && typeof session.access_token === 'string'
+  const token = session && typeof session.access_token === 'string'
     ? session.access_token.trim()
     : ''
   if (!token)
     throw new Error('not_authenticated')
 
-  const financeOrigin = resolveFinanceOrigin(config.public.financeOrigin, config.public.cloudbaseEnvId)
+  const financeOrigin = resolveFinanceOrigin(config.public.financeOrigin)
   const ssoUrl = `${financeOrigin || 'https://api.yunle.fun'}/sso-ticket`
   const response = await $fetch.raw(ssoUrl, {
     method: 'POST',
@@ -272,7 +271,7 @@ onMounted(async () => {
     if (error)
       throw error
     const session = data?.session
-    if (!session || isAnonymousSession(session)) {
+    if (!session?.access_token) {
       await navigateTo({
         path: '/login',
         query: { redirect: router.currentRoute.value.fullPath },

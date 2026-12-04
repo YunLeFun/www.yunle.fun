@@ -17,15 +17,11 @@ const serverSession = cookieSessionEnabled ? useUserSession() : null
 const restorationState = computed(() => resolveAuthRestorationState({
   cookieSessionEnabled,
   hasCurrentUser: Boolean(user.value?.id),
-  hasPersistedCredentials: hasPersistedCredentials(),
+  hasPersistedCredentials: false,
   serverSessionLoggedIn: Boolean(serverSession?.loggedIn.value),
   serverSessionReady: !cookieSessionEnabled || Boolean(serverSession?.ready.value),
 }))
 const serverSessionPending = computed(() => restorationState.value === 'pending')
-
-function hasPersistedCredentials() {
-  return hasPersistedCloudbaseCredentials(config.public.cloudbaseEnvId)
-}
 
 function hasRestorableSession() {
   return restorationState.value === 'restorable'

@@ -10,6 +10,15 @@ const h = vi.hoisted(() => ({
 }))
 
 mockNuxtImport('preloadComponents', () => (...args: unknown[]) => h.s.preloadComponents(...args))
+mockNuxtImport('useUserSession', () => () => ({
+  ready: h.s.serverReady,
+  loggedIn: h.s.serverLoggedIn,
+  user: ref(null),
+  session: ref(null),
+  fetch: vi.fn(async () => {}),
+  clear: vi.fn(async () => {}),
+  openInPopup: vi.fn(),
+}))
 
 // LazyUserMenu is a Nuxt-generated async component. Mock its source module so
 // no real dynamic import can outlive the mounted test environment on slower CI.
@@ -54,6 +63,8 @@ describe('headerAuthArea', () => {
     localStorage.clear()
     h.s.authReady = ref(false)
     h.s.isAuthenticated = ref(false)
+    h.s.serverReady = ref(true)
+    h.s.serverLoggedIn = ref(false)
     h.s.checkAuthStatus = vi.fn(async () => {
       h.s.authReady.value = true
     })
@@ -84,7 +95,7 @@ describe('headerAuthArea', () => {
 
   it('keeps the complete auth skeleton visible while restoring a persisted session', async () => {
     let resolveAuthCheck!: () => void
-    localStorage.setItem(`credentials_${useRuntimeConfig().public.cloudbaseEnvId}`, '{}')
+    h.s.serverLoggedIn.value = true
     h.s.checkAuthStatus.mockImplementationOnce(() => new Promise<void>((resolve) => {
       resolveAuthCheck = () => {
         h.s.authReady.value = true
@@ -114,7 +125,7 @@ describe('headerAuthArea', () => {
   })
 
   it('switches atomically to the fixed authenticated slot after authentication', async () => {
-    localStorage.setItem(`credentials_${useRuntimeConfig().public.cloudbaseEnvId}`, '{}')
+    h.s.serverLoggedIn.value = true
     h.s.checkAuthStatus.mockImplementationOnce(async () => {
       h.s.authReady.value = true
       h.s.isAuthenticated.value = true

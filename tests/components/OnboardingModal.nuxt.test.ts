@@ -38,7 +38,6 @@ mockNuxtImport('useTcbAuth', () => () => ({
   fetchUser: h.s.fetchUser,
 }))
 mockNuxtImport('useUserProfile', () => () => ({ upsertMyProfile: h.s.upsertMyProfile }))
-mockNuxtImport('useCloudbase', () => () => ({ auth: { updateUser: h.s.updateUser }, app: {} }))
 mockNuxtImport('useAppToast', () => () => ({ add: h.s.toastAdd }))
 
 function bodyText() {
@@ -54,8 +53,7 @@ describe('onboardingModal', () => {
     h.s.user = ref({ id: 'u-test-1', nickname: '云游者_abcd', avatar: null })
     h.s.needsOnboarding = ref(true)
     h.s.fetchUser = vi.fn().mockResolvedValue(undefined)
-    h.s.updateUser = vi.fn().mockResolvedValue({ error: null })
-    h.s.upsertMyProfile = vi.fn().mockResolvedValue({})
+    h.s.upsertMyProfile = vi.fn().mockResolvedValue({ userId: 'u-test-1', nickname: '我的新昵称' })
     h.s.toastAdd = vi.fn()
     localStorage.clear()
     document.body.innerHTML = ''
@@ -85,7 +83,7 @@ describe('onboardingModal', () => {
     expect(bodyText()).not.toContain('欢迎来到云乐坊')
   })
 
-  it('改昵称后点「完成」→ updateUser 带新昵称、写 profiles、标记 localStorage、关闭', async () => {
+  it('改昵称后点「完成」→ 写 profiles、刷新用户、标记 localStorage、关闭', async () => {
     await mountSuspended(OnboardingModal)
     await flushPromises()
     await nextTick()
@@ -103,8 +101,8 @@ describe('onboardingModal', () => {
     finishBtn!.click()
     await flushPromises()
 
-    expect(h.s.updateUser).toHaveBeenCalledWith(expect.objectContaining({ nickname: '我的新昵称' }))
-    expect(h.s.upsertMyProfile).toHaveBeenCalled()
+    expect(h.s.upsertMyProfile).toHaveBeenCalledWith(expect.objectContaining({ nickname: '我的新昵称' }))
+    expect(h.s.fetchUser).toHaveBeenCalledOnce()
     expect(localStorage.getItem('ylf_onboarded_u-test-1')).toBeTruthy()
     expect(bodyText()).not.toContain('欢迎来到云乐坊')
   })
@@ -119,13 +117,13 @@ describe('onboardingModal', () => {
     skipBtn!.click()
     await flushPromises()
 
-    expect(h.s.updateUser).not.toHaveBeenCalled()
+    expect(h.s.upsertMyProfile).not.toHaveBeenCalled()
     expect(localStorage.getItem('ylf_onboarded_u-test-1')).toBeTruthy()
     expect(bodyText()).not.toContain('欢迎来到云乐坊')
   })
 
-  it('资料保存被 CloudBase 拒绝时保留弹层并显示错误', async () => {
-    h.s.updateUser.mockResolvedValue({ error: new Error('头像保存失败') })
+  it('资料保存失败时保留弹层并显示错误', async () => {
+    h.s.upsertMyProfile.mockResolvedValue(null)
     await mountSuspended(OnboardingModal)
     await flushPromises()
     await nextTick()
@@ -142,12 +140,11 @@ describe('onboardingModal', () => {
     await flushPromises()
 
     expect(h.s.fetchUser).not.toHaveBeenCalled()
-    expect(h.s.upsertMyProfile).not.toHaveBeenCalled()
     expect(localStorage.getItem('ylf_onboarded_u-test-1')).toBeNull()
     expect(bodyText()).toContain('欢迎来到云乐坊')
     expect(h.s.toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({
       title: '保存失败',
-      description: '头像保存失败',
+      description: '保存资料失败，请稍后重试',
       color: 'error',
     }))
   })
