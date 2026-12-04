@@ -11,7 +11,6 @@ const requestLanes = new WeakMap<object, { tail: Promise<unknown> }>()
  */
 export function useCloudAchievements() {
   const nuxtApp = useNuxtApp()
-  const { app } = useCloudbase()
   const callFinance = useYunleFinance()
   const toast = useAppToast()
   const user = useState<User | null>('auth_user', () => null)
@@ -42,7 +41,7 @@ export function useCloudAchievements() {
   async function request(action: string, payload: Record<string, unknown> = {}): Promise<boolean> {
     const uid = user.value?.id
     const requestEpoch = epoch.value
-    if (!uid || !app || restricted.value)
+    if (!uid || restricted.value)
       return false
     const current = () => user.value?.id === uid && epoch.value === requestEpoch
     const result = lane.tail.then(async () => {
@@ -52,15 +51,10 @@ export function useCloudAchievements() {
       loading.value = !collection.value
       saving.value = isSave
       try {
-        const raw = action === 'recordCloudAchievementEvent' && payload.kind === 'explore'
-          ? (await app.callFunction({
-              name: 'account-api',
-              data: { action, ...payload, restrictionResponse: 'v1' },
-            })).result
-          : await callFinance<unknown>(
-              { action, ...payload, restrictionResponse: 'v1' },
-              { requiresAuth: true },
-            )
+        const raw = await callFinance<unknown>(
+          { action, ...payload, restrictionResponse: 'v1' },
+          { requiresAuth: true },
+        )
         if (!current())
           return false
         if (isTestAccountFeatureRestriction(raw)) {
