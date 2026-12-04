@@ -11,6 +11,7 @@ import { isTestAccountFeatureRestriction } from '~/utils/account-feature-restric
  */
 export function useUserProfile() {
   const { app } = useCloudbase()
+  const callFinance = useYunleFinance()
   // Read shared auth state directly: useTcbAuth itself depends on this composable.
   const user = useState<User | null>('auth_user', () => null)
   const restrictedFor = useState<string | null>('profile_sync_restricted_uid', () => null)
@@ -34,18 +35,18 @@ export function useUserProfile() {
       return null
     const uid = user.value?.id
     try {
-      const res = await app.callFunction({
-        name: 'account-api',
-        data: { action: 'upsertMyProfile', profile, restrictionResponse: 'v1' },
-      })
+      const rawResult = await callFinance<UserProfile | Record<string, unknown>>(
+        { action: 'upsertMyProfile', profile, restrictionResponse: 'v1' },
+        { requiresAuth: true },
+      )
       if (user.value?.id !== uid)
         return null
-      if (isTestAccountFeatureRestriction(res.result)) {
+      if (isTestAccountFeatureRestriction(rawResult)) {
         if (uid)
           restrictedFor.value = uid
         return null
       }
-      const result = res.result as UserProfile
+      const result = rawResult as UserProfile
       if (!result || typeof result.userId !== 'string')
         throw new Error('公开资料同步响应无效')
       return result

@@ -10,6 +10,7 @@ const EMPTY_RELATION: FollowRelation = { isFollowing: false, isFollowedBy: false
  */
 export function useFollow() {
   const { app } = useCloudbase()
+  const callFinance = useYunleFinance()
   const { user } = useTcbAuth()
 
   /** 读取我与某用户的关系（公开；未登录均为 false） */
@@ -17,11 +18,11 @@ export function useFollow() {
     if (!app || !targetId)
       return { ...EMPTY_RELATION }
     try {
-      const res = await app.callFunction({
-        name: 'account-api',
-        data: { action: 'getRelation', targetId },
-      })
-      return (res.result as FollowRelation) ?? { ...EMPTY_RELATION }
+      const result = await callFinance<FollowRelation | null>(
+        { action: 'getRelation', targetId },
+        { requiresAuth: false },
+      )
+      return result ?? { ...EMPTY_RELATION }
     }
     catch (err) {
       console.warn('[useFollow] getRelation failed:', err)
@@ -33,22 +34,20 @@ export function useFollow() {
   async function follow(targetId: string): Promise<FollowResult> {
     if (!user.value || !app)
       throw new Error('请先登录')
-    const res = await app.callFunction({
-      name: 'account-api',
-      data: { action: 'followUser', targetId },
-    })
-    return res.result as FollowResult
+    return await callFinance<FollowResult>(
+      { action: 'followUser', targetId },
+      { requiresAuth: true },
+    )
   }
 
   /** 取关（需登录，幂等）。失败抛错。 */
   async function unfollow(targetId: string): Promise<FollowResult> {
     if (!user.value || !app)
       throw new Error('请先登录')
-    const res = await app.callFunction({
-      name: 'account-api',
-      data: { action: 'unfollowUser', targetId },
-    })
-    return res.result as FollowResult
+    return await callFinance<FollowResult>(
+      { action: 'unfollowUser', targetId },
+      { requiresAuth: true },
+    )
   }
 
   /** 关注 / 粉丝列表分页（公开；登录时列表项带 isFollowing），失败返回空 */
@@ -61,11 +60,11 @@ export function useFollow() {
     if (!app || !userId)
       return empty
     try {
-      const res = await app.callFunction({
-        name: 'account-api',
-        data: { action, userId, skip: params.skip ?? 0, limit: params.limit ?? 20 },
-      })
-      return (res.result as FollowListResult) ?? empty
+      const result = await callFinance<FollowListResult | null>(
+        { action, userId, skip: params.skip ?? 0, limit: params.limit ?? 20 },
+        { requiresAuth: false },
+      )
+      return result ?? empty
     }
     catch (err) {
       console.warn(`[useFollow] ${action} failed:`, err)
