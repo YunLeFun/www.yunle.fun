@@ -9,6 +9,7 @@ import { isTestAccountFeatureRestriction } from '~/utils/account-feature-restric
  */
 export function useNotifications() {
   const { app } = useCloudbase()
+  const callFinance = useYunleFinance()
   const { user } = useTcbAuth()
 
   const unread = useState<number>('notif_unread', () => 0)
@@ -40,13 +41,15 @@ export function useNotifications() {
       return
     }
     try {
-      const res = await app.callFunction({ name: 'account-api', data: { action: 'getUnreadCount', restrictionResponse: 'v1' } })
-      if (userId.value !== uid || acceptRestriction(res.result, uid))
+      const rawResult = await callFinance<{ unread: number }>(
+        { action: 'getUnreadCount', restrictionResponse: 'v1' },
+        { requiresAuth: true },
+      )
+      if (userId.value !== uid || acceptRestriction(rawResult, uid))
         return
-      const result = res.result as { unread: number }
-      if (!Number.isSafeInteger(result?.unread) || result.unread < 0)
+      if (!Number.isSafeInteger(rawResult?.unread) || rawResult.unread < 0)
         throw new Error('通知未读数响应无效')
-      unread.value = result.unread
+      unread.value = rawResult.unread
     }
     catch (err) {
       console.warn('[useNotifications] getUnreadCount failed:', err)
@@ -60,16 +63,15 @@ export function useNotifications() {
     if (!uid || !app || restricted.value)
       return empty
     try {
-      const res = await app.callFunction({
-        name: 'account-api',
-        data: { action: 'listNotifications', skip: params.skip ?? 0, limit: params.limit ?? 20, restrictionResponse: 'v1' },
-      })
-      if (userId.value !== uid || acceptRestriction(res.result, uid))
+      const rawResult = await callFinance<NotificationListResult>(
+        { action: 'listNotifications', skip: params.skip ?? 0, limit: params.limit ?? 20, restrictionResponse: 'v1' },
+        { requiresAuth: true },
+      )
+      if (userId.value !== uid || acceptRestriction(rawResult, uid))
         return empty
-      const result = res.result as NotificationListResult
-      if (!Array.isArray(result?.items) || (result.nextSkip !== null && (!Number.isSafeInteger(result.nextSkip) || result.nextSkip < 0)))
+      if (!Array.isArray(rawResult?.items) || (rawResult.nextSkip !== null && (!Number.isSafeInteger(rawResult.nextSkip) || rawResult.nextSkip < 0)))
         throw new Error('通知列表响应无效')
-      return result
+      return rawResult
     }
     catch (err) {
       console.warn('[useNotifications] listNotifications failed:', err)
@@ -83,10 +85,13 @@ export function useNotifications() {
     if (!uid || !app || restricted.value)
       return false
     try {
-      const res = await app.callFunction({ name: 'account-api', data: { action: 'markNotificationsRead', ids, restrictionResponse: 'v1' } })
-      if (userId.value !== uid || acceptRestriction(res.result, uid))
+      const rawResult = await callFinance<{ ok?: boolean }>(
+        { action: 'markNotificationsRead', ids, restrictionResponse: 'v1' },
+        { requiresAuth: true },
+      )
+      if (userId.value !== uid || acceptRestriction(rawResult, uid))
         return false
-      if ((res.result as { ok?: boolean })?.ok !== true)
+      if (rawResult?.ok !== true)
         throw new Error('通知已读响应无效')
       unread.value = ids?.length ? Math.max(0, unread.value - ids.length) : 0
       return true
