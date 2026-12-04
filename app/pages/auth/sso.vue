@@ -112,7 +112,7 @@ async function issueSsoCode(input: {
     throw new Error('not_authenticated')
 
   const financeOrigin = resolveFinanceOrigin(config.public.financeOrigin)
-  const ssoUrl = `${financeOrigin || 'https://api.yunle.fun'}/sso-ticket`
+  const ssoUrl = `${financeOrigin || 'https://api.yunle.fun'}/v1/auth/sso/tickets`
   const response = await $fetch.raw(ssoUrl, {
     method: 'POST',
     headers: {

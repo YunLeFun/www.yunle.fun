@@ -112,7 +112,7 @@ describe('sSO v3 Provider page', () => {
 
     expect(h.state.callOrder).toEqual(['restore-session', 'get-session', 'get-session', 'issue-code'])
     expect(h.state.cloudbase.app.callFunction).not.toHaveBeenCalled()
-    expect(h.state.httpFetch).toHaveBeenCalledWith('https://api.yunle.fun/sso-ticket', expect.objectContaining({
+    expect(h.state.httpFetch).toHaveBeenCalledWith('https://api.yunle.fun/v1/auth/sso/tickets', expect.objectContaining({
       method: 'POST',
       headers: {
         'content-type': 'application/json',

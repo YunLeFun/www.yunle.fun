@@ -105,7 +105,7 @@ describe('cook account website handoff endpoints', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ state: 'reuse', subject: 'web-account' })
     expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
-    expect(upstream).toHaveBeenCalledExactlyOnceWith('https://api.yunle.fun/sso-ticket', expect.objectContaining({
+    expect(upstream).toHaveBeenCalledExactlyOnceWith('https://api.yunle.fun/v1/auth/sso/tickets', expect.objectContaining({
       headers: { 'authorization': 'Bearer browser-token', 'x-cook-handoff-key': config.cookWebHandoffToken },
       body: { action: 'redeemCookWebHandoff', request, proof, cookieSubject: 'web-account', confirmation: '' },
     }))
