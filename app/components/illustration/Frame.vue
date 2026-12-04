@@ -6,7 +6,7 @@ import { useSkyParallax } from '~/composables/useSkyParallax'
  *
  * 场景内部用 cqw / cqh 排版，画框是什么比例都能自适应；离开视口时暂停所有循环动画，
  * 系统要求减少动态效果时只保留静态画面。
- * 场景里的每朵 CuteCloud 都可以戳：点在云的实色部分上会 Q 弹一下，并记进云朵收藏。
+ * 场景里的每朵 YlfCuteCloud 都可以戳：点在云的实色部分上会 Q 弹一下，并记进云朵收藏。
  */
 const props = withDefaults(defineProps<{
   /** 天色：day 晴空、dawn 清晨暖光 */
@@ -25,7 +25,7 @@ useIntersectionObserver(root, ([entry]) => {
 
 const { collect } = useCloudCollection()
 function poke(event: MouseEvent) {
-  const cloud = (event.target as Element | null)?.closest('.cute-cloud')
+  const cloud = (event.target as Element | null)?.closest('.ylf-cute-cloud')
   if (cloud)
     collect(cloud)
 }
@@ -93,7 +93,7 @@ defineExpose({ root })
 }
 
 /* 云只在画出来的实色部分接收点击（svg 外框的透明处仍然穿透）；烟囱冒出的小云太快，不算 */
-.ylf-illustration :deep(.cute-cloud:not(.studio__puff) > *) {
+.ylf-illustration :deep(.ylf-cute-cloud:not(.studio__puff) > *) {
   cursor: pointer;
   pointer-events: visiblePainted;
 }

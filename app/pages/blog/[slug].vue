@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 
 const route = useRoute()
@@ -115,7 +116,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
         </div>
 
         <footer class="blog-end mt-12">
-          <CuteCloud shape="round" face mood="happy" class="blog-end__cloud" />
+          <YlfCuteCloud shape="round" face mood="happy" class="blog-end__cloud" />
           <p class="text-sm font-medium text-foreground">
             读完啦，谢谢你陪云乐坊走了这一段
           </p>

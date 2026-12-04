@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 /**
  * 「官网上线」插画：一扇浮在云海里的浏览器窗口。
  *
@@ -87,8 +88,8 @@ function celebrate(event: MouseEvent) {
 <template>
   <IllustrationFrame>
     <div ref="scene" class="launch">
-      <CuteCloud shape="long" class="launch__cloud launch__cloud--back" />
-      <CuteCloud shape="small" class="launch__cloud launch__cloud--far" />
+      <YlfCuteCloud shape="long" class="launch__cloud launch__cloud--back" />
+      <YlfCuteCloud shape="small" class="launch__cloud launch__cloud--far" />
 
       <div class="launch__float">
         <div class="launch__window" @click="onWindowClick">
@@ -107,7 +108,7 @@ function celebrate(event: MouseEvent) {
               <span class="launch__tab-indicator" />
             </div>
             <div class="launch__hero" :style="isSite ? { '--hero': TABS[tab]!.color } : undefined">
-              <CuteCloud shape="round" face mood="happy" class="launch__hero-cloud" />
+              <YlfCuteCloud shape="round" face mood="happy" class="launch__hero-cloud" />
               <span class="launch__line launch__line--title" />
               <span class="launch__line launch__line--sub" />
               <span class="launch__cta" />
@@ -120,7 +121,7 @@ function celebrate(event: MouseEvent) {
         <span v-if="!isSite" class="launch__sticker">上线啦</span>
       </div>
 
-      <CuteCloud shape="round" face class="launch__cloud launch__cloud--front" />
+      <YlfCuteCloud shape="round" face class="launch__cloud launch__cloud--front" />
 
       <span
         v-for="piece in pieces"

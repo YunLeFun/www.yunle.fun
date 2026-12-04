@@ -64,10 +64,6 @@ export interface AuthState {
   error: string | null
 }
 
-export type TcbOtpData = Record<string, unknown>
-export type TcbSignUpData = Record<string, unknown>
-export type TcbBindVerificationData = { user?: unknown } & Record<string, unknown>
-export type TcbResetPasswordData = Record<string, unknown>
 export interface LinkIdentityReq {
   provider_id: string
   provider_redirect_uri?: string

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CloudEffect } from '~/types/cloud-achievements'
-import CuteCloud from '~/components/CuteCloud.vue'
+import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 
 withDefaults(defineProps<{
   /** The visual variant supplied by the server catalog. */
@@ -16,8 +16,8 @@ withDefaults(defineProps<{
     <span v-if="effect === 'rainbow'" class="achievement-cloud__rainbow"><i v-for="n in 4" :key="n" :style="{ '--arc': n - 1 }" /></span>
     <span v-if="effect === 'aurora'" class="achievement-cloud__aurora" />
     <span v-if="effect === 'stars'" class="achievement-cloud__stars"><Icon v-for="n in 4" :key="n" name="i-lucide-sparkle" /></span>
-    <CuteCloud face class="achievement-cloud__body" :mood="active ? 'happy' : 'calm'" />
-    <CuteCloud v-if="effect === 'cotton'" face shape="small" class="achievement-cloud__buddy" />
+    <YlfCuteCloud face class="achievement-cloud__body" :mood="active ? 'happy' : 'calm'" />
+    <YlfCuteCloud v-if="effect === 'cotton'" face shape="small" class="achievement-cloud__buddy" />
   </span>
 </template>
 

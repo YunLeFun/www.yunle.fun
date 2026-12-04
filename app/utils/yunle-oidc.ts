@@ -121,6 +121,7 @@ export function buildOidcAuthorizeUrl(params: {
   state: string
   codeChallenge: string
   prompt?: string
+  screenHint?: 'login' | 'signup'
 }): string {
   const origin = params.authOrigin.replace(/\/+$/, '')
   const url = new URL(`${origin}/api/auth/oauth2/authorize`)
@@ -134,6 +135,8 @@ export function buildOidcAuthorizeUrl(params: {
   url.searchParams.set('code_challenge_method', 'S256')
   if (params.prompt)
     url.searchParams.set('prompt', params.prompt)
+  if (params.screenHint)
+    url.searchParams.set('screen_hint', params.screenHint)
   return url.href
 }
 

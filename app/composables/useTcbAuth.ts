@@ -9,10 +9,6 @@ import { useTcbAuthCore } from './auth/useAuthCore'
 // 重新导出类型，保持原有导入路径兼容
 export type {
   AuthState,
-  TcbBindVerificationData,
-  TcbOtpData,
-  TcbResetPasswordData,
-  TcbSignUpData,
   User,
   UserIdentity,
 } from './auth/types'

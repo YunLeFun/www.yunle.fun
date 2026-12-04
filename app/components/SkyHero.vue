@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { CloudEffect } from '~/types/cloud-achievements'
+import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 import AchievementCloud from '~/components/achievements/AchievementCloud.vue'
 import CloudAchievementSky from '~/components/achievements/CloudAchievementSky.vue'
 import { useSkyParallax } from '~/composables/useSkyParallax'
@@ -11,7 +12,7 @@ import { useSkyParallax } from '~/composables/useSkyParallax'
  * 自行控制内边距与栅格；组件负责晴空背景、scrim、云朵、圆角与层叠。
  * 自动跟随站点明暗模式（浅色白日 / 深色黄昏）。
  *
- * 云朵是扁平的卡通小云（CuteCloud），画在压暗层之上保持干净；它们只响应指针：
+ * 云朵是扁平的卡通小云（YlfCuteCloud），画在压暗层之上保持干净；它们只响应指针：
  * 悬停时眯眼笑，戳一下会 Q 弹、说句话、下一阵彩色小雨，每第三下挂出一道彩虹；每一下都记进云朵收藏。
  * 键盘焦点只落在插槽里的控件上。
  */
@@ -197,7 +198,7 @@ function poke(cloud: HeroCloud, event: MouseEvent) {
           :active="squished === cloud.name"
           class="ylf-sky-hero__art ylf-sky-hero__achievement"
         />
-        <CuteCloud
+        <YlfCuteCloud
           v-else
           :shape="cloud.shape"
           :face="cloud.face"

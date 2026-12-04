@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 import { Card } from '@/components/ui/card'
 
 const { backTarget } = useAuthEntry()
@@ -15,8 +16,8 @@ function trackFocus(event: FocusEvent) {
 <template>
   <div class="ylf-auth-shell relative min-h-screen min-h-dvh overflow-x-hidden">
     <div class="ylf-auth-clouds pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-      <CuteCloud shape="long" class="ylf-auth-cloud ylf-auth-cloud--near" />
-      <CuteCloud shape="small" class="ylf-auth-cloud ylf-auth-cloud--far" />
+      <YlfCuteCloud shape="long" class="ylf-auth-cloud ylf-auth-cloud--near" />
+      <YlfCuteCloud shape="small" class="ylf-auth-cloud ylf-auth-cloud--far" />
     </div>
     <div class="absolute left-4 top-[calc(env(safe-area-inset-top)_+_0.75rem)] z-20 sm:left-8 sm:top-8">
       <AppButton
@@ -62,7 +63,7 @@ function trackFocus(event: FocusEvent) {
               <YlfLogo class="h-5 w-7 text-primary" aria-hidden="true" />
               云乐坊账号
             </NuxtLink>
-            <CuteCloud
+            <YlfCuteCloud
               v-if="showMascot"
               class="ylf-auth-mascot"
               face

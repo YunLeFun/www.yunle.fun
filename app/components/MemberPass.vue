@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 /**
  * 晴空玻璃会员卡 —— 移植自设计稿 dreamy.jsx 的 DreamPass。
  *
@@ -302,7 +303,7 @@ function flip() {
               aria-hidden="true"
               :data-cloud="cloud.id"
             >
-              <CuteCloud
+              <YlfCuteCloud
                 :shape="cloud.shape"
                 :face="cloud.face"
                 :mood="cloudMood(cloud)"
@@ -365,7 +366,7 @@ function flip() {
                 aria-hidden="true"
                 :data-cloud="cloud.id"
               >
-                <CuteCloud
+                <YlfCuteCloud
                   :shape="cloud.shape"
                   :face="cloud.face"
                   :mood="cloudMood(cloud, true)"
@@ -383,7 +384,7 @@ function flip() {
                 aria-hidden="true"
                 :data-cloud="cloud.id"
               >
-                <CuteCloud
+                <YlfCuteCloud
                   :shape="cloud.shape"
                   :face="cloud.face"
                   :mood="cloudMood(cloud, true)"
@@ -432,7 +433,7 @@ function flip() {
             aria-hidden="true"
             :data-cloud="cloud.id"
           >
-            <CuteCloud
+            <YlfCuteCloud
               :shape="cloud.shape"
               :face="cloud.face"
               :mood="cloudMood(cloud)"
@@ -724,7 +725,7 @@ function flip() {
   right: 0;
 }
 
-/* 卡面上的云：外层负责视差和漂浮，CuteCloud 自己负责 Q 弹（scale），三者互不覆盖 */
+/* 卡面上的云：外层负责视差和漂浮，YlfCuteCloud 自己负责 Q 弹（scale），三者互不覆盖 */
 .ylf-pass-cloud {
   position: absolute;
   display: block;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 /**
  * 云朵收藏里程碑：戳云满 10 / 50 / 100 下时，顶部飘出一枚「云朵收藏家」小徽章，
  * 撒一把六色彩纸后自己收起。由 app.vue 懒加载，真正到达里程碑时才下载这段代码。
@@ -32,7 +33,7 @@ onBeforeUnmount(() => clearTimeout(timer))
   <Transition name="cloud-badge" appear @after-leave="emit('done')">
     <div v-if="open" class="cloud-badge" role="status">
       <span class="cloud-badge__art">
-        <CuteCloud shape="round" face mood="happy" />
+        <YlfCuteCloud shape="round" face mood="happy" />
         <span v-if="!reducedMotion" class="cloud-badge__confetti" aria-hidden="true">
           <i v-for="(style, index) in pieces" :key="index" :style="style" />
         </span>

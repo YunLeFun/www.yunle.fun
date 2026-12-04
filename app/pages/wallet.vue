@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { OrderSummary, RewardHistoryItem } from '~/composables/useCoin'
 import type { CoinPackId, CoinTransaction } from '~/types/payment'
+import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { COIN_TX_TYPE_NAMES } from '~/composables/useCoin'
@@ -357,7 +358,7 @@ onMounted(async () => {
           style="--i: 3"
           :class="coin.isMember.value ? 'wallet-member--active' : 'ylf-surface'"
         >
-          <CuteCloud
+          <YlfCuteCloud
             shape="long"
             class="wallet-member__cloud pointer-events-none absolute"
             :style="{ width: '9.5rem', right: '-1.75rem', top: coin.isMember.value ? '0.5rem' : '-0.75rem' }"

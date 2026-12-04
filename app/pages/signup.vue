@@ -33,7 +33,7 @@ async function handleStartSignup() {
     return
   redirecting.value = true
   try {
-    await startLogin({ redirect: redirectTarget.value })
+    await startLogin({ redirect: redirectTarget.value, screenHint: 'signup' })
   }
   catch (err: unknown) {
     redirecting.value = false

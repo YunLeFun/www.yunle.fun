@@ -92,6 +92,18 @@ describe('yunle-oidc client utilities', () => {
     expect(authorize.searchParams.get('code_challenge')).toBe('challenge-1')
     expect(authorize.searchParams.get('code_challenge_method')).toBe('S256')
     expect(authorize.searchParams.get('scope')).toBe('openid profile email offline_access')
+    expect(authorize.searchParams.has('screen_hint')).toBe(false)
+
+    const signupAuthorize = new URL(buildOidcAuthorizeUrl({
+      authOrigin: 'https://auth.yunle.fun/',
+      clientId: 'www-web',
+      redirectUri: 'https://www.yunle.fun/auth/callback',
+      resource: 'https://api.yunle.fun',
+      state: 'state-2',
+      codeChallenge: 'challenge-2',
+      screenHint: 'signup',
+    }))
+    expect(signupAuthorize.searchParams.get('screen_hint')).toBe('signup')
 
     const logout = new URL(buildOidcLogoutUrl({
       authOrigin: 'https://auth.yunle.fun/',

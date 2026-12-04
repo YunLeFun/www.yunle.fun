@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 /**
  * 「工作室成立」插画：小山坡上的一间工坊，烟囱里冒出一朵朵小云。
  *
@@ -21,8 +22,8 @@ function toggle() {
 <template>
   <IllustrationFrame tone="dawn">
     <div class="studio" :class="{ 'is-lit': lit }">
-      <CuteCloud shape="long" class="studio__cloud studio__cloud--back" />
-      <CuteCloud shape="small" class="studio__cloud studio__cloud--far" />
+      <YlfCuteCloud shape="long" class="studio__cloud studio__cloud--back" />
+      <YlfCuteCloud shape="small" class="studio__cloud studio__cloud--far" />
 
       <span class="studio__hill studio__hill--back" />
       <span class="studio__hill" />
@@ -30,8 +31,8 @@ function toggle() {
       <div class="studio__house" @click="toggle">
         <!-- 烟囱里常驻冒出的三朵小云，点击时再加一串 -->
         <span class="studio__chimney">
-          <CuteCloud v-for="n in 3" :key="`loop-${n}`" shape="small" class="studio__puff" :style="{ '--n': n }" />
-          <CuteCloud v-for="id in puffs" :key="id" shape="small" class="studio__puff studio__puff--burst" :style="{ '--n': id % 3 }" />
+          <YlfCuteCloud v-for="n in 3" :key="`loop-${n}`" shape="small" class="studio__puff" :style="{ '--n': n }" />
+          <YlfCuteCloud v-for="id in puffs" :key="id" shape="small" class="studio__puff studio__puff--burst" :style="{ '--n': id % 3 }" />
         </span>
         <span class="studio__roof" />
         <span class="studio__body">
@@ -42,7 +43,7 @@ function toggle() {
         </span>
       </div>
 
-      <CuteCloud shape="round" face :mood="lit ? 'happy' : 'calm'" class="studio__cloud studio__cloud--front" />
+      <YlfCuteCloud shape="round" face :mood="lit ? 'happy' : 'calm'" class="studio__cloud studio__cloud--front" />
       <span class="studio__sparkle" />
     </div>
   </IllustrationFrame>

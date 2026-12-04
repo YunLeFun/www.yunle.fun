@@ -134,7 +134,7 @@ export function useYunleAuthClient() {
     }
   }
 
-  async function startLogin(options: { redirect?: string, prompt?: string } = {}): Promise<void> {
+  async function startLogin(options: { redirect?: string, prompt?: string, screenHint?: 'login' | 'signup' } = {}): Promise<void> {
     if (import.meta.server)
       return
     const safeRedirect = getSafeLoginRedirect(options.redirect)
@@ -159,6 +159,7 @@ export function useYunleAuthClient() {
       state,
       codeChallenge,
       prompt: options.prompt,
+      screenHint: options.screenHint,
     })
     window.location.assign(url)
   }

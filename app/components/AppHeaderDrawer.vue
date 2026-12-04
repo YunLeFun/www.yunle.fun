@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { User } from '~/composables/auth/types'
 import { ChevronRightIcon } from '@lucide/vue'
+import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 import {
   SheetContent,
   SheetDescription,
@@ -34,8 +35,8 @@ const { equipped: equippedCloud } = useCloudAchievementDisplay()
   <SheetContent class="ylf-nav-drawer w-[min(22rem,88vw)] gap-0 overflow-x-hidden p-0" side="right">
     <!-- 晴空抬头：一朵小云在角落打招呼，戳一下会 Q 弹并记进云朵收藏 -->
     <SheetHeader class="ylf-nav-drawer__sky">
-      <CuteCloud shape="round" face mood="happy" class="ylf-nav-drawer__cloud" @click="collect($event.currentTarget)" />
-      <CuteCloud shape="small" class="ylf-nav-drawer__cloud ylf-nav-drawer__cloud--far" />
+      <YlfCuteCloud shape="round" face mood="happy" class="ylf-nav-drawer__cloud" @click="collect($event.currentTarget)" />
+      <YlfCuteCloud shape="small" class="ylf-nav-drawer__cloud ylf-nav-drawer__cloud--far" />
       <SheetTitle class="ylf-nav-drawer__title">
         主导航
       </SheetTitle>
@@ -83,7 +84,7 @@ const { equipped: equippedCloud } = useCloudAchievementDisplay()
           <span class="ylf-postcard__label">{{ item.label }}</span>
           <span class="ylf-postcard__hint">{{ item.hint }}</span>
           <span class="ylf-postcard__rider" aria-hidden="true">
-            <CuteCloud shape="round" face :mood="item.active ? 'happy' : 'calm'" class="ylf-postcard__cloud" />
+            <YlfCuteCloud shape="round" face :mood="item.active ? 'happy' : 'calm'" class="ylf-postcard__cloud" />
             <span class="ylf-postcard__icon">
               <Icon :name="item.icon" class="size-3.5" />
             </span>

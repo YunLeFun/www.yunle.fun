@@ -10,6 +10,7 @@ import {
   readSsoScope,
   SSO_REDIRECT_HASH_KEY,
 } from '@yunlefun/sso/protocol'
+import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 import YlfProgress from '@yunlefun/vue/components/YlfProgress.vue'
 import AppProductIcon from '~/components/apps/AppProductIcon.vue'
 import { useAuthAcquisition } from '~/composables/auth/useAcquisition'
@@ -325,7 +326,7 @@ onMounted(async () => {
     </div>
 
     <div v-if="status === 'checking' || status === 'success'" class="sso-progress-scene">
-      <CuteCloud shape="small" :animated="false" class="sso-traveler" :class="{ 'sso-traveler--arrived': status === 'success' }" />
+      <YlfCuteCloud shape="small" :animated="false" class="sso-traveler" :class="{ 'sso-traveler--arrived': status === 'success' }" />
       <YlfProgress :value="null" class="sso-progress" :aria-label="heading" />
     </div>
     <p class="text-sm leading-6 text-muted" role="status" aria-live="polite">

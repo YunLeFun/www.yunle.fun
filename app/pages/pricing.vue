@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { BillingCycle, PlanId } from '~/types/payment'
+import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 import pricingPage from '~~/content/2.pricing.yml'
 import { vReveal } from '~/composables/useReveal'
 import { PLAN_PRICES } from '~/types/payment'
@@ -281,8 +282,8 @@ onMounted(() => {
             <!-- 晴空小窗：月付是清晨薄云，年付是正午晴空 -->
             <div class="ylf-plan__sky" :class="plan.highlight ? 'ylf-plan__sky--noon' : 'ylf-plan__sky--dawn'" aria-hidden="true">
               <span v-if="plan.highlight" class="ylf-plan__sun" />
-              <CuteCloud shape="long" class="ylf-plan__cloud ylf-plan__cloud--a" />
-              <CuteCloud :shape="plan.highlight ? 'round' : 'small'" :face="plan.highlight" class="ylf-plan__cloud ylf-plan__cloud--b" />
+              <YlfCuteCloud shape="long" class="ylf-plan__cloud ylf-plan__cloud--a" />
+              <YlfCuteCloud :shape="plan.highlight ? 'round' : 'small'" :face="plan.highlight" class="ylf-plan__cloud ylf-plan__cloud--b" />
             </div>
 
             <span
@@ -404,7 +405,7 @@ onMounted(() => {
 
       <!-- 云币 与 会员 -->
       <section class="ylf-coin-strip relative overflow-hidden rounded-[var(--ylf-radius-xl)] p-5 sm:p-7">
-        <CuteCloud shape="long" class="pointer-events-none absolute opacity-70" style="width: 14rem; top: -1rem; right: -2.5rem" />
+        <YlfCuteCloud shape="long" class="pointer-events-none absolute opacity-70" style="width: 14rem; top: -1rem; right: -2.5rem" />
         <div class="relative flex flex-col gap-6 lg:flex-row lg:items-center">
           <div class="lg:w-64 lg:shrink-0">
             <h2 class="ylf-section-title">

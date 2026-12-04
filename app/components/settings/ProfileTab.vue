@@ -15,6 +15,7 @@ import {
   UserRoundIcon,
   VenusIcon,
 } from '@lucide/vue'
+import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -594,7 +595,7 @@ async function save() {
         <!-- 名片预览：别人在你的公开主页上看到的样子 -->
         <div class="profile-card-preview">
           <span class="profile-card-preview__sky" aria-hidden="true" />
-          <CuteCloud shape="round" face mood="happy" class="profile-card-preview__cloud" />
+          <YlfCuteCloud shape="round" face mood="happy" class="profile-card-preview__cloud" />
           <div class="relative flex items-center gap-4">
             <MemberAvatar
               :src="user?.avatar || undefined"

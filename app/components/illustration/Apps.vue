@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 /**
  * 「云乐坊 APPs」插画：一部手机不断放飞应用气球。
  *
@@ -60,8 +61,8 @@ onMounted(() => {
 <template>
   <IllustrationFrame ref="frame" tone="dawn">
     <div class="apps">
-      <CuteCloud shape="long" class="apps__cloud apps__cloud--left" />
-      <CuteCloud shape="small" class="apps__cloud apps__cloud--right" />
+      <YlfCuteCloud shape="long" class="apps__cloud apps__cloud--left" />
+      <YlfCuteCloud shape="small" class="apps__cloud apps__cloud--right" />
 
       <div class="apps__stage">
         <span
@@ -101,7 +102,7 @@ onMounted(() => {
         </button>
       </div>
 
-      <CuteCloud shape="round" face mood="happy" class="apps__cloud apps__cloud--front" />
+      <YlfCuteCloud shape="round" face mood="happy" class="apps__cloud apps__cloud--front" />
     </div>
   </IllustrationFrame>
 </template>
