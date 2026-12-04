@@ -37,14 +37,13 @@ export interface LeaderboardItem {
 }
 
 export function useAppTips() {
-  const { app } = useCloudbase()
   const callFinance = useYunleFinance()
   const { user } = useTcbAuth()
   const coin = useCoin()
 
   /** 读取某应用支持详情（公开；登录时带「我是否支持过」） */
   async function getAppSupport(appId: string): Promise<AppSupport | null> {
-    if (!app)
+    if (import.meta.server)
       return null
     try {
       return await callFinance<AppSupport | null>(
@@ -60,7 +59,7 @@ export function useAppTips() {
 
   /** 投币（需登录）。失败抛错（余额不足 / 已达上限 / 给自己投币等）。 */
   async function tip(appId: string): Promise<TipResult> {
-    if (!user.value || !app)
+    if (!user.value || import.meta.server)
       throw new Error('请先登录')
     const result = await callFinance<TipResult>(
       { action: 'tip', appId },
@@ -72,7 +71,7 @@ export function useAppTips() {
 
   /** 应用支持榜（公开，按热度倒序） */
   async function getLeaderboard(limit = 20): Promise<LeaderboardItem[]> {
-    if (!app)
+    if (import.meta.server)
       return []
     try {
       const result = await callFinance<{ items: LeaderboardItem[] }>(

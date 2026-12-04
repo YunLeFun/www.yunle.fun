@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
   state: {} as Record<string, any>,
 }))
 
-mockNuxtImport('useCloudbase', () => () => h.state.cloudbase)
+mockNuxtImport('useYunleAuthClient', () => () => h.state.cloudbase.auth)
 mockNuxtImport('navigateTo', () => (...args: unknown[]) => h.state.navigateTo(...args))
 mockNuxtImport('useAccountAccess', () => () => h.state.accountAccess)
 

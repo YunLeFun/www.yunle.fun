@@ -12,8 +12,8 @@ mockNuxtImport('useTcbAuth', () => () => ({
   fetchUser: h.s.fetchUser,
   setUsername: h.s.setUsername,
 }))
+mockNuxtImport('useUserProfile', () => () => ({ upsertMyProfile: h.s.upsertMyProfile }))
 mockNuxtImport('useAvatarUpload', () => () => ({ uploadAvatar: h.s.uploadAvatar }))
-mockNuxtImport('useCloudbase', () => () => ({ auth: { updateUser: h.s.updateUser } }))
 mockNuxtImport('useAppToast', () => () => ({ add: h.s.toastAdd }))
 
 const stubs = {
@@ -76,7 +76,7 @@ describe('settings profile editing entry', () => {
     h.s.fetchUser = vi.fn()
     h.s.setUsername = vi.fn()
     h.s.uploadAvatar = vi.fn()
-    h.s.updateUser = vi.fn().mockResolvedValue({ error: null })
+    h.s.upsertMyProfile = vi.fn().mockResolvedValue({ userId: 'u1' })
     h.s.toastAdd = vi.fn()
   })
 
@@ -221,18 +221,18 @@ describe('settings profile editing entry', () => {
     expect(wrapper.text()).toContain('个人资料')
   })
 
-  it('keeps avatar editing open when CloudBase rejects the profile update', async () => {
+  it('keeps avatar editing open when profile sync fails', async () => {
     const uploadAvatar = h.s.uploadAvatar as ReturnType<typeof vi.fn>
-    const updateUser = h.s.updateUser as ReturnType<typeof vi.fn>
+    const upsertMyProfile = h.s.upsertMyProfile as ReturnType<typeof vi.fn>
     const fetchUser = h.s.fetchUser as ReturnType<typeof vi.fn>
     const toastAdd = h.s.toastAdd as ReturnType<typeof vi.fn>
 
     uploadAvatar.mockResolvedValue({
-      fileID: 'cloud://env.bucket/avatars/u1.jpg',
+      fileID: 'https://api.yunle.fun/v1/avatars/u1.jpg',
       cloudPath: 'avatars/u1.jpg',
-      url: 'https://example.com/avatar.jpg',
+      url: 'https://api.yunle.fun/v1/avatars/u1.jpg',
     })
-    updateUser.mockResolvedValue({ error: new Error('头像保存失败') })
+    upsertMyProfile.mockResolvedValue(null)
 
     const wrapper = await mountSuspended(ProfileTab, {
       props: { startEditing: true },
@@ -248,8 +248,8 @@ describe('settings profile editing entry', () => {
     await wrapper.get('form[aria-label="编辑个人资料"]').trigger('submit')
     await flushPromises()
 
-    expect(updateUser).toHaveBeenCalledWith({
-      avatar_url: 'cloud://env.bucket/avatars/u1.jpg',
+    expect(upsertMyProfile).toHaveBeenCalledWith({
+      avatar: 'https://api.yunle.fun/v1/avatars/u1.jpg',
     })
     expect(fetchUser).not.toHaveBeenCalled()
     expect(wrapper.emitted('editFinished')).toBeUndefined()
@@ -260,14 +260,14 @@ describe('settings profile editing entry', () => {
     }))
   })
 
-  it('persists the avatar file ID and description before refreshing the profile', async () => {
+  it('persists the avatar URL and description before refreshing the profile', async () => {
     const uploadAvatar = h.s.uploadAvatar as ReturnType<typeof vi.fn>
-    const updateUser = h.s.updateUser as ReturnType<typeof vi.fn>
+    const upsertMyProfile = h.s.upsertMyProfile as ReturnType<typeof vi.fn>
     const fetchUser = h.s.fetchUser as ReturnType<typeof vi.fn>
     const toastAdd = h.s.toastAdd as ReturnType<typeof vi.fn>
 
     uploadAvatar.mockResolvedValue({
-      fileID: 'cloud://env.bucket/avatars/u1.jpg',
+      fileID: 'https://api.yunle.fun/v1/avatars/u1.jpg',
       cloudPath: 'avatars/u1.jpg',
     })
 
@@ -285,8 +285,8 @@ describe('settings profile editing entry', () => {
     await wrapper.get('form[aria-label="编辑个人资料"]').trigger('submit')
     await flushPromises()
 
-    expect(updateUser).toHaveBeenCalledWith({
-      avatar_url: 'cloud://env.bucket/avatars/u1.jpg',
+    expect(upsertMyProfile).toHaveBeenCalledWith({
+      avatar: 'https://api.yunle.fun/v1/avatars/u1.jpg',
       description: 'Updated profile',
     })
     expect(fetchUser).toHaveBeenCalledOnce()
@@ -320,7 +320,7 @@ describe('settings profile editing entry', () => {
   })
 
   it('trims the nickname before saving it', async () => {
-    const updateUser = h.s.updateUser as ReturnType<typeof vi.fn>
+    const upsertMyProfile = h.s.upsertMyProfile as ReturnType<typeof vi.fn>
     const wrapper = await mountSuspended(ProfileTab, {
       props: { startEditing: true },
       global: { stubs },
@@ -330,13 +330,13 @@ describe('settings profile editing entry', () => {
     await wrapper.get('form[aria-label="编辑个人资料"]').trigger('submit')
     await flushPromises()
 
-    expect(updateUser).toHaveBeenCalledWith({
+    expect(upsertMyProfile).toHaveBeenCalledWith({
       nickname: 'Alice Chen',
     })
   })
 
-  it('rejects a one-character nickname before calling CloudBase', async () => {
-    const updateUser = h.s.updateUser as ReturnType<typeof vi.fn>
+  it('rejects a one-character nickname before calling profile API', async () => {
+    const upsertMyProfile = h.s.upsertMyProfile as ReturnType<typeof vi.fn>
     const wrapper = await mountSuspended(ProfileTab, {
       props: { startEditing: true },
       global: { stubs },
@@ -347,6 +347,6 @@ describe('settings profile editing entry', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('昵称至少 2 个字符')
-    expect(updateUser).not.toHaveBeenCalled()
+    expect(upsertMyProfile).not.toHaveBeenCalled()
   })
 })

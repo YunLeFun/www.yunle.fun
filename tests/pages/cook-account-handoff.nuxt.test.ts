@@ -8,7 +8,7 @@ import CookAccountHandoffPage from '../../app/pages/auth/cook-account.vue'
 const h = vi.hoisted(() => ({
   redeem: vi.fn(),
   getSession: vi.fn(),
-  signIn: vi.fn(),
+  startLogin: vi.fn(),
   checkAuthStatus: vi.fn(),
   bootstrapFromCookie: vi.fn(),
   router: { afterEach: vi.fn(), beforeEach: vi.fn(), beforeResolve: vi.fn(), replace: vi.fn() },
@@ -18,8 +18,9 @@ const request = 'r'.repeat(43)
 const binding = 'b'.repeat(43)
 const confirmation = 'c'.repeat(43)
 
-mockNuxtImport('useCloudbase', () => () => ({
-  auth: { getSession: h.getSession, signInWithCustomTicket: h.signIn },
+mockNuxtImport('useYunleAuthClient', () => () => ({
+  getSession: h.getSession,
+  startLogin: h.startLogin,
 }))
 mockNuxtImport('useRouter', () => () => h.router)
 vi.mock('../../app/composables/auth/useAuthSession', () => ({
@@ -50,7 +51,7 @@ describe('opening the current Cook account website', () => {
     user.value = null
     h.redeem.mockReset()
     h.getSession.mockReset().mockResolvedValue({ data: { session: null }, error: null })
-    h.signIn.mockReset()
+    h.startLogin.mockReset().mockResolvedValue(undefined)
     h.bootstrapFromCookie.mockReset()
     h.router.replace.mockReset()
     h.checkAuthStatus.mockReset().mockImplementation(() => {
@@ -58,17 +59,13 @@ describe('opening the current Cook account website', () => {
     })
   })
 
-  it('signs in a fresh browser and opens the fixed management page without prompting', async () => {
+  it('redirects a fresh browser to OIDC login for the fixed management page without prompting', async () => {
     h.redeem.mockResolvedValue({ state: 'issued', subject: 'cook-user', ticket: 'once-ticket' })
-    h.signIn.mockImplementation(async (takeTicket: () => Promise<string>) => {
-      expect(await takeTicket()).toBe('once-ticket')
-      await expect(takeTicket()).rejects.toThrow()
-    })
     const wrapper = await mountPage()
-    await vi.waitFor(() => expect(h.router.replace).toHaveBeenCalledWith('/settings?tab=account'))
+    await vi.waitFor(() => expect(h.startLogin).toHaveBeenCalledWith({ redirect: '/settings?tab=account', prompt: 'login' }))
     expect(wrapper.text()).not.toContain('确认切换')
     expect(window.location.search).toBe('')
-    expect(h.signIn).toHaveBeenCalledTimes(1)
+    expect(h.startLogin).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 
@@ -81,19 +78,18 @@ describe('opening the current Cook account website', () => {
     const wrapper = await mountPage(hash)
     await vi.waitFor(() => expect(h.router.replace).toHaveBeenCalledWith(destination))
     expect(h.redeem).toHaveBeenCalledWith({ request, confirmation: '' }, 'Bearer token-cook-user')
-    expect(h.signIn).not.toHaveBeenCalled()
+    expect(h.startLogin).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
   it.each([
     ['#membership', '/pricing'],
     ['#https://example.test/pricing', '/settings?tab=account'],
-  ])('opens the fixed destination for %s after signing in a fresh browser', async (hash, destination) => {
+  ])('redirects to OIDC login targeting the fixed destination for %s in a fresh browser', async (hash, destination) => {
     h.redeem.mockResolvedValue({ state: 'issued', subject: 'cook-user', ticket: 'once-ticket' })
     const wrapper = await mountPage(hash)
-    await vi.waitFor(() => expect(h.router.replace).toHaveBeenCalledWith(destination))
+    await vi.waitFor(() => expect(h.startLogin).toHaveBeenCalledWith({ redirect: destination, prompt: 'login' }))
     expect(h.redeem).toHaveBeenCalledWith({ request, confirmation: '' }, undefined)
-    expect(h.signIn).toHaveBeenCalledTimes(1)
     expect(window.location.search + window.location.hash).toBe('')
     wrapper.unmount()
   })
@@ -113,32 +109,30 @@ describe('opening the current Cook account website', () => {
     await vi.waitFor(() => expect(h.router.replace).toHaveBeenCalledWith('/pricing'))
     expect(h.bootstrapFromCookie).toHaveBeenCalledTimes(1)
     expect(h.redeem).toHaveBeenCalledWith({ request, confirmation: '' }, 'Bearer token-cook-user')
-    expect(h.signIn).not.toHaveBeenCalled()
+    expect(h.startLogin).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
-  it('signs in when a new browser has never stored CloudBase credentials', async () => {
+  it('initiates OIDC login when a new browser has no website session', async () => {
     h.getSession.mockResolvedValue({
       data: { session: null },
       error: { code: 'unauthenticated', message: 'credentials not found' },
     })
     h.redeem.mockResolvedValue({ state: 'issued', subject: 'cook-user', ticket: 'fresh-ticket' })
     const wrapper = await mountPage('#membership')
-    await vi.waitFor(() => expect(h.router.replace).toHaveBeenCalledWith('/pricing'))
+    await vi.waitFor(() => expect(h.startLogin).toHaveBeenCalledWith({ redirect: '/pricing', prompt: 'login' }))
     expect(h.redeem).toHaveBeenCalledExactlyOnceWith({ request, confirmation: '' }, undefined)
-    expect(h.signIn).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 
-  it('finishes after CloudBase discards an expired browser SDK session', async () => {
+  it('initiates OIDC login after bootstrap returns false for an expired session', async () => {
     useRuntimeConfig().public.cookieSession = true
-    h.getSession.mockResolvedValueOnce({ data: { session: null }, error: { status: 'unauthenticated' } })
+    h.getSession.mockResolvedValueOnce({ data: { session: null }, error: { code: 'unauthenticated', message: 'credentials not found' } })
     h.bootstrapFromCookie.mockResolvedValue(false)
     h.redeem.mockResolvedValue({ state: 'issued', subject: 'cook-user', ticket: 'fresh-ticket' })
     const wrapper = await mountPage()
-    await vi.waitFor(() => expect(h.router.replace).toHaveBeenCalledWith('/settings?tab=account'))
+    await vi.waitFor(() => expect(h.startLogin).toHaveBeenCalledWith({ redirect: '/settings?tab=account', prompt: 'login' }))
     expect(h.redeem).toHaveBeenCalledWith({ request, confirmation: '' }, undefined)
-    expect(h.signIn).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 
@@ -146,16 +140,14 @@ describe('opening the current Cook account website', () => {
     h.getSession.mockResolvedValue({ data: { session: null }, error: { status: 'temporarily_unavailable' } })
     const wrapper = await mountPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain('暂时无法打开'))
-    expect(h.getSession).toHaveBeenCalledTimes(2)
+    expect(h.getSession).toHaveBeenCalledTimes(1)
     expect(h.redeem).not.toHaveBeenCalled()
-    expect(h.signIn).not.toHaveBeenCalled()
+    expect(h.startLogin).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
   it.each(['', '#membership'])('leaves the existing browser account alone when the user declines to switch for %s', async (hash) => {
-    h.getSession
-      .mockResolvedValueOnce({ data: { session: null }, error: { status: 'unauthenticated' } })
-      .mockResolvedValue(browserSession('other-user'))
+    h.getSession.mockResolvedValue(browserSession('other-user'))
     h.redeem.mockResolvedValue({ state: 'switch', confirmation })
     const wrapper = await mountPage(hash)
     await vi.waitFor(() => expect(wrapper.text()).toContain('切换网页账号？'))
@@ -163,7 +155,7 @@ describe('opening the current Cook account website', () => {
     expect(wrapper.text()).toContain('已保留原来的网页登录状态')
     expect(h.redeem).toHaveBeenCalledTimes(1)
     expect(h.redeem).toHaveBeenCalledWith({ request, confirmation: '' }, 'Bearer token-other-user')
-    expect(h.signIn).not.toHaveBeenCalled()
+    expect(h.startLogin).not.toHaveBeenCalled()
     expect(h.router.replace).not.toHaveBeenCalledWith('/settings?tab=account')
     expect(h.router.replace).not.toHaveBeenCalledWith('/pricing')
     wrapper.unmount()
@@ -172,20 +164,19 @@ describe('opening the current Cook account website', () => {
   it.each([
     ['/settings?tab=account', ''],
     ['/pricing', '#membership'],
-  ])('opens %s for a different browser account only after confirmation', async (destination, hash) => {
+  ])('redirects to OIDC login targeting %s for a different browser account only after confirmation', async (destination, hash) => {
     h.getSession.mockResolvedValue(browserSession('other-user'))
     h.redeem
       .mockResolvedValueOnce({ state: 'switch', confirmation })
       .mockResolvedValueOnce({ state: 'issued', subject: 'cook-user', ticket: 'switch-ticket' })
     const wrapper = await mountPage(hash)
     await vi.waitFor(() => expect(wrapper.text()).toContain('确认切换'))
-    expect(h.signIn).not.toHaveBeenCalled()
+    expect(h.startLogin).not.toHaveBeenCalled()
     expect(h.router.replace).not.toHaveBeenCalledWith('/settings?tab=account')
     expect(h.router.replace).not.toHaveBeenCalledWith('/pricing')
     await wrapper.findAll('button').find(button => button.text() === '确认切换')!.trigger('click')
-    await vi.waitFor(() => expect(h.router.replace).toHaveBeenCalledWith(destination))
+    await vi.waitFor(() => expect(h.startLogin).toHaveBeenCalledWith({ redirect: destination, prompt: 'login' }))
     expect(h.redeem).toHaveBeenLastCalledWith({ request, confirmation }, 'Bearer token-other-user')
-    expect(h.signIn).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 })

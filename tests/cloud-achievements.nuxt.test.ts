@@ -13,7 +13,12 @@ import CloudsPage from '../app/pages/clouds.vue'
 import { isCloudAchievementCollection } from '../app/utils/cloud-achievements'
 
 const h = vi.hoisted(() => ({ callFunction: vi.fn(), toast: vi.fn() }))
-mockNuxtImport('useCloudbase', () => () => ({ app: { callFunction: h.callFunction } }))
+mockNuxtImport('useYunleAuthClient', () => () => ({
+  getSession: async () => ({
+    data: { session: useState<User | null>('auth_user').value ? { access_token: 'alice-jwt', user: { id: useState<User | null>('auth_user').value!.id } } : null },
+    error: null,
+  }),
+}))
 mockNuxtImport('useAppToast', () => () => ({ add: h.toast }))
 
 const first: CloudAchievementCollection = {
@@ -39,6 +44,10 @@ describe('cloud collection client', () => {
     clearNuxtState()
     h.callFunction.mockReset().mockResolvedValue({ result: structuredClone(first) })
     h.toast.mockReset()
+    vi.spyOn($fetch, 'raw').mockImplementation((async (_url: string, init: { body: Record<string, unknown> }) => {
+      const res = await h.callFunction({ name: 'account-api', data: init.body })
+      return { ok: true, status: 200, _data: res?.result }
+    }) as never)
     vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
   afterEach(() => vi.restoreAllMocks())

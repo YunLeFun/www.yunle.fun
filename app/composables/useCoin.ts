@@ -58,7 +58,6 @@ export interface RewardHistoryPage {
  * - 与登录态联动：用户变化时自动刷新 / 清空
  */
 export function useCoin() {
-  const { app } = useCloudbase()
   const callFinance = useYunleFinance()
   const { user } = useTcbAuth()
 
@@ -72,7 +71,7 @@ export function useCoin() {
 
   /** 拉取账户全貌（余额 + 会员） */
   async function refresh(options: { throwOnError?: boolean } = {}): Promise<AccountSnapshot | null> {
-    if (!user.value || !app) {
+    if (!user.value || import.meta.server) {
       account.value = null
       return null
     }
@@ -113,7 +112,7 @@ export function useCoin() {
     bizId: string
     meta?: Record<string, unknown>
   }): Promise<{ balance: number, deduped: boolean }> {
-    if (!app)
+    if (import.meta.server)
       throw new Error('账户服务暂不可用')
     const result = await callFinance<{ balance: number, deduped: boolean }>(
       { action: 'deductCoin', ...params },
@@ -132,7 +131,7 @@ export function useCoin() {
    * 把漏发的云币 / 会员补回来。返回本次确认为已支付的订单数。
    */
   async function reconcileOrders(): Promise<{ reconciled: number, paid: number }> {
-    if (!user.value || !app)
+    if (!user.value || import.meta.server)
       return { reconciled: 0, paid: 0 }
     try {
       return await callFinance<{ reconciled: number, paid: number }>(
@@ -151,7 +150,7 @@ export function useCoin() {
     items: CoinTransaction[]
     nextSkip: number | null
   }> {
-    if (!app)
+    if (import.meta.server)
       return { items: [], nextSkip: null }
     return callFinance<{ items: CoinTransaction[], nextSkip: number | null }>(
       { action: 'listTransactions', skip: params.skip ?? 0, limit: params.limit ?? 20 },
@@ -164,7 +163,7 @@ export function useCoin() {
     items: OrderSummary[]
     nextSkip: number | null
   }> {
-    if (!app)
+    if (import.meta.server)
       return { items: [], nextSkip: null }
     return callFinance<{ items: OrderSummary[], nextSkip: number | null }>(
       { action: 'listOrders', skip: params.skip ?? 0, limit: params.limit ?? 10 },
@@ -174,7 +173,7 @@ export function useCoin() {
 
   /** 运营奖励历史（云币与会员统一来源记录）。 */
   async function listRewardHistory(params: { skip?: number, limit?: number } = {}): Promise<RewardHistoryPage> {
-    if (!app)
+    if (import.meta.server)
       return { items: [], nextSkip: null }
     const raw = await callFinance<unknown>(
       { action: 'listRewardHistory', skip: params.skip ?? 0, limit: params.limit ?? 20 },

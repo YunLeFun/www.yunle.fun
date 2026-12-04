@@ -119,22 +119,19 @@ async function save() {
     return
   try {
     saving.value = true
-    const { auth } = useCloudbase()
     const nickname = form.nickname.trim()
-    const updateData: Record<string, unknown> = {}
-    if (nickname !== (user.value?.nickname || ''))
-      updateData.nickname = nickname
-    if (form.avatar && form.avatar !== (user.value?.avatar || ''))
-      updateData.avatar_url = form.avatar
+    const hasNicknameChange = nickname !== (user.value?.nickname || '')
+    const hasAvatarChange = Boolean(form.avatar && form.avatar !== (user.value?.avatar || ''))
 
-    if (Object.keys(updateData).length > 0) {
-      const { error: updateError } = await auth.updateUser(updateData)
-      if (updateError)
-        throw updateError
+    if (hasNicknameChange || hasAvatarChange) {
+      const synced = await upsertMyProfile({
+        nickname,
+        avatar: form.avatar || user.value?.avatar || null,
+      })
+      if (!synced)
+        throw new Error('保存资料失败，请稍后重试')
 
       await fetchUser()
-      // 同步到公开资料表（关注 / 粉丝等展示）
-      await upsertMyProfile({ nickname, avatar: form.avatar || user.value?.avatar || null }).catch(() => {})
     }
     toast.add({ title: '欢迎来到云乐坊 ☁️', description: '资料已设置，开始探索吧', color: 'success' })
     markDone()

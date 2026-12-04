@@ -11,7 +11,6 @@ function errorMessage(error: unknown): string {
 }
 
 export function useAiPoints() {
-  const { app } = useCloudbase()
   const callFinance = useYunleFinance()
   const { user } = useTcbAuth()
   const account = shallowRef<AiPointAccount | null>(null)
@@ -34,7 +33,7 @@ export function useAiPoints() {
   }
 
   async function refresh(): Promise<void> {
-    if (!user.value || !app) {
+    if (!user.value || import.meta.server) {
       reset()
       return
     }
@@ -67,7 +66,7 @@ export function useAiPoints() {
   }
 
   async function loadMore(): Promise<void> {
-    if (!user.value || !app || !nextCursor.value || loadingMore.value)
+    if (!user.value || import.meta.server || !nextCursor.value || loadingMore.value)
       return
     const epoch = requestEpoch
     const requestedUserId = user.value.id

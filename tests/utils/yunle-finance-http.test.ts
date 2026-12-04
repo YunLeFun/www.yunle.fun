@@ -86,7 +86,7 @@ describe('callYunleFinanceTransport', () => {
     })
   })
 
-  it('rejects unauthenticated or anonymous sessions on requiresAuth HTTP calls without calling SDK', async () => {
+  it('rejects unauthenticated or anonymous sessions on requiresAuth HTTP calls', async () => {
     const httpFetch = vi.fn()
     const callFunction = vi.fn()
 
@@ -127,7 +127,7 @@ describe('callYunleFinanceTransport', () => {
     expect(callFunction).not.toHaveBeenCalled()
   })
 
-  it('throws FinanceHttpError on non-2xx HTTP responses without retrying SDK', async () => {
+  it('throws FinanceHttpError on non-2xx HTTP responses', async () => {
     const httpFetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 401,
@@ -166,57 +166,25 @@ describe('callYunleFinanceTransport', () => {
     expect(callFunction).not.toHaveBeenCalled()
   })
 
-  it('keeps non-production tenants (empty origin) on SDK even when auth.getSession is present', async () => {
-    const httpFetch = vi.fn()
-    const callFunction = vi.fn().mockResolvedValue({ result: { coins: 7 } })
-
-    const res = await callYunleFinanceTransport(
-      { action: 'getAccount' },
-      {
-        origin: '',
-        app: { callFunction },
-        auth: {
-          getSession: vi.fn().mockResolvedValue({
-            data: { session: { access_token: 'dev-tenant-jwt' } },
-          }),
-        },
-        httpFetch,
-      },
-      { requiresAuth: true },
-    )
-
-    expect(res).toEqual({ coins: 7 })
-    expect(httpFetch).not.toHaveBeenCalled()
-    expect(callFunction).toHaveBeenCalledWith({
-      name: 'account-api',
-      data: { action: 'getAccount' },
-    })
-  })
-
-  it('falls back to app.callFunction in test stubs without auth.getSession', async () => {
-    const callFunction = vi.fn().mockResolvedValue({ result: { coins: 42 } })
-
-    const res = await callYunleFinanceTransport(
+  it('throws 503 FinanceHttpError when auth.getSession is unavailable', async () => {
+    await expect(callYunleFinanceTransport(
       { action: 'getWallet' },
-      { origin: 'https://api.yunle.fun', app: { callFunction }, auth: null },
-    )
-
-    expect(res).toEqual({ coins: 42 })
-    expect(callFunction).toHaveBeenCalledWith({
-      name: 'account-api',
-      data: { action: 'getWallet' },
+      { origin: 'https://api.yunle.fun', app: null, auth: null },
+    )).rejects.toMatchObject({
+      name: 'FinanceHttpError',
+      httpStatus: 503,
+      code: 'finance_unavailable',
     })
   })
 
   it('propagates transient getSession errors instead of treating them as signed-out', async () => {
     const httpFetch = vi.fn()
-    const callFunction = vi.fn()
 
     await expect(callYunleFinanceTransport(
       { action: 'getAppSupport', appId: 'ai-sfc' },
       {
         origin: 'https://api.yunle.fun',
-        app: { callFunction },
+        app: null,
         auth: {
           getSession: vi.fn().mockResolvedValue({
             data: { session: null },
@@ -233,10 +201,9 @@ describe('callYunleFinanceTransport', () => {
     })
 
     expect(httpFetch).not.toHaveBeenCalled()
-    expect(callFunction).not.toHaveBeenCalled()
   })
 
-  it('treats explicit CloudBase signed-out error cleanly for public reads', async () => {
+  it('treats explicit signed-out error cleanly for public reads', async () => {
     const httpFetch = vi.fn().mockResolvedValue({ ok: true, status: 200, _data: { items: [] } })
 
     await expect(callYunleFinanceTransport(
@@ -255,11 +222,9 @@ describe('callYunleFinanceTransport', () => {
     )).resolves.toEqual({ items: [] })
   })
 
-  it('resolves runtime financeOrigin from runtime cloudbaseEnvId unless explicitly overridden or disabled', () => {
-    expect(resolveFinanceOrigin('', 'yunlefun-8g7ybcxc7345c490')).toBe('https://api.yunle.fun')
-    expect(resolveFinanceOrigin('', 'yunlefun-dev-0ge03bdod37093d1')).toBe('')
-    expect(resolveFinanceOrigin('https://staging-api.yunle.fun', 'yunlefun-dev-0ge03bdod37093d1')).toBe('https://staging-api.yunle.fun')
-    expect(resolveFinanceOrigin('sdk', 'yunlefun-8g7ybcxc7345c490')).toBe('')
+  it('resolves runtime financeOrigin defaulting to https://api.yunle.fun when unset', () => {
+    expect(resolveFinanceOrigin('')).toBe('https://api.yunle.fun')
+    expect(resolveFinanceOrigin('https://staging-api.yunle.fun')).toBe('https://staging-api.yunle.fun')
   })
 
   it('routes wxpay-order calls to /wxpay-order and exposes response payload on FinanceHttpError.data', async () => {

@@ -33,7 +33,7 @@ function withSessionTimeout<T>(
 }
 
 export function useServerSession() {
-  const { auth } = useCloudbase()
+  const auth = useYunleAuthClient()
   const nuxtApp = useNuxtApp()
   const config = useRuntimeConfig()
   const serverSession = (!import.meta.server && config.public.cookieSession)
@@ -59,6 +59,7 @@ export function useServerSession() {
       return false
     const accessToken = data?.session?.access_token
     const refreshToken = data?.session?.refresh_token
+    const expiresAt = data?.session?.expires_at
     if (!accessToken || !refreshToken)
       return false
     const pairKey = `${accessToken}:${refreshToken}`
@@ -67,7 +68,7 @@ export function useServerSession() {
     const res = await withSessionTimeout('/api/session/login', opts =>
       $fetch<{ ok?: boolean, user?: { uid: string, name?: string }, loggedInAt?: number }>(
         '/api/session/login',
-        { method: 'POST', body: { accessToken, refreshToken }, ...opts },
+        { method: 'POST', body: { accessToken, refreshToken, expiresAt }, ...opts },
       ))
     // 若封签期间已触发 clearServerSession / 登出，丢弃过期响应避免回填登录态
     if (getSessionEpoch() !== enqueuedEpoch)
@@ -115,19 +116,29 @@ export function useServerSession() {
       const startEpoch = getSessionEpoch()
       try {
         const res = await withSessionTimeout('/api/session/bootstrap', opts =>
-          $fetch<{ accessToken?: string, refreshToken?: string }>('/api/session/bootstrap', { method: 'POST', ...opts }))
+          $fetch<{
+            accessToken?: string
+            refreshToken?: string
+            expiresAt?: number
+            user?: { uid?: string, name?: string }
+            loggedInAt?: number
+          }>('/api/session/bootstrap', { method: 'POST', ...opts }))
         if (getSessionEpoch() !== startEpoch || !res?.accessToken || !res?.refreshToken)
           return false
-        // setSession 内部用 refresh_token 刷新并恢复会话
-        const { data, error } = await auth.setSession({
-          access_token: res.accessToken,
-          refresh_token: res.refreshToken,
+        auth.setSession({
+          accessToken: res.accessToken,
+          refreshToken: res.refreshToken,
+          expiresAt: res.expiresAt,
+          userId: res.user?.uid,
         })
-        if (getSessionEpoch() !== startEpoch || error || !data?.session)
-          return false
-        // 刷新会轮换一次性 refresh_token：必须等重封落地再继续，但即便重封暂时失败，
-        // 只要期间未登出且 auth.setSession 已恢复 SDK 会话，仍应返回 true 避免误清当前登录态。
-        await setServerSession().catch(() => false)
+        nuxtApp._serverSessionLastSealedPair = `${res.accessToken}:${res.refreshToken}`
+        if (serverSession && res.user?.uid) {
+          serverSession.session.value = {
+            ...serverSession.session.value,
+            user: { uid: res.user.uid, name: res.user.name },
+            loggedInAt: res.loggedInAt,
+          }
+        }
         return getSessionEpoch() === startEpoch
       }
       catch {

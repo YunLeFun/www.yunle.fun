@@ -25,7 +25,6 @@ export interface GitHubAppConnection {
 }
 
 export function useGitHubApp() {
-  const { app } = useCloudbase()
   const { user } = useTcbAuth()
 
   // 全局共享连接态，避免每个组件各查一次
@@ -35,15 +34,15 @@ export function useGitHubApp() {
   const isConnected = computed(() => !!connection.value?.connected)
   const githubLogin = computed(() => connection.value?.githubLogin || '')
 
-  async function call<T>(action: string, data: Record<string, unknown> = {}): Promise<T> {
-    if (!app || !user.value)
+  async function call<T>(_action: string, _data: Record<string, unknown> = {}): Promise<T> {
+    if (import.meta.server || !user.value)
       throw new Error('请先登录')
-    const res = await app.callFunction({ name: 'github-api', data: { action, ...data } })
-    return res.result as T
+    // Legacy github-api SCF has been decommissioned; GitHubRepoField falls back to public repo lookup.
+    throw new Error('GitHub App 服务暂不可用')
   }
 
   async function refreshConnection(): Promise<GitHubAppConnection> {
-    if (!app || !user.value) {
+    if (import.meta.server || !user.value) {
       connection.value = { connected: false }
       return connection.value
     }

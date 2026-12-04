@@ -11,8 +11,7 @@ export function cookHandoffConfig(event: H3Event) {
   disableSessionResponseCaching(event)
   setHeader(event, 'referrer-policy', 'no-referrer')
   const config = useRuntimeConfig(event)
-  if (!/^[a-f\d]{64}$/i.test(config.cookWebHandoffToken)
-    || config.public.cloudbaseEnvId !== 'yunlefun-8g7ybcxc7345c490') {
+  if (!/^[a-f\d]{64}$/i.test(config.cookWebHandoffToken)) {
     throw createError({ statusCode: 404, statusMessage: 'Account handoff unavailable' })
   }
   return config

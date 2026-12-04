@@ -1,9 +1,10 @@
+const REFRESH_LEEWAY_MS = 60_000
+
 /**
- * 双层会话 · 取原始令牌恢复会话（Phase 1，见 docs/cookie-session-migration.md）
+ * 双层会话 · 取回或透明刷新 OIDC 会话令牌
  *
- * 验 httpOnly cookie，取出封存的「原始 CloudBase 令牌」回传给客户端，由客户端 auth.setSession()
- * 恢复**原始会话**（openid 正确 → 直读数据库可用，避免 custom-ticket 会话的 DB 权限限制）。
- * 令牌存于 cookie 的 secure 段（仅服务端可读），随 HTTPS 响应下发，客户端落内存（memory-only）。
+ * 验 httpOnly cookie：若 accessToken 仍在有效期内直接回传；若临期或已过期，
+ * 用 cookie 中封存的 refreshToken 向 auth.yunle.fun 换发新令牌并重封 cookie。
  */
 export default defineEventHandler(async (event) => {
   disableSessionResponseCaching(event)
@@ -12,14 +13,109 @@ export default defineEventHandler(async (event) => {
   assertSameOrigin(event)
   rateLimit(event, { key: 'session-bootstrap', limit: 60, windowMs: 60_000 })
 
-  // bootstrap 本身负责判断是否有可恢复会话，因此游客态不能使用会主动抛 401 的 requireUserSession。
   const session = await getUserSession(event)
   const accessToken = session.secure?.accessToken
   const refreshToken = session.secure?.refreshToken
-  // 游客没有可恢复的会话是正常启动状态，不应以 4xx 污染浏览器控制台。
-  if (!accessToken || !refreshToken) {
+  const expiresAt = session.secure?.expiresAt
+    ?? (accessToken ? decodeServerJwtExpMs(accessToken) ?? undefined : undefined)
+
+  if (!accessToken && !refreshToken) {
     setResponseStatus(event, 204)
-    return
+    return null
   }
-  return { accessToken, refreshToken }
+
+  const now = Date.now()
+  const needsRefresh = !accessToken || !expiresAt || now >= expiresAt - REFRESH_LEEWAY_MS
+  if (!needsRefresh && refreshToken) {
+    return {
+      accessToken,
+      refreshToken,
+      expiresAt,
+      user: session.user,
+      loggedInAt: session.loggedInAt,
+    }
+  }
+
+  if (!refreshToken) {
+    await clearUserSession(event)
+    setResponseStatus(event, 204)
+    return null
+  }
+
+  const config = useRuntimeConfig(event)
+  const authOrigin = String(config.public.authOrigin || 'https://auth.yunle.fun').replace(/\/+$/, '')
+  const clientId = String(config.public.authClientId || 'www-web')
+  const financeOrigin = String(config.public.financeOrigin || 'https://api.yunle.fun').replace(/\/+$/, '')
+
+  const response = await $fetch.raw<{ access_token?: string, refresh_token?: string, expires_in?: number }>(
+    `${authOrigin}/api/auth/oauth2/token`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        client_id: clientId,
+        resource: financeOrigin,
+        refresh_token: refreshToken,
+      }).toString(),
+      ignoreResponseError: true,
+      timeout: 5_000,
+      retry: 0,
+    },
+  ).catch(() => null)
+
+  if (!response) {
+    if (accessToken && expiresAt && expiresAt > now) {
+      return {
+        accessToken,
+        refreshToken,
+        expiresAt,
+        user: session.user,
+        loggedInAt: session.loggedInAt,
+      }
+    }
+    throw createError({ statusCode: 503, statusMessage: 'auth refresh unavailable' })
+  }
+
+  if (response.status === 400 || response.status === 401 || response.status === 403) {
+    await clearUserSession(event)
+    setResponseStatus(event, 204)
+    return null
+  }
+
+  if (!response.ok || !response._data?.access_token) {
+    if (accessToken && expiresAt && expiresAt > now) {
+      return {
+        accessToken,
+        refreshToken,
+        expiresAt,
+        user: session.user,
+        loggedInAt: session.loggedInAt,
+      }
+    }
+    throw createError({ statusCode: 503, statusMessage: 'auth refresh unavailable' })
+  }
+
+  const nextAccessToken = response._data.access_token
+  const nextRefreshToken = response._data.refresh_token || refreshToken
+  const nextExpiresAt = typeof response._data.expires_in === 'number'
+    ? Date.now() + response._data.expires_in * 1000
+    : (decodeServerJwtExpMs(nextAccessToken) ?? Date.now() + 3600_000)
+
+  await setUserSession(event, {
+    ...session,
+    secure: {
+      accessToken: nextAccessToken,
+      refreshToken: nextRefreshToken,
+      expiresAt: nextExpiresAt,
+    },
+  })
+
+  return {
+    accessToken: nextAccessToken,
+    refreshToken: nextRefreshToken,
+    expiresAt: nextExpiresAt,
+    user: session.user,
+    loggedInAt: session.loggedInAt,
+  }
 })

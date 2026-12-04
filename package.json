@@ -33,8 +33,6 @@
     "ci": "npm i -g corepack && pnpm install"
   },
   "dependencies": {
-    "@cloudbase/js-sdk": "catalog:",
-    "@cloudbase/signature-nodejs": "catalog:",
     "@iconify-json/lucide": "catalog:",
     "@lucide/vue": "catalog:",
     "@nuxt/ui": "catalog:",

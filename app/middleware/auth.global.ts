@@ -25,7 +25,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const restorationState = () => resolveAuthRestorationState({
     cookieSessionEnabled,
     hasCurrentUser: Boolean(currentUser.value?.id),
-    hasPersistedCredentials: hasPersistedCloudbaseCredentials(config.public.cloudbaseEnvId),
+    hasPersistedCredentials: false,
     serverSessionLoggedIn: Boolean(serverSession?.loggedIn.value),
     serverSessionReady: !cookieSessionEnabled || Boolean(serverSession?.ready.value),
   })

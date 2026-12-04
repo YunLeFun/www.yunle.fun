@@ -13,7 +13,12 @@ mockNuxtImport('useMembership', () => () => ({
   state: ref(null),
   refresh: h.s.refreshMembership,
 }))
-mockNuxtImport('useCloudbase', () => () => ({ app: { callFunction: h.s.callFunction } }))
+mockNuxtImport('useYunleAuthClient', () => () => ({
+  getSession: async () => ({
+    data: { session: h.s.user?.value ? { access_token: 'user-jwt', user: { id: h.s.user.value.id } } : null },
+    error: null,
+  }),
+}))
 mockNuxtImport('useAccountAccess', () => () => ({ refresh: h.s.refreshAccountAccess }))
 mockNuxtImport('useAppToast', () => () => ({ add: h.s.toastAdd }))
 
@@ -28,6 +33,10 @@ describe('settings account deletion state', () => {
     h.s.refreshMembership = vi.fn()
     h.s.refreshAccountAccess = vi.fn()
     h.s.toastAdd = vi.fn()
+    vi.spyOn($fetch, 'raw').mockImplementation((async (_url: string, init: { body: Record<string, unknown> }) => {
+      const res = await h.s.callFunction({ name: 'account-api', data: init.body })
+      return { ok: true, status: 200, _data: res?.result }
+    }) as never)
     h.s.callFunction = vi.fn(async ({ data }: { data: { action: string } }) => {
       if (data.action === 'getAccountDeletionStatus') {
         return {

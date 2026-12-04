@@ -1,13 +1,6 @@
 /**
  * CloudBase Auth 类型定义和工具函数
  */
-import type {
-  LinkIdentityReq,
-  ResetPasswordForEmailRes,
-  SignInWithOtpRes,
-  SignUpRes,
-  UpdateUserWithVerificationRes,
-} from '@cloudbase/js-sdk/auth'
 import { isOAuthUsernamePlaceholder } from '../../utils/username'
 
 /** CloudBase Auth SDK 返回的原始用户类型 */
@@ -71,16 +64,15 @@ export interface AuthState {
   error: string | null
 }
 
-/** OTP data 返回类型 */
-// AuthResult has a separate error branch with null callbacks. Callers store only
-// data returned after checking `error`, so keep these types on the success branch.
-type SuccessData<T> = Extract<T, { error: null }> extends { data: infer D } ? D : never
-
-export type TcbOtpData = SuccessData<SignInWithOtpRes>
-export type TcbSignUpData = SuccessData<SignUpRes>
-export type TcbBindVerificationData = SuccessData<UpdateUserWithVerificationRes> | { user?: unknown }
-export type TcbResetPasswordData = SuccessData<ResetPasswordForEmailRes>
-export type { LinkIdentityReq }
+export type TcbOtpData = Record<string, unknown>
+export type TcbSignUpData = Record<string, unknown>
+export type TcbBindVerificationData = { user?: unknown } & Record<string, unknown>
+export type TcbResetPasswordData = Record<string, unknown>
+export interface LinkIdentityReq {
+  provider_id: string
+  provider_redirect_uri?: string
+  [key: string]: unknown
+}
 
 /**
  * 将 CloudBase User 转为本地 User 结构

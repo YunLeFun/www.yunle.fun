@@ -26,7 +26,6 @@ function deriveState(record: MembershipRecord | null, now: number): MembershipSt
  * - 与 useTcbAuth 联动：用户登出时自动清空
  */
 export function useMembership() {
-  const { app } = useCloudbase()
   const callFinance = useYunleFinance()
   const { user } = useTcbAuth()
 
@@ -43,7 +42,7 @@ export function useMembership() {
       record.value = null
       return null
     }
-    if (!app) {
+    if (import.meta.server) {
       return record.value
     }
     loading.value = true

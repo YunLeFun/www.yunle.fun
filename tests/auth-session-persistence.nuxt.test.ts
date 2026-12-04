@@ -14,14 +14,17 @@ const h = vi.hoisted(() => ({
   auth: {
     getSession: vi.fn(),
     setSession: vi.fn(),
-    getUser: vi.fn(),
-    updateUser: vi.fn(),
-    signOut: vi.fn(),
+    clearSession: vi.fn(),
+    startLogin: vi.fn(),
+    completeCallback: vi.fn(),
+    redirectToLogout: vi.fn(),
   },
+  userInfo: null as Record<string, unknown> | null,
   onLogin: vi.fn(),
   onBootstrap: vi.fn(),
   onLogout: vi.fn(),
-  upsertMyProfile: vi.fn(async () => true),
+  getProfile: vi.fn(async () => null as Record<string, unknown> | null),
+  upsertMyProfile: vi.fn(async () => ({ userId: 'uid-1', login: 'alice', nickname: 'Alice', avatar: null, description: '' })),
   refreshAccountAccess: vi.fn(async () => ({ restricted: false })),
   resumeAfterSessionRecovery: vi.fn(async () => {}),
   navigateTo: vi.fn((to: unknown) => to),
@@ -45,10 +48,7 @@ registerEndpoint('/api/session/logout', {
   handler: () => h.onLogout(),
 })
 
-mockNuxtImport('useCloudbase', () => () => ({
-  app: { callFunction: vi.fn() },
-  auth: h.auth,
-}))
+mockNuxtImport('useYunleAuthClient', () => () => h.auth)
 
 mockNuxtImport('useUserSession', () => () => ({
   ready: computed(() => readyState.value),
@@ -62,6 +62,7 @@ mockNuxtImport('useUserSession', () => () => ({
 
 mockNuxtImport('useAppToast', () => () => ({ add: vi.fn() }))
 mockNuxtImport('useUserProfile', () => () => ({
+  getProfile: h.getProfile,
   upsertMyProfile: h.upsertMyProfile,
   syncRestricted: ref(false),
 }))
@@ -77,6 +78,18 @@ vi.mock('../app/composables/auth/useAcquisition', () => ({
     resumeAfterSessionRecovery: h.resumeAfterSessionRecovery,
   }),
 }))
+
+vi.mock('~/utils/yunle-oidc', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../app/utils/yunle-oidc')>()
+  return {
+    ...actual,
+    fetchOidcUserInfo: vi.fn(async () => {
+      if (!h.userInfo)
+        throw new Error('登录态已失效，请重新登录')
+      return h.userInfo
+    }),
+  }
+})
 
 function createDeferred<T>() {
   let resolve!: (value: T) => void
@@ -104,68 +117,61 @@ describe('auth session persistence & dual-layer synchronization', () => {
     useState<unknown>('auth_user').value = null
     useState<boolean>('auth_ready').value = false
     useState<number>('auth_epoch').value = 0
-    useState<boolean>('auth_needs_onboarding').value = false
+    useState<boolean>('needs_onboarding').value = false
     sessionState.value = null
     readyState.value = true
 
+    h.userInfo = null
     h.auth.getSession.mockReset()
     h.auth.setSession.mockReset()
-    h.auth.getUser.mockReset()
-    h.auth.updateUser.mockReset().mockResolvedValue({ error: null })
-    h.auth.signOut.mockReset()
+    h.auth.clearSession.mockReset()
+    h.auth.redirectToLogout.mockReset()
     h.onLogin.mockReset()
     h.onBootstrap.mockReset()
     h.onLogout.mockReset()
+    h.getProfile.mockReset().mockResolvedValue(null)
     h.upsertMyProfile.mockClear()
     h.refreshAccountAccess.mockClear()
     h.navigateTo.mockClear()
   })
 
-  it('awaits cookie re-sealing after setSession rotates refresh_token and deduplicates concurrent bootstraps', async () => {
-    const loginDeferred = createDeferred<{ ok: true, user: { uid: string, name: string }, loggedInAt: number }>()
-    let rotatedSession: { access_token: string, refresh_token: string } | null = null
+  it('restores rotated tokens directly from /api/session/bootstrap and deduplicates concurrent bootstraps', async () => {
+    let memorySession: { access_token: string, refresh_token: string, expires_at: number, user: { id: string } } | null = null
 
     h.auth.getSession.mockImplementation(async () => ({
-      data: { session: rotatedSession },
+      data: { session: memorySession },
+      error: null,
     }))
-    h.auth.setSession.mockImplementation(async () => {
-      rotatedSession = { access_token: 'access-rotated', refresh_token: 'refresh-rotated' }
-      return { data: { session: rotatedSession }, error: null }
+    h.auth.setSession.mockImplementation((next: { accessToken: string, refreshToken: string, expiresAt?: number, userId?: string }) => {
+      memorySession = {
+        access_token: next.accessToken,
+        refresh_token: next.refreshToken,
+        expires_at: next.expiresAt ?? Date.now() + 3600_000,
+        user: { id: next.userId || '' },
+      }
     })
-    h.onBootstrap.mockResolvedValue({ accessToken: 'access-old', refreshToken: 'refresh-old' })
-    h.onLogin.mockImplementation(() => loginDeferred.promise)
-
-    const { bootstrapFromCookie } = useServerSession()
-    let settled = false
-    const first = bootstrapFromCookie().then((result) => {
-      settled = true
-      return result
-    })
-    const second = bootstrapFromCookie()
-
-    await vi.waitFor(() => {
-      expect(h.onLogin).toHaveBeenCalledWith({
-        accessToken: 'access-rotated',
-        refreshToken: 'refresh-rotated',
-      })
-    })
-    expect(settled).toBe(false)
-    expect(h.auth.setSession).toHaveBeenCalledTimes(1)
-
-    loginDeferred.resolve({
-      ok: true,
+    h.onBootstrap.mockResolvedValue({
+      accessToken: 'access-rotated',
+      refreshToken: 'refresh-rotated',
+      expiresAt: Date.now() + 3600_000,
       user: { uid: 'uid-1', name: '云游者' },
       loggedInAt: 1700000000000,
     })
 
-    await expect(Promise.all([first, second])).resolves.toEqual([true, true])
-    expect(settled).toBe(true)
+    const { bootstrapFromCookie } = useServerSession()
+    const [first, second] = await Promise.all([bootstrapFromCookie(), bootstrapFromCookie()])
+
+    expect(first).toBe(true)
+    expect(second).toBe(true)
+    expect(h.onBootstrap).toHaveBeenCalledTimes(1)
+    expect(h.auth.setSession).toHaveBeenCalledTimes(1)
     expect(sessionState.value?.user).toEqual({ uid: 'uid-1', name: '云游者' })
   })
 
   it('skips redundant /api/session/login for identical tokens and clears serverSession on logout', async () => {
     h.auth.getSession.mockResolvedValue({
-      data: { session: { access_token: 'a1', refresh_token: 'r1' } },
+      data: { session: { access_token: 'a1', refresh_token: 'r1', expires_at: 1_800_000_000_000 } },
+      error: null,
     })
     h.onLogin.mockResolvedValue({
       ok: true,
@@ -194,16 +200,13 @@ describe('auth session persistence & dual-layer synchronization', () => {
         session: {
           access_token: 'access-new',
           refresh_token: 'refresh-new',
-          user: { id: 'uid-2', username: 'alice', nickname: 'Alice', is_anonymous: false },
+          expires_at: 1_800_000_000_000,
+          user: { id: 'uid-2' },
         },
-      },
-    })
-    h.auth.getUser.mockResolvedValue({
-      data: {
-        user: { id: 'uid-2', username: 'alice', nickname: 'Alice', is_anonymous: false },
       },
       error: null,
     })
+    h.userInfo = { sub: 'uid-2', name: 'Alice', email: null, phone_number: null, picture: null }
     h.onLogin.mockImplementation(() => {
       events.push('login:start')
       return loginDeferred.promise.then((res) => {
@@ -234,22 +237,19 @@ describe('auth session persistence & dual-layer synchronization', () => {
     expect(core.user.value?.id).toBe('uid-2')
   })
 
-  it('does not call bootstrapFromCookie when an active non-anonymous SDK session already exists', async () => {
+  it('does not call bootstrapFromCookie when an active memory session already exists', async () => {
     h.auth.getSession.mockResolvedValue({
       data: {
         session: {
           access_token: 'access-live',
           refresh_token: 'refresh-live',
-          user: { id: 'uid-3', username: 'bob', nickname: 'Bob', is_anonymous: false },
+          expires_at: 1_800_000_000_000,
+          user: { id: 'uid-3' },
         },
-      },
-    })
-    h.auth.getUser.mockResolvedValue({
-      data: {
-        user: { id: 'uid-3', username: 'bob', nickname: 'Bob', is_anonymous: false },
       },
       error: null,
     })
+    h.userInfo = { sub: 'uid-3', name: 'Bob', email: null, phone_number: null, picture: null }
     h.onLogin.mockResolvedValue({
       ok: true,
       user: { uid: 'uid-3', name: 'Bob' },
@@ -260,40 +260,35 @@ describe('auth session persistence & dual-layer synchronization', () => {
     await core.checkAuthStatus()
 
     expect(h.onBootstrap).not.toHaveBeenCalled()
-    expect(h.auth.setSession).not.toHaveBeenCalled()
     expect(h.onLogin).toHaveBeenCalledTimes(1)
     expect(core.user.value?.id).toBe('uid-3')
     expect(core.authReady.value).toBe(true)
   })
 
   it('restores session in auth.global middleware when authReady was set on a guest route and a cookie session exists', async () => {
-    let sdkSession: { access_token: string, refresh_token: string, user: Record<string, unknown> } | null = null
+    let sdkSession: { access_token: string, refresh_token: string, expires_at: number, user: { id: string } } | null = null
     sessionState.value = { user: { uid: 'uid-4', name: 'Restored' } }
     useState<boolean>('auth_ready').value = true
     useState<unknown>('auth_user').value = null
 
     h.auth.getSession.mockImplementation(async () => ({
       data: { session: sdkSession },
-    }))
-    h.auth.setSession.mockImplementation(async () => {
-      sdkSession = {
-        access_token: 'access-4',
-        refresh_token: 'refresh-4',
-        user: { id: 'uid-4', username: 'restored', nickname: 'Restored', is_anonymous: false },
-      }
-      return { data: { session: sdkSession }, error: null }
-    })
-    h.auth.getUser.mockResolvedValue({
-      data: {
-        user: { id: 'uid-4', username: 'restored', nickname: 'Restored', is_anonymous: false },
-      },
       error: null,
+    }))
+    h.auth.setSession.mockImplementation((next: { accessToken: string, refreshToken: string, expiresAt?: number, userId?: string }) => {
+      sdkSession = {
+        access_token: next.accessToken,
+        refresh_token: next.refreshToken,
+        expires_at: next.expiresAt ?? Date.now() + 3600_000,
+        user: { id: next.userId || 'uid-4' },
+      }
     })
-    h.onBootstrap.mockResolvedValue({ accessToken: 'access-old-4', refreshToken: 'refresh-old-4' })
-    h.onLogin.mockResolvedValue({
-      ok: true,
+    h.userInfo = { sub: 'uid-4', name: 'Restored', email: null, phone_number: null, picture: null }
+    h.onBootstrap.mockResolvedValue({
+      accessToken: 'access-4',
+      refreshToken: 'refresh-4',
+      expiresAt: Date.now() + 3600_000,
       user: { uid: 'uid-4', name: 'Restored' },
-      loggedInAt: 1700000000000,
     })
 
     const result = await authMiddleware(
@@ -303,25 +298,24 @@ describe('auth session persistence & dual-layer synchronization', () => {
 
     expect(result).toBeUndefined()
     expect(h.navigateTo).not.toHaveBeenCalled()
-    expect(h.auth.setSession).toHaveBeenCalledTimes(1)
     expect((useState<{ id?: string } | null>('auth_user').value)?.id).toBe('uid-4')
   })
 
   it('does not resurrect user or cached serverSession when logout runs during an in-flight fetchUser seal', async () => {
     const loginDeferred = createDeferred<{ ok: true, user: { uid: string, name: string }, loggedInAt: number }>()
-    const rawUser = { id: 'uid-5', username: 'alice', nickname: 'Alice', is_anonymous: false }
-    let sdkSession: { access_token: string, refresh_token: string, user: typeof rawUser } | null = {
+    let sdkSession: { access_token: string, refresh_token: string, expires_at: number, user: { id: string } } | null = {
       access_token: 'access-5',
       refresh_token: 'refresh-5',
-      user: rawUser,
+      expires_at: 1_800_000_000_000,
+      user: { id: 'uid-5' },
     }
     const order: string[] = []
 
-    h.auth.getSession.mockImplementation(async () => ({ data: { session: sdkSession } }))
-    h.auth.getUser.mockResolvedValue({ data: { user: rawUser }, error: null })
-    h.auth.signOut.mockImplementation(async () => {
+    h.auth.getSession.mockImplementation(async () => ({ data: { session: sdkSession }, error: null }))
+    h.userInfo = { sub: 'uid-5', name: 'Alice', email: null, phone_number: null, picture: null }
+    h.auth.clearSession.mockImplementation(() => {
       sdkSession = null
-      order.push('sdk:signOut')
+      order.push('client:clear')
     })
     h.onLogin.mockImplementation(() => {
       order.push('api:login:start')
@@ -339,7 +333,7 @@ describe('auth session persistence & dual-layer synchronization', () => {
     await vi.waitFor(() => expect(order).toContain('api:login:start'))
 
     const logoutPromise = core.logout()
-    await vi.waitFor(() => expect(order).toContain('sdk:signOut'))
+    await vi.waitFor(() => expect(order).toContain('client:clear'))
     expect(core.isAuthenticated.value).toBe(false)
 
     loginDeferred.resolve({
@@ -357,56 +351,19 @@ describe('auth session persistence & dual-layer synchronization', () => {
     expect(order.indexOf('api:logout')).toBeGreaterThan(order.indexOf('api:login:start'))
   })
 
-  it('keeps restored SDK session and retries cookie sealing if initial bootstrap seal fails transiently', async () => {
-    let sdkSession: { access_token: string, refresh_token: string, user: Record<string, unknown> } | null = null
-    h.auth.getSession.mockImplementation(async () => ({
-      data: { session: sdkSession },
-    }))
-    h.auth.setSession.mockImplementation(async () => {
-      sdkSession = {
-        access_token: 'access-restored',
-        refresh_token: 'refresh-restored',
-        user: { id: 'uid-6', username: 'grace', nickname: 'Grace', is_anonymous: false },
-      }
-      return { data: { session: sdkSession }, error: null }
-    })
-    h.auth.getUser.mockResolvedValue({
-      data: {
-        user: { id: 'uid-6', username: 'grace', nickname: 'Grace', is_anonymous: false },
-      },
-      error: null,
-    })
-    h.onBootstrap.mockResolvedValue({ accessToken: 'access-old-6', refreshToken: 'refresh-old-6' })
-    h.onLogin
-      .mockRejectedValueOnce(new Error('500 internal error'))
-      .mockResolvedValueOnce({ ok: true, user: { uid: 'uid-6', name: 'Grace' }, loggedInAt: 1700000000000 })
-
-    const core = useTcbAuthCore()
-    await core.checkAuthStatus()
-
-    expect(core.authReady.value).toBe(true)
-    expect(core.isAuthenticated.value).toBe(true)
-    expect(core.user.value?.id).toBe('uid-6')
-    expect(h.onLogin).toHaveBeenCalledTimes(2)
-    expect(sessionState.value?.user).toEqual({ uid: 'uid-6', name: 'Grace' })
-  })
-
   it('serializes slow logout before a subsequent re-login seal so late logout never wipes the new cookie', async () => {
     const logoutDeferred = createDeferred<{ ok: boolean }>()
     const order: string[] = []
-    let currentSession: { access_token: string, refresh_token: string } | null = {
+    let currentSession: { access_token: string, refresh_token: string, expires_at: number, user: { id: string } } | null = {
       access_token: 'access-old',
       refresh_token: 'refresh-old',
+      expires_at: 1_800_000_000_000,
+      user: { id: 'uid-7' },
     }
 
-    h.auth.getSession.mockImplementation(async () => ({ data: { session: currentSession } }))
-    h.auth.getUser.mockResolvedValue({
-      data: {
-        user: { id: 'uid-7', username: 'henry', nickname: 'Henry', is_anonymous: false },
-      },
-      error: null,
-    })
-    h.auth.signOut.mockImplementation(async () => {
+    h.auth.getSession.mockImplementation(async () => ({ data: { session: currentSession }, error: null }))
+    h.userInfo = { sub: 'uid-7', name: 'Henry', email: null, phone_number: null, picture: null }
+    h.auth.clearSession.mockImplementation(() => {
       currentSession = null
     })
     h.onLogout.mockImplementation(() => {
@@ -431,11 +388,14 @@ describe('auth session persistence & dual-layer synchronization', () => {
     const logoutPromise = core.logout()
     await vi.waitFor(() => expect(order).toEqual(['logout:start']))
 
-    // User immediately signs in again while previous /api/session/logout is still in-flight
-    currentSession = { access_token: 'access-relogin', refresh_token: 'refresh-relogin' }
+    currentSession = {
+      access_token: 'access-relogin',
+      refresh_token: 'refresh-relogin',
+      expires_at: 1_800_000_000_000,
+      user: { id: 'uid-7' },
+    }
     const reloginPromise = core.fetchUser()
 
-    // Flush microtasks: new seal must wait until pending logout completes
     await Promise.resolve()
     await Promise.resolve()
     expect(order).toEqual(['logout:start'])
@@ -448,7 +408,7 @@ describe('auth session persistence & dual-layer synchronization', () => {
     expect(sessionState.value?.user).toEqual({ uid: 'uid-7', name: 'Henry' })
   })
 
-  it('bounds stalled /api/session/login requests with a timeout so SDK login and subsequent logout never hang indefinitely', async () => {
+  it('bounds stalled /api/session/login requests with a timeout so user fetch never hangs indefinitely', async () => {
     vi.useFakeTimers()
     try {
       const neverSettling = new Promise<never>(() => {})
@@ -457,16 +417,13 @@ describe('auth session persistence & dual-layer synchronization', () => {
           session: {
             access_token: 'access-stalled',
             refresh_token: 'refresh-stalled',
-            user: { id: 'uid-8', username: 'ivy', nickname: 'Ivy', is_anonymous: false },
+            expires_at: 1_800_000_000_000,
+            user: { id: 'uid-8' },
           },
-        },
-      })
-      h.auth.getUser.mockResolvedValue({
-        data: {
-          user: { id: 'uid-8', username: 'ivy', nickname: 'Ivy', is_anonymous: false },
         },
         error: null,
       })
+      h.userInfo = { sub: 'uid-8', name: 'Ivy', email: null, phone_number: null, picture: null }
       h.onLogin.mockImplementation(() => neverSettling)
       h.onLogout.mockResolvedValue({ ok: true })
 
@@ -474,9 +431,9 @@ describe('auth session persistence & dual-layer synchronization', () => {
       const fetchPromise = core.fetchUser()
 
       await vi.advanceTimersByTimeAsync(5_100)
-      const user = await fetchPromise
+      const fetched = await fetchPromise
 
-      expect(user?.id).toBe('uid-8')
+      expect(fetched?.id).toBe('uid-8')
       expect(core.isAuthenticated.value).toBe(true)
     }
     finally {

@@ -14,13 +14,12 @@ export default defineNuxtPlugin({
       const userId = ready.value ? user.value?.id : undefined
       if (!userId)
         return
-      // 插件属于入口 chunk：CloudBase SDK 只在确有待补记的来源时按需加载，匿名访客首屏不下载认证 SDK。
-      const [{ useCloudbase }, { useAuthAcquisition }] = await Promise.all([
-        import('~/composables/useCloudbase'),
+      const [{ useYunleAuthClient }, { useAuthAcquisition }] = await Promise.all([
+        import('~/composables/useYunleAuthClient'),
         import('~/composables/auth/useAcquisition'),
       ])
-      const { app, auth } = await nuxtApp.runWithContext(() => useCloudbase())
-      await useAuthAcquisition(app, auth).resumeAfterSessionRecovery(userId, trigger)
+      const auth = await nuxtApp.runWithContext(() => useYunleAuthClient())
+      await useAuthAcquisition(auth).resumeAfterSessionRecovery(userId, trigger)
     }
     nuxtApp.hook('app:mounted', () => void resume('session_recovery'))
     const online = () => void resume('online')

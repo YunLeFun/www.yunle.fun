@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 const config = JSON.parse(await readFile(new URL('../cloudbaserc.json', import.meta.url), 'utf8'))
 const storageRules = JSON.parse(await readFile(new URL('../storage.rules.json', import.meta.url), 'utf8'))
 const functions = new Map(config.functions.map(item => [item.name, item]))
-const authCoreSource = await readFile(new URL('../app/composables/auth/useAuthCore.ts', import.meta.url), 'utf8')
 const ssoTicketSource = await readFile(new URL('../cloudfunctions/sso-ticket/index.js', import.meta.url), 'utf8')
 
 describe('cloudBase test identity deployment manifest', () => {
@@ -187,10 +186,5 @@ describe('cloudBase test identity deployment manifest', () => {
       DRIVE_STORAGE_INTERNAL_TOKEN: '{{env.DRIVE_STORAGE_INTERNAL_TOKEN}}',
       WEB_RESUME_STORAGE_INTERNAL_TOKEN: '{{env.WEB_RESUME_STORAGE_INTERNAL_TOKEN}}',
     })
-  })
-
-  it('does not treat CloudBase anonymous sessions as authenticated users', () => {
-    expect(authCoreSource).toContain('isAnonymousSession({ user: rawUser })')
-    expect(authCoreSource).toContain('data?.session && !isAnonymousSession(data.session)')
   })
 })

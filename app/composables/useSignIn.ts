@@ -54,7 +54,6 @@ export interface SignInDay {
 }
 
 export function useSignIn() {
-  const { app } = useCloudbase()
   const callFinance = useYunleFinance()
   const { user } = useTcbAuth()
   const coin = useCoin()
@@ -101,7 +100,7 @@ export function useSignIn() {
   /** 拉取今日签到态（只读） */
   async function fetchStatus(): Promise<SignInStatus | null> {
     const uid = user.value?.id
-    if (!uid || !app || restricted.value) {
+    if (!uid || import.meta.server || restricted.value) {
       return null
     }
     loading.value = true
@@ -130,7 +129,7 @@ export function useSignIn() {
   /** 拉取签到历史（近一年，只读），供热力图日历 */
   async function fetchHistory(): Promise<SignInDay[]> {
     const uid = user.value?.id
-    if (!uid || !app || restricted.value) {
+    if (!uid || import.meta.server || restricted.value) {
       return []
     }
     historyLoading.value = true
@@ -159,7 +158,7 @@ export function useSignIn() {
   /** 执行签到（幂等，当日重复返回 alreadySigned） */
   async function signIn(): Promise<SignInResult | null> {
     const uid = user.value?.id
-    if (!uid || !app)
+    if (!uid || import.meta.server)
       throw new Error('请先登录')
     if (restricted.value)
       return null
@@ -206,7 +205,7 @@ export function useSignIn() {
     if (!import.meta.client)
       return null
     const uid = user.value?.id
-    if (!uid || !app)
+    if (!uid)
       return null
     if (autoClaimedFor.value === uid)
       return null

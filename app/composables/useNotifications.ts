@@ -8,7 +8,6 @@ import { isTestAccountFeatureRestriction } from '~/utils/account-feature-restric
  * - unread 用 useState 全局共享（铃铛红点与弹窗共用一份）
  */
 export function useNotifications() {
-  const { app } = useCloudbase()
   const callFinance = useYunleFinance()
   const { user } = useTcbAuth()
 
@@ -37,7 +36,7 @@ export function useNotifications() {
   /** 拉取未读数（进站 / 登录态变化时调用） */
   async function refreshUnread() {
     const uid = userId.value
-    if (!uid || !app || restricted.value) {
+    if (!uid || import.meta.server || restricted.value) {
       return
     }
     try {
@@ -60,7 +59,7 @@ export function useNotifications() {
   async function list(params: { skip?: number, limit?: number } = {}): Promise<NotificationListResult> {
     const empty: NotificationListResult = { items: [], nextSkip: null }
     const uid = userId.value
-    if (!uid || !app || restricted.value)
+    if (!uid || import.meta.server || restricted.value)
       return empty
     try {
       const rawResult = await callFinance<NotificationListResult>(
@@ -82,7 +81,7 @@ export function useNotifications() {
   /** 标记已读（传 ids 标记指定，否则全部）；仅在服务端确认后更新未读数。 */
   async function markRead(ids?: string[]): Promise<boolean> {
     const uid = userId.value
-    if (!uid || !app || restricted.value)
+    if (!uid || import.meta.server || restricted.value)
       return false
     try {
       const rawResult = await callFinance<{ ok?: boolean }>(

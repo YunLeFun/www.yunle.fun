@@ -25,11 +25,10 @@ function isAvatarUploadResult(value: unknown): value is AvatarUploadResult {
 }
 
 export function useAvatarUpload() {
-  const { app } = useCloudbase()
   const callFinance = useYunleFinance()
 
   async function uploadAvatar(file: File): Promise<AvatarUploadResult> {
-    if (!app)
+    if (import.meta.server)
       throw new Error('头像上传服务不可用')
 
     const data = await readFileAsDataUrl(file)

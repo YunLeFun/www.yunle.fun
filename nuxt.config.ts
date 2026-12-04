@@ -107,24 +107,21 @@ export default defineNuxtConfig({
       },
     },
     public: {
-      contactWriter: 'cloudbase',
+      contactWriter: process.env.NUXT_PUBLIC_CONTACT_WRITER || 'postgres',
       smsRegistrationEnabled: false,
       siteUrl: process.env.NUXT_PUBLIC_SITE_URL || 'https://www.yunle.fun',
       apiBaseUrl: process.env.NUXT_PUBLIC_API_BASE_URL || 'http://localhost:3000',
-      // 留空时由客户端根据运行时 cloudbaseEnvId 自动决定（仅默认生产租户走 https://api.yunle.fun）；
-      // 设为 'sdk'/'disabled' 可在运行时强制走 SDK；若覆盖为其他自定义域名，需同步将其加入 edgeone.json 的 connect-src。
-      financeOrigin: process.env.NUXT_PUBLIC_FINANCE_ORIGIN || '',
+      authOrigin: process.env.NUXT_PUBLIC_AUTH_ORIGIN || 'https://auth.yunle.fun',
+      authClientId: process.env.NUXT_PUBLIC_AUTH_CLIENT_ID || 'www-web',
+      financeOrigin: process.env.NUXT_PUBLIC_FINANCE_ORIGIN || 'https://api.yunle.fun',
       githubClientId: process.env.NUXT_PUBLIC_GITHUB_CLIENT_ID || '',
       cloudbaseEnvId: CLOUDBASE_ENV_ID,
       cloudbaseStoragePublicOrigin: process.env.NUXT_PUBLIC_CLOUDBASE_STORAGE_PUBLIC_ORIGIN
         || DEFAULT_CLOUDBASE_STORAGE_PUBLIC_ORIGIN,
       cloudbaseRegion: process.env.NUXT_PUBLIC_CLOUDBASE_REGION || 'ap-shanghai',
       cloudbaseAccessKey: process.env.NUXT_PUBLIC_CLOUDBASE_ACCESS_KEY || '',
-      // 双层会话总开关：true 时启用 cookie→ticket 启动恢复（httpOnly cookie 作 SSR 可读会话真值）。
-      // 默认 false = 现状。prod 待铸票端点就绪后在 EdgeOne env 置 true。
-      cookieSession: process.env.NUXT_PUBLIC_COOKIE_SESSION === 'true',
-      // 内存化 token opt-in（需 cookieSession=true）：token 只存内存、不落 localStorage（XSS at-rest 硬化）。
-      // 默认 false——启用前需先做「会话就绪前不发鉴权请求」门控，否则启动竞态会 403。见 docs/cookie-session-migration.md。
+      // 双层会话总开关：默认 true，将刷新令牌封进 httpOnly cookie（SSR/重刷恢复会话）。
+      cookieSession: process.env.NUXT_PUBLIC_COOKIE_SESSION !== 'false',
       cookieSessionMemory: process.env.NUXT_PUBLIC_COOKIE_SESSION_MEMORY === 'true',
       enableWechatCheckoutRouting: process.env.NUXT_PUBLIC_ENABLE_WECHAT_CHECKOUT_ROUTING === 'true',
       enableH5Pay: process.env.NUXT_PUBLIC_ENABLE_H5_PAY === 'true',

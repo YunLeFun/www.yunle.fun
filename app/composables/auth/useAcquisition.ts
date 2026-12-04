@@ -1,39 +1,36 @@
 import type { AcquisitionAuthMethod } from '~/utils/acquisition'
 import type { AcquisitionRetryTrigger } from '~/utils/acquisition-retry'
 import type { FinanceHttpFetch } from '~/utils/yunle-finance-http'
-import { isAnonymousSession } from '@yunlefun/sso'
 import { clearPendingAcquisition, readPendingAcquisition, writePendingAcquisition } from '~/utils/acquisition-pending'
 import { createAcquisitionRetry } from '~/utils/acquisition-retry'
 import { clearAcquisitionAttempt, currentAcquisitionAttempt, oauthAcquisitionAttempt, setAcquisitionAuthMethod } from '~/utils/acquisition-storage'
 import { callYunleFinanceTransport, FinanceHttpError, resolveFinanceOrigin } from '~/utils/yunle-finance-http'
 
 export { ACQUISITION_WRITE_TIMEOUT_MS } from '~/utils/acquisition-retry'
-type AcquisitionApp = Pick<ReturnType<typeof useCloudbase>['app'], 'callFunction'>
-type AcquisitionAuth = Pick<ReturnType<typeof useCloudbase>['auth'], 'getSession'>
+type AcquisitionAuth = Pick<ReturnType<typeof useYunleAuthClient>, 'getSession'>
 export interface UseAuthAcquisitionOptions {
   financeOrigin?: string
-  cloudbaseEnvId?: string
   httpFetch?: FinanceHttpFetch
 }
-const recorders = new WeakMap<AcquisitionApp, ReturnType<typeof createAcquisitionRetry>>()
+const recorders = new WeakMap<AcquisitionAuth, ReturnType<typeof createAcquisitionRetry>>()
 
 function configuredFinanceOrigin(options?: UseAuthAcquisitionOptions): string {
-  if (options?.financeOrigin !== undefined || options?.cloudbaseEnvId !== undefined)
-    return resolveFinanceOrigin(options.financeOrigin, options.cloudbaseEnvId)
+  if (options?.financeOrigin !== undefined)
+    return resolveFinanceOrigin(options.financeOrigin)
   try {
     const pub = typeof useRuntimeConfig === 'function' ? useRuntimeConfig().public : undefined
-    return resolveFinanceOrigin(pub?.financeOrigin, pub?.cloudbaseEnvId)
+    return resolveFinanceOrigin(pub?.financeOrigin)
   }
   catch {
-    return ''
+    return resolveFinanceOrigin(undefined)
   }
 }
 
-export function useAuthAcquisition(app?: AcquisitionApp, auth?: AcquisitionAuth, options?: UseAuthAcquisitionOptions) {
+export function useAuthAcquisition(auth?: AcquisitionAuth, options?: UseAuthAcquisitionOptions) {
   function recorder() {
-    if (!app || !auth)
+    if (!auth)
       return null
-    let value = recorders.get(app)
+    let value = recorders.get(auth)
     if (!value) {
       value = createAcquisitionRetry({
         now: Date.now,
@@ -44,17 +41,24 @@ export function useAuthAcquisition(app?: AcquisitionApp, auth?: AcquisitionAuth,
         clearAttempt: clearAcquisitionAttempt,
         async authenticatedUid() {
           const response = await auth.getSession()
-          if (response.error)
-            throw response.error
+          if (response.error) {
+            const isSignedOut = response.error.code === 'unauthenticated'
+              && response.error.message === 'credentials not found'
+            if (!isSignedOut)
+              throw response.error
+            return null
+          }
           const session = response.data?.session
-          return session && !isAnonymousSession(session) && typeof session.user?.id === 'string' ? session.user.id : null
+          return session && typeof session.access_token === 'string' && session.access_token && typeof session.user?.id === 'string' && session.user.id
+            ? session.user.id
+            : null
         },
         async send(pending) {
           const origin = configuredFinanceOrigin(options)
           try {
             return await callYunleFinanceTransport(
               { action: 'recordUserAcquisition', expectedUserId: pending.userId, context: pending.context, authMethod: pending.authMethod },
-              { origin, app, auth, httpFetch: options?.httpFetch },
+              { origin, auth, httpFetch: options?.httpFetch },
               { requiresAuth: true },
             )
           }
@@ -76,7 +80,7 @@ export function useAuthAcquisition(app?: AcquisitionApp, auth?: AcquisitionAuth,
         // eslint-disable-next-line no-console -- Safe structured outcomes are required for diagnosing delivery.
         log: event => console.info('[acquisition]', event),
       })
-      recorders.set(app, value)
+      recorders.set(auth, value)
     }
     return value
   }

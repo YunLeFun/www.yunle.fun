@@ -24,15 +24,11 @@ export class FinanceHttpError extends Error {
 }
 
 const DEFAULT_HTTP_TIMEOUT_MS = 15_000
-const PROD_CLOUDBASE_ENV_ID = 'yunlefun-8g7ybcxc7345c490'
 const DEFAULT_FINANCE_ORIGIN = 'https://api.yunle.fun'
-const DISABLED_ORIGIN_VALUES = new Set(['sdk', 'disabled', 'off', 'false'])
 
-export function resolveFinanceOrigin(configuredOrigin: unknown, cloudbaseEnvId: unknown): string {
+export function resolveFinanceOrigin(configuredOrigin?: unknown): string {
   const raw = typeof configuredOrigin === 'string' ? configuredOrigin.trim() : ''
-  if (raw)
-    return DISABLED_ORIGIN_VALUES.has(raw.toLowerCase()) ? '' : raw
-  return cloudbaseEnvId === PROD_CLOUDBASE_ENV_ID ? DEFAULT_FINANCE_ORIGIN : ''
+  return raw || DEFAULT_FINANCE_ORIGIN
 }
 
 export type FinanceHttpFetch = (
@@ -74,10 +70,7 @@ export async function callYunleFinanceTransport<T = unknown>(
   const origin = normalizeOrigin(deps.origin)
 
   if (!origin || typeof deps.auth?.getSession !== 'function') {
-    if (!deps.app)
-      throw new Error('账户服务暂不可用')
-    const res = await deps.app.callFunction({ name: fnName, data })
-    return res.result as T
+    throw new FinanceHttpError('账户服务暂不可用', 503, 'finance_unavailable')
   }
 
   let credentials: FinanceSessionResult | null

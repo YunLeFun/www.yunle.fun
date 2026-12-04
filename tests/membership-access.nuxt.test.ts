@@ -6,7 +6,12 @@ import { useMembership } from '../app/composables/useMembership'
 
 const h = vi.hoisted(() => ({ callFunction: vi.fn() }))
 const user = ref<{ id: string } | null>({ id: 'alice' })
-mockNuxtImport('useCloudbase', () => () => ({ app: { callFunction: h.callFunction } }))
+mockNuxtImport('useYunleAuthClient', () => () => ({
+  getSession: async () => ({
+    data: { session: { access_token: 'alice-jwt', user: { id: 'alice' } } },
+    error: null,
+  }),
+}))
 mockNuxtImport('useTcbAuth', () => () => ({ user }))
 
 it('shows the Play access date in the member view and keeps the paid date for renewal quotes', async () => {
@@ -15,6 +20,10 @@ it('shows the Play access date in the member view and keeps the paid date for re
   const paidRecord = { _id: 'alice', planId: 'basic', activeCycle: 'month', expireAt: paidExpireAt }
   h.callFunction.mockResolvedValueOnce({ result: { ...paidRecord, accessExpireAt } })
   h.callFunction.mockResolvedValueOnce({ result: paidRecord })
+  vi.spyOn($fetch, 'raw').mockImplementation((async (_url: string, init: { body: Record<string, unknown> }) => {
+    const res = await h.callFunction({ name: 'account-api', data: init.body })
+    return { ok: true, status: 200, _data: res?.result }
+  }) as never)
   let membership!: ReturnType<typeof useMembership>
   const wrapper = await mountSuspended(defineComponent({
     setup() {
@@ -35,6 +44,7 @@ it('shows the Play access date in the member view and keeps the paid date for re
   }
   finally {
     membership.clear()
+    vi.restoreAllMocks()
     wrapper.unmount()
   }
 })

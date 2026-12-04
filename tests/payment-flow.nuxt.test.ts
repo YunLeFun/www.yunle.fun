@@ -13,10 +13,7 @@ const h = vi.hoisted(() => ({
   onPaid: vi.fn(),
 }))
 
-mockNuxtImport('useCloudbase', () => () => ({
-  app: h.app,
-  auth: h.auth,
-}))
+mockNuxtImport('useYunleAuthClient', () => () => h.auth)
 
 const Harness = defineComponent({
   setup() {
@@ -34,7 +31,7 @@ describe('payment flow', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     const pub = useRuntimeConfig().public
-    pub.financeOrigin = 'sdk'
+    pub.financeOrigin = 'https://api.yunle.fun'
     pub.enableWechatCheckoutRouting = false
     localStorage.clear()
     sessionStorage.clear()
@@ -48,11 +45,21 @@ describe('payment flow', () => {
         result: { status: 'paid', transactionId: 'wx-1', paidAt: Date.now() },
       }),
     }
-    h.auth = { getSession: vi.fn() }
+    h.auth = {
+      getSession: vi.fn().mockResolvedValue({
+        data: { session: { access_token: 'pay-jwt', user: { id: 'legacy-user' } } },
+        error: null,
+      }),
+    }
     h.onPaid = vi.fn()
+    vi.spyOn($fetch, 'raw').mockImplementation((async (_url: string, init: { body: Record<string, unknown> }) => {
+      const res = await h.app.callFunction({ name: 'wxpay-order', data: init.body })
+      return { ok: true, status: 200, _data: res?.result }
+    }) as never)
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.useRealTimers()
     localStorage.clear()
     sessionStorage.clear()

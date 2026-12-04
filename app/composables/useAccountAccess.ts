@@ -48,7 +48,6 @@ export function normalizeAccountAccessResponse(response: unknown): AccountAccess
 }
 
 export function useAccountAccess() {
-  const { app } = useCloudbase()
   const callFinance = useYunleFinance()
   const access = useState<AccountAccessStatus>('account_access', () => ({ ...ACTIVE_ACCESS }))
   const loading = useState<boolean>('account_access_loading', () => false)
@@ -56,7 +55,7 @@ export function useAccountAccess() {
   const loadedAt = useState<number>('account_access_loaded_at', () => 0)
 
   async function refresh(userId?: string, force = false) {
-    if (!app) {
+    if (import.meta.server) {
       access.value = { ...UNAVAILABLE_ACCESS }
       return access.value
     }
@@ -89,7 +88,7 @@ export function useAccountAccess() {
   }
 
   async function recoverAccount() {
-    if (!app)
+    if (import.meta.server)
       throw new Error('账号服务暂不可用')
     loading.value = true
     try {

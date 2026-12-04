@@ -52,8 +52,8 @@ for (const route of verifiedRoutes) {
     )
     if (!hasClientEntry)
       failures.push(`${route}: missing /_nuxt/ module entry in ${outputPath}`)
-    if (route === '/login' && !/<input\b[^>]*\sname=["']username["']/i.test(html))
-      failures.push(`${route}: missing prerendered login form in ${outputPath}`)
+    if (route === '/login' && !/data-testid=["']oidc-login-entry["']/i.test(html))
+      failures.push(`${route}: missing prerendered OIDC login entry in ${outputPath}`)
   }
   catch (error) {
     failures.push(`${route}: ${error instanceof Error ? error.message : String(error)}`)
