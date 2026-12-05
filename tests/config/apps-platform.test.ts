@@ -13,7 +13,7 @@ describe('apps platform API configuration', () => {
     vi.stubEnv('NUXT_APPS_PLATFORM_API_URL', '')
     const config = await loadNuxtConfig({ cwd: rootDir })
 
-    expect(config.runtimeConfig?.appsPlatformApiUrl).toBe('https://apps.yunle.fun')
+    expect(config.runtimeConfig?.appsPlatformApiUrl).toBe('https://api.yunle.fun')
     expect(config.runtimeConfig?.public).not.toHaveProperty('appsPlatformApiUrl')
   })
 })

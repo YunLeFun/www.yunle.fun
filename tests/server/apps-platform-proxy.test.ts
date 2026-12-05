@@ -81,7 +81,7 @@ describe('apps platform read proxies', () => {
     })
     expect(h.fetchAppsPlatform).toHaveBeenCalledWith(
       expect.anything(),
-      '/api/markets/personal/alice',
+      '/v1/markets/personal/alice',
     )
     expect(h.setResponseHeader).toHaveBeenCalledWith(
       expect.anything(),
@@ -90,13 +90,9 @@ describe('apps platform read proxies', () => {
     )
   })
 
-  it('recovers historical owner-login casing from the public catalog only', async () => {
+  it('delegates historical owner-login casing directly to main-api without catalog fallback', async () => {
     h.fetchAppsPlatform.mockImplementation((_event: unknown, path: string) => {
-      if (path === '/api/markets/personal/yunyoujun')
-        throw Object.assign(new Error('not found'), { statusCode: 404 })
-      if (path === '/api/apps/public')
-        return { items: [{ ...publicApp, ownerLogin: 'YunYouJun' }] }
-      if (path === '/api/markets/personal/YunYouJun') {
+      if (path === '/v1/markets/personal/yunyoujun') {
         return {
           ownerLogin: 'YunYouJun',
           items: [{ ...publicApp, ownerLogin: 'YunYouJun' }],
@@ -110,9 +106,7 @@ describe('apps platform read proxies', () => {
       items: [{ name: '主页应用' }],
     })
     expect(h.fetchAppsPlatform.mock.calls.map(call => call[1])).toEqual([
-      '/api/markets/personal/yunyoujun',
-      '/api/apps/public',
-      '/api/markets/personal/YunYouJun',
+      '/v1/markets/personal/yunyoujun',
     ])
   })
 
@@ -123,7 +117,7 @@ describe('apps platform read proxies', () => {
     expect(h.disableCaching).toHaveBeenCalledOnce()
     expect(h.fetchAppsPlatform).toHaveBeenCalledWith(
       expect.anything(),
-      '/api/apps/mine',
+      '/v1/apps/mine',
       'viewer-token',
     )
   })
@@ -131,7 +125,7 @@ describe('apps platform read proxies', () => {
   it('returns only summarized membership counts and authorized workshop app views', async () => {
     h.fetchAppsPlatform.mockImplementation((_event: unknown, path: string, token?: string) => {
       expect(token).toBe('viewer-token')
-      if (path === '/api/workshops/mine') {
+      if (path === '/v1/workshops/mine') {
         return {
           management: {
             workshop: ownedWorkshop,
@@ -141,9 +135,9 @@ describe('apps platform read proxies', () => {
           },
         }
       }
-      if (path === '/api/workshops/joined')
+      if (path === '/v1/workshops/joined')
         return { items: [joinedWorkshop] }
-      if (path === '/api/workshops/7KM2QX') {
+      if (path === '/v1/workshops/7KM2QX') {
         return {
           surface: 'workshop',
           access: 'owner',
@@ -151,7 +145,7 @@ describe('apps platform read proxies', () => {
           apps: [publicApp, privateApp],
         }
       }
-      if (path === '/api/workshops/8NP3RY') {
+      if (path === '/v1/workshops/8NP3RY') {
         return {
           surface: 'workshop',
           access: 'active',
