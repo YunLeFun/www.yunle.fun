@@ -76,7 +76,7 @@ async function loadControl(client) {
   return control
 }
 
-export async function withOwner(pool, uid, operation, { uploadTtl = 600, write = false, profileForFile, membershipReaders } = {}) {
+export async function withOwner(pool, uid, operation, { uploadTtl = 600, write = false, readOnly = false, profileForFile, membershipReaders } = {}) {
   if (typeof uid !== 'string' || !uid || uid !== uid.trim())
     throw new Error('Invalid storage subject')
   const client = await pool.connect()
@@ -87,7 +87,7 @@ export async function withOwner(pool, uid, operation, { uploadTtl = 600, write =
     await client.query('SET LOCAL lock_timeout = \'5s\'')
     const control = await loadControl(client)
     writer = control.mode === 'writer'
-    if (write && !writer)
+    if (write && (readOnly || !writer))
       throw Object.assign(new Error('File writes are fenced'), { code: 'FILE_NOT_WRITER' })
     await client.query('SELECT set_config(\'yunlefun.file_uid\', $1, true), pg_advisory_xact_lock(hashtextextended($1, 761218))', [uid])
     const membership = membershipCollection(client, uid, control.membership_source, membershipReaders)
@@ -115,14 +115,14 @@ export async function withOwner(pool, uid, operation, { uploadTtl = 600, write =
       },
     }
     const result = await operation(db, client)
-    await client.query(writer ? 'COMMIT' : 'ROLLBACK')
+    await client.query(writer && !readOnly ? 'COMMIT' : 'ROLLBACK')
     return result
   }
   catch (error) {
     // Oversize, wrong type or failed integrity explicitly expired the reservation
     // and released quota. Ordinary validation and dependency failures roll back.
     try {
-      await client.query(writer && error instanceof UploadRejected ? 'COMMIT' : 'ROLLBACK')
+      await client.query(writer && !readOnly && error instanceof UploadRejected ? 'COMMIT' : 'ROLLBACK')
     }
     catch (dbError) {
       broken = true

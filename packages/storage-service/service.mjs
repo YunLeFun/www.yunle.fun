@@ -13,6 +13,42 @@ export function createFileServer({ pool, identity, providers, membershipReaders,
     throw new Error('Configure separate directory and delegated file credentials')
   }
   const reads = new Set(['getStorageQuota', 'listStorageFiles', 'downloadStorageFile'])
+  const delegatedActions = new Map([['drive', 'invokeForDriveAsset'], ['web-resume', 'invokeForWebResume']])
+  const envelopeKeys = ['action', 'appId', 'operation', 'payload', 'serviceToken', 'userId']
+  const payloadKeys = new Map([
+    ['getStorageQuota', []],
+    ['listStorageFiles', ['slotKey', 'skip', 'limit', 'includeDeleted']],
+    ['downloadStorageFile', ['reservationId', 'maxBytes', 'disposition']],
+  ])
+  const isStrictString = (s, limit) => typeof s === 'string' && s.length > 0 && s.length <= limit && s.trim() === s
+  const hasOnly = (object, keys) => object !== null && typeof object === 'object' && !Array.isArray(object)
+    && Object.keys(object).every(k => keys.includes(k))
+  function parseDelegatedReadEnvelope(input) {
+    if (!hasOnly(input, envelopeKeys))
+      return null
+    const { action, appId, operation, payload, serviceToken, userId } = input
+    if (!delegatedActions.has(appId) || action !== delegatedActions.get(appId) || !payloadKeys.has(operation)
+      || !isStrictString(serviceToken, 512) || serviceToken.length < 32 || !isStrictString(userId, 64)
+      || userId === 'anon' || !hasOnly(payload, payloadKeys.get(operation))) {
+      return null
+    }
+    if (operation === 'downloadStorageFile') {
+      if (!isStrictString(payload.reservationId, 512)
+        || (Object.hasOwn(payload, 'maxBytes') && !(Number.isSafeInteger(payload.maxBytes) && payload.maxBytes > 0))
+        || (Object.hasOwn(payload, 'disposition') && !['inline', 'attachment'].includes(payload.disposition))) {
+        return null
+      }
+    }
+    if (operation === 'listStorageFiles') {
+      if ((Object.hasOwn(payload, 'slotKey') && (typeof payload.slotKey !== 'string' || payload.slotKey.length > 512))
+        || (Object.hasOwn(payload, 'skip') && !(Number.isSafeInteger(payload.skip) && payload.skip >= 0))
+        || (Object.hasOwn(payload, 'limit') && !(Number.isSafeInteger(payload.limit) && payload.limit >= 1 && payload.limit <= 100))
+        || (Object.hasOwn(payload, 'includeDeleted') && typeof payload.includeDeleted !== 'boolean')) {
+        return null
+      }
+    }
+    return { action, appId, operation, payload, serviceToken, userId }
+  }
   function profileForFile(file) {
     const preferred = file?.kind === 'asset' ? 'asset' : 'private'
     if (file?.storageBucket) {
@@ -37,9 +73,16 @@ export function createFileServer({ pool, identity, providers, membershipReaders,
     }
     try {
       const directory = req.url === '/v1/resume-documents'
-      if (!directory && req.url !== '/v1/storage')
+      const delegatedRead = req.url === '/v1/storage/delegated-read'
+      if (delegatedRead)
+        res.setHeader('x-yunle-storage-origin', 'guangzhou-delegated-read')
+      if (!directory && !delegatedRead && req.url !== '/v1/storage')
         throw new HttpError(404, '未找到此入口')
-      if (req.headers.origin) {
+      if (delegatedRead) {
+        if (['origin', 'cookie', 'authorization', 'content-encoding'].some(h => req.headersDistinct[h]))
+          throw new HttpError(403, 'Delegated storage read rejected')
+      }
+      else if (req.headers.origin) {
         if (directory || !webOrigins.includes(req.headers.origin))
           throw new HttpError(403, '此来源未获授权')
         res.setHeader('access-control-allow-origin', req.headers.origin)
@@ -51,8 +94,10 @@ export function createFileServer({ pool, identity, providers, membershipReaders,
       }
       if (req.method !== 'POST')
         throw new HttpError(405, '文件操作需要 POST')
-      if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json')
+      if ((delegatedRead && req.headersDistinct['content-type']?.length !== 1)
+        || req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
         throw new HttpError(415, '请求需要 JSON')
+      }
       const chunks = []
       let bytes = 0
       for await (const chunk of req) {
@@ -68,6 +113,11 @@ export function createFileServer({ pool, identity, providers, membershipReaders,
       catch {
         throw new HttpError(400, 'JSON 无效')
       }
+      if (delegatedRead) {
+        input = parseDelegatedReadEnvelope(input)
+        if (!input)
+          throw new HttpError(403, 'Delegated storage read rejected')
+      }
       if (!input || typeof input !== 'object' || Array.isArray(input) || typeof input.action !== 'string')
         throw new HttpError(400, '文件操作无效')
       if (directory) {
@@ -80,7 +130,7 @@ export function createFileServer({ pool, identity, providers, membershipReaders,
         return send(200, result)
       }
       const delegated = ['invokeForDriveAsset', 'invokeForWebResume'].includes(input.action)
-      if (delegated) {
+      if (delegated && !delegatedRead) {
         const drive = input.action === 'invokeForDriveAsset'
         if (delegation.tokensMatch(input.serviceToken, drive ? driveWriterToken : resumeWriterToken)) {
           // Authentication and the legacy router also bind app, operation and subject.
@@ -116,7 +166,7 @@ export function createFileServer({ pool, identity, providers, membershipReaders,
           driveStorageToken: driveToken,
           webResumeStorageToken: resumeToken,
         })
-      }, { uploadTtl, write, profileForFile, membershipReaders })
+      }, { uploadTtl, write, readOnly: delegatedRead, profileForFile, membershipReaders })
       send(200, result)
     }
     catch (error) {
