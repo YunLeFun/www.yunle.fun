@@ -31,8 +31,9 @@ useHead({
 })
 
 const hero = shallowRef<HTMLElement | null>(null)
+const parallaxScene = shallowRef<HTMLElement | null>(null)
 const heroVisible = useElementVisibility(hero)
-useSkyParallax(hero)
+useSkyParallax(hero, parallaxScene)
 
 function scrollToApps() {
   const target = document.getElementById('home-apps')
@@ -136,8 +137,10 @@ onMounted(() => {
       class="ylf-home-hero relative isolate overflow-hidden"
       :class="{ 'is-paused': !heroVisible }"
     >
-      <HomeHeroSky :paused="!heroVisible" />
-      <HomeHeroBalloons :balloons="page.hero.balloons" :paused="!heroVisible" />
+      <div ref="parallaxScene" class="ylf-home-hero__scene">
+        <HomeHeroSky :paused="!heroVisible" />
+        <HomeHeroBalloons :balloons="page.hero.balloons" :paused="!heroVisible" />
+      </div>
       <div class="ylf-home-hero__fade pointer-events-none absolute inset-x-0 bottom-0 z-[5]" aria-hidden="true" />
       <AppContainer class="ylf-home-hero__inner pointer-events-none relative z-[6] pt-20 pb-24 sm:py-28 lg:py-32">
         <div class="max-w-2xl">
@@ -356,6 +359,14 @@ onMounted(() => {
 .ylf-home-hero {
   /* 小数像素高度可能露出一条细缝，向下多盖 1px。 */
   margin-bottom: -1px;
+}
+
+.ylf-home-hero__scene {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  contain: layout style;
 }
 
 .ylf-home-hero__fade {

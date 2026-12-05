@@ -185,7 +185,7 @@ onBeforeUnmount(() => {
     <div class="home-hero-sky__celestial" aria-hidden="true">
       <!-- 穿过云隙的丁达尔光束，向标题方向斜斜洒下。 -->
       <span class="home-hero-sky__rays">
-        <span v-for="(angle, index) in [16, 34, 52, 70]" :key="angle" :style="{ '--ray': `${angle}deg`, '--i': index }" />
+        <span v-for="angle in [16, 34, 52, 70]" :key="angle" :style="{ '--ray': `${angle}deg` }" />
       </span>
       <!-- 月光不打光束，只在月亮周围晕开一圈柔光。 -->
       <span class="home-hero-sky__halo" />
@@ -217,7 +217,6 @@ onBeforeUnmount(() => {
           <YlfCloud
             class="home-hero-sky__cloud"
             :shape="cloud.shape"
-            :volumetric="cloud.name === 'main'"
             :face="cloud.name === 'main'"
             :style="{ '--drift-duration': cloud.duration, '--drift-delay': cloud.delay, '--ylf-cloud-haze': cloud.haze }"
           />
@@ -312,14 +311,16 @@ onBeforeUnmount(() => {
   left: 50%;
   /* 模糊放在外层：clip-path 在 filter 之后生效，写在光束自身上会把柔边重新裁硬。 */
   filter: blur(12px);
+  will-change: opacity;
+  animation: home-ray-breathe 9s ease-in-out infinite;
   transition: opacity var(--ylf-duration-slow) var(--ylf-ease-standard);
 }
 
 .dark .home-hero-sky__rays {
   opacity: 0;
+  animation: none;
 }
 
-.dark .home-hero-sky__rays span,
 .dark .home-hero-sky__sun::before,
 .dark .home-hero-sky__sun::after {
   animation: none;
@@ -335,7 +336,6 @@ onBeforeUnmount(() => {
   clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
   transform-origin: 50% 0;
   rotate: var(--ray);
-  animation: home-ray-breathe 9s ease-in-out calc(var(--i) * -2.2s) infinite;
 }
 
 .home-hero-sky__halo {
@@ -436,6 +436,7 @@ onBeforeUnmount(() => {
   /* 只给远景云加模糊；近景保持清晰，也省掉整层滤镜的重绘。 */
   filter: var(--cloud-filter, none);
   mask-image: linear-gradient(#000 65%, rgb(0 0 0 / 88%) 77%, transparent 98%);
+  will-change: transform;
   transform: translate3d(0, 0, 0) scaleX(var(--cloud-flip, 1));
   animation: home-cloud-drift var(--drift-duration) ease-in-out var(--drift-delay) infinite alternate;
 }
@@ -474,7 +475,6 @@ onBeforeUnmount(() => {
 .home-hero-sky__layer--low {
   --cloud-width: clamp(320px, 38vw, 560px);
   --cloud-opacity: 0.78;
-  --cloud-filter: blur(0.6px);
   z-index: 4;
   left: -10%;
   bottom: -20%;
@@ -506,11 +506,21 @@ onBeforeUnmount(() => {
   outline-offset: 4px;
 }
 
-/* 悬停、聚焦或被戳时，主云的小脸露出来。 */
+/* 悬停、聚焦或被戳时，主云的小脸露出来；平时隐藏时暂停眨眼动画。 */
+.home-hero-sky__poke :deep(.ylf-cloud__eye) {
+  animation-play-state: paused;
+}
+
 .home-hero-sky__poke:hover .home-hero-sky__cloud,
 .home-hero-sky__poke:focus-visible .home-hero-sky__cloud,
 .home-hero-sky__squish.is-squished .home-hero-sky__cloud {
   --ylf-cloud-face-opacity: 0.85;
+}
+
+.home-hero-sky__poke:hover :deep(.ylf-cloud__eye),
+.home-hero-sky__poke:focus-visible :deep(.ylf-cloud__eye),
+.home-hero-sky__squish.is-squished :deep(.ylf-cloud__eye) {
+  animation-play-state: running;
 }
 
 .home-hero-sky__squish.is-away {
@@ -583,7 +593,7 @@ onBeforeUnmount(() => {
 
 /* Pause decorative sky animations when scrolled out of view. */
 .home-hero-sky.is-paused .home-hero-sky__stars span,
-.home-hero-sky.is-paused .home-hero-sky__rays span,
+.home-hero-sky.is-paused .home-hero-sky__rays,
 .home-hero-sky.is-paused .home-hero-sky__halo,
 .home-hero-sky.is-paused .home-hero-sky__sun::before,
 .home-hero-sky.is-paused .home-hero-sky__sun::after,
@@ -742,7 +752,7 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .home-hero-sky__layer,
   .home-hero-sky__celestial,
-  .home-hero-sky__rays span,
+  .home-hero-sky__rays,
   .home-hero-sky__halo,
   .home-hero-sky__cloud,
   .home-hero-sky__sun::before,
@@ -755,10 +765,6 @@ onBeforeUnmount(() => {
 
   .home-hero-sky__confetti {
     display: none;
-  }
-
-  .home-hero-sky :deep(.ylf-bird) {
-    animation: none;
   }
 }
 </style>

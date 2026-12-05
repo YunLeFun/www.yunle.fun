@@ -26,7 +26,7 @@
   --ylf-mat-bubble-text: #183257;
   --ylf-mat-bubble-shadow: 0 10px 24px -12px rgb(16 50 100 / 45%);
   --ylf-mat-balloon-bg:
-    radial-gradient(circle at 30% 24%, rgb(255 255 255 / 92%), transparent 34%), rgb(255 255 255 / 38%);
+    radial-gradient(circle at 30% 24%, rgb(255 255 255 / 92%), transparent 34%), rgb(255 255 255 / 48%);
   --ylf-mat-balloon-border: rgb(255 255 255 / 72%);
   --ylf-mat-balloon-shadow: inset 0 -6px 12px rgb(110 160 220 / 22%), 0 14px 24px -14px rgb(18 60 120 / 55%);
   --ylf-mat-balloon-shadow-hover: inset 0 -6px 12px rgb(110 160 220 / 22%), 0 18px 30px -14px rgb(18 60 120 / 65%);
@@ -79,7 +79,7 @@
   --ylf-mat-bubble-border: rgb(255 230 220 / 30%);
   --ylf-mat-bubble-text: #ffeadf;
   --ylf-mat-balloon-bg:
-    radial-gradient(circle at 30% 24%, rgb(255 240 235 / 60%), transparent 34%), rgb(255 220 230 / 18%);
+    radial-gradient(circle at 30% 24%, rgb(255 240 235 / 60%), transparent 34%), rgb(255 220 230 / 24%);
   --ylf-mat-balloon-border: rgb(255 230 225 / 42%);
   --ylf-mat-balloon-shadow: inset 0 -6px 12px rgb(80 50 120 / 25%), 0 14px 24px -14px rgb(30 15 60 / 65%);
   --ylf-mat-balloon-shadow-hover: inset 0 -6px 12px rgb(80 50 120 / 25%), 0 18px 30px -14px rgb(30 15 60 / 78%);

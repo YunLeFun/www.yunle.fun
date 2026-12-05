@@ -80,7 +80,7 @@ function circ(s: number, l: number, b: number): CSSProperties {
   >
     <!-- 阳光光晕 + 丁达尔光束（默认关闭，可按需开启 sun） -->
     <template v-if="sun">
-      <div :style="{ position: 'absolute', left: sunX, top: sunY, width: '360px', height: '360px', transform: 'translate(-50%,-50%)', borderRadius: '50%', background: 'radial-gradient(circle, var(--ylf-sky-scene-sun-glow) 0%, transparent 62%)', filter: 'blur(6px)' }" />
+      <div :style="{ position: 'absolute', left: sunX, top: sunY, width: '360px', height: '360px', transform: 'translate(-50%,-50%)', borderRadius: '50%', background: 'radial-gradient(circle, var(--ylf-sky-scene-sun-glow) 0%, transparent 62%)' }" />
       <div :style="{ position: 'absolute', left: sunX, top: sunY, width: '96px', height: '96px', transform: 'translate(-50%,-50%)', borderRadius: '50%', background: 'radial-gradient(circle, var(--ylf-sky-scene-sun-core) 0%, var(--ylf-sky-scene-sun-glow) 55%, transparent 72%)', boxShadow: '0 0 60px 20px var(--ylf-sky-scene-sun-glow)' }" />
       <div
         v-for="(rot, i) in rays"

@@ -437,10 +437,20 @@ onBeforeUnmount(() => {
   filter: drop-shadow(0 10px 12px rgb(30 15 60 / 40%));
 }
 
+.home-cta__cloud-art :deep(.ylf-cloud__eye) {
+  animation-play-state: paused;
+}
+
 .home-cta__cloud:hover .home-cta__cloud-art,
 .home-cta__cloud:focus-visible .home-cta__cloud-art,
 .home-cta__cloud-art.is-squished {
   --ylf-cloud-face-opacity: 0.85;
+}
+
+.home-cta__cloud:hover .home-cta__cloud-art :deep(.ylf-cloud__eye),
+.home-cta__cloud:focus-visible .home-cta__cloud-art :deep(.ylf-cloud__eye),
+.home-cta__cloud-art.is-squished :deep(.ylf-cloud__eye) {
+  animation-play-state: running;
 }
 
 .home-cta__drop {

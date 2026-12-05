@@ -89,8 +89,16 @@ export function createCloudSea(canvas: HTMLCanvasElement, trainArt: HTMLImageEle
         if (!cssWidth || !cssHeight)
           return
         // Give narrow high-DPI screens sharper edges while bounding the cost of a full-screen frame.
-        const pixelBudget = 800_000
-        const scale = Math.min(window.devicePixelRatio || 1, 1.5, 1440 / cssWidth, Math.sqrt(pixelBudget / (cssWidth * cssHeight)))
+        const isInteractiveTrain = Boolean(train)
+        const pixelBudget = isInteractiveTrain ? 520_000 : 360_000
+        const maxDpr = isInteractiveTrain ? 1.25 : 1
+        const maxWidth = isInteractiveTrain ? 1440 : 1280
+        const scale = Math.min(
+          window.devicePixelRatio || 1,
+          maxDpr,
+          maxWidth / cssWidth,
+          Math.sqrt(pixelBudget / (cssWidth * cssHeight)),
+        )
         const width = Math.max(1, Math.round(cssWidth * scale))
         const height = Math.max(1, Math.round(cssHeight * scale))
         if (canvas.width !== width || canvas.height !== height) {
@@ -106,7 +114,7 @@ export function createCloudSea(canvas: HTMLCanvasElement, trainArt: HTMLImageEle
           gl.uniform4f(uniforms.uTrainBounds!, 0, 0, 0, 0)
         }
         gl.uniform2f(uniforms.uResolution!, width, height)
-        gl.uniform1f(uniforms.uDetail!, cssWidth < 640 ? 7 : 8)
+        gl.uniform1f(uniforms.uDetail!, isInteractiveTrain ? (cssWidth < 640 ? 6 : 7) : (cssWidth < 640 ? 5 : 6))
       },
       draw(elapsed: number, zoom: number, pointer: [number, number], travel: number) {
         gl.uniform1f(uniforms.uTime!, elapsed * 0.001)

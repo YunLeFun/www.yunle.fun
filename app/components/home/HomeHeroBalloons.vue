@@ -112,8 +112,6 @@ const layout = [
   background: var(--ylf-mat-balloon-bg);
   box-shadow: var(--ylf-mat-balloon-shadow);
   opacity: calc(0.74 + var(--depth) * 0.26);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
   transition:
     opacity var(--ylf-duration-fast) var(--ylf-ease-standard),
     transform var(--ylf-duration-slow) var(--ylf-ease-spring),

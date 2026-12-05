@@ -18,14 +18,18 @@ const canvas = useTemplateRef('canvas')
 const available = shallowRef(false)
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 const visibility = useDocumentVisibility()
-const HIGH_FPS_WINDOW_MS = 1200
-const IDLE_FRAME_INTERVAL_MS = 33
+const HIGH_FPS_WINDOW_MS = 800
+const ACTIVE_FRAME_INTERVAL_MS = 22
+const IDLE_FRAME_INTERVAL_MS = 50
+const SCROLL_FRAME_INTERVAL_MS = 80
+const SCROLL_COOLDOWN_MS = 180
 
 let renderer: ReturnType<typeof createCloudSea> = null
 const canPaint = computed(() => props.playing && !props.paused && visibility.value === 'visible')
 let frame = 0
 let lastPaint = 0
 let lastInteraction = -Infinity
+let lastScroll = -Infinity
 let sceneTime = 0
 let entranceStart = -Infinity
 let travelStart = -Infinity
@@ -51,12 +55,19 @@ function draw(now: number) {
   if (!renderer || !canPaint.value)
     return
   const still = reducedMotion.value
-  const needsHighFps = !available.value || layoutDirty || props.traveling || props.entering || (now - lastInteraction < HIGH_FPS_WINDOW_MS)
-  if (!still && !needsHighFps && lastPaint && (now - lastPaint) < IDLE_FRAME_INTERVAL_MS) {
+  const mustPaintNow = !available.value || layoutDirty
+  const isScrolling = now - lastScroll < SCROLL_COOLDOWN_MS
+  const isInteractive = props.traveling || props.entering || (now - lastInteraction < HIGH_FPS_WINDOW_MS)
+  const targetInterval = isScrolling
+    ? SCROLL_FRAME_INTERVAL_MS
+    : isInteractive
+      ? ACTIVE_FRAME_INTERVAL_MS
+      : IDLE_FRAME_INTERVAL_MS
+  if (!still && !mustPaintNow && lastPaint && (now - lastPaint) < targetInterval) {
     requestPaint()
     return
   }
-  const dt = lastPaint ? Math.min(now - lastPaint, 60) : 0
+  const dt = lastPaint ? Math.min(now - lastPaint, 100) : 0
   const travel = !still && props.traveling ? Math.sin(Math.PI * Math.min(1, (now - travelStart) / CLOUD_TRAVEL_DURATION)) : 0
   const entrance = !still && props.entering ? (1 - Math.min(1, (now - entranceStart) / HOME_ENTRANCE_DURATION)) ** 3 : 0
   if (!still)
@@ -147,6 +158,10 @@ useEventListener('pointermove', (event: PointerEvent) => {
     pointer = [event.clientX / window.innerWidth * 2 - 1, event.clientY / window.innerHeight * 2 - 1]
     lastInteraction = performance.now()
   }
+}, { passive: true })
+useEventListener('scroll', () => {
+  if (canPaint.value)
+    lastScroll = performance.now()
 }, { passive: true })
 useEventListener('blur', () => {
   pointer = [0, 0]

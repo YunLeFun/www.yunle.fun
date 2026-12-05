@@ -7,13 +7,21 @@ import type { Ref } from 'vue'
  * 只响应鼠标，触屏不会因为手指按住而晃动；减少动态效果时保持静止。
  * 通过缓存容器尺寸与脏标记避免指针帧与滚动事件中的强制回流。
  */
-export function useSkyParallax(target: Ref<HTMLElement | null>) {
+export function useSkyParallax(
+  target: Ref<HTMLElement | null>,
+  styleTarget: Ref<HTMLElement | null> = target,
+) {
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   let frame = 0
   let pointer = { x: 0, y: 0 }
   let cachedBox: DOMRect | null = null
   let boxDirty = true
+  let pointerDirty = false
+  let scrollDirty = true
   let isVisible = true
+  let lastPx = ''
+  let lastPy = ''
+  let lastScroll = ''
 
   function measureBox(el: HTMLElement) {
     cachedBox = el.getBoundingClientRect()
@@ -24,14 +32,38 @@ export function useSkyParallax(target: Ref<HTMLElement | null>) {
   function write() {
     frame = 0
     const el = target.value
-    if (!el)
+    const styleEl = styleTarget.value ?? el
+    if (!el || !styleEl)
       return
 
-    const box = boxDirty || !cachedBox ? measureBox(el) : cachedBox
-    const scroll = reducedMotion.value ? 0 : Math.min(Math.max(-box.top, 0), box.height)
-    el.style.setProperty('--px', pointer.x.toFixed(3))
-    el.style.setProperty('--py', pointer.y.toFixed(3))
-    el.style.setProperty('--scroll', scroll.toFixed(1))
+    if (pointerDirty) {
+      pointerDirty = false
+      const px = reducedMotion.value ? '0.00' : pointer.x.toFixed(2)
+      const py = reducedMotion.value ? '0.00' : pointer.y.toFixed(2)
+      if (px !== lastPx) {
+        lastPx = px
+        styleEl.style.setProperty('--px', px)
+      }
+      if (py !== lastPy) {
+        lastPy = py
+        styleEl.style.setProperty('--py', py)
+      }
+    }
+
+    if (scrollDirty) {
+      scrollDirty = false
+      const scrollValue = reducedMotion.value
+        ? 0
+        : (() => {
+            const box = boxDirty || !cachedBox ? measureBox(el) : cachedBox
+            return Math.min(Math.max(-box.top, 0), box.height)
+          })()
+      const scroll = scrollValue.toFixed(1)
+      if (scroll !== lastScroll) {
+        lastScroll = scroll
+        styleEl.style.setProperty('--scroll', scroll)
+      }
+    }
   }
 
   function schedule() {
@@ -45,6 +77,7 @@ export function useSkyParallax(target: Ref<HTMLElement | null>) {
       isVisible = entry?.isIntersecting ?? true
       if (isVisible && target.value) {
         boxDirty = true
+        scrollDirty = true
         schedule()
       }
     },
@@ -53,6 +86,7 @@ export function useSkyParallax(target: Ref<HTMLElement | null>) {
 
   useResizeObserver(target, () => {
     boxDirty = true
+    scrollDirty = true
     if (target.value)
       schedule()
   })
@@ -77,19 +111,29 @@ export function useSkyParallax(target: Ref<HTMLElement | null>) {
       x: ((event.clientX - box.left) / box.width) * 2 - 1,
       y: ((event.clientY - box.top) / box.height) * 2 - 1,
     }
+    pointerDirty = true
     schedule()
   })
 
   useEventListener(target, 'pointerleave', () => {
     pointer = { x: 0, y: 0 }
+    pointerDirty = true
     schedule()
   })
 
   useEventListener('scroll', () => {
     boxDirty = true
+    scrollDirty = true
     if (isVisible && target.value)
       schedule()
   }, { passive: true })
+
+  watch(reducedMotion, () => {
+    pointerDirty = true
+    scrollDirty = true
+    if (target.value)
+      schedule()
+  })
 
   onBeforeUnmount(() => {
     cancelAnimationFrame(frame)

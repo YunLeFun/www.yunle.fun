@@ -25,7 +25,7 @@ float noise(vec2 p) {
 }
 float fogNoise(vec2 p) {
   float value = 0.0, amplitude = 0.52;
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 4; i++) {
     value += amplitude * noise(p);
     p = mat2(1.76, -0.96, 0.96, 1.76) * p + 11.3;
     amplitude *= 0.46;
@@ -36,7 +36,7 @@ float fogNoise(vec2 p) {
 // belong to a cloud as it moves. Only the cloud banks need this fine detail.
 vec2 cloudPigment(vec2 p, float detail) {
   float wash = 0.0, flecks = 0.0, weight = 1.0, total = 0.0, fineTotal = 0.0;
-  for (int i = 0; i < 8; i++) {
+  for (int i = 0; i < 7; i++) {
     if (float(i) >= detail) break;
     float ink = noise(p);
     wash += ink * weight;
@@ -65,7 +65,7 @@ vec3 bank(vec3 backdrop, vec2 p, float base, float seed, float depth, float haze
   // Bend the edges into large lobes before laying in the chipped paint.
   plane += 0.32 * (vec2(noise(plane * 1.24), noise(plane.yx * 1.31 + 9.0)) - 0.5);
   float nearMist = smoothstep(1.0, 2.5, depth);
-  vec2 ink = cloudPigment(plane, mix(uDetail, 4.0, nearMist));
+  vec2 ink = cloudPigment(plane, max(4.0, mix(uDetail, 4.0, nearMist) - step(0.2, haze)));
   float body = ink.x - envelope - cutoff;
   if (body < -edgeWidth) return backdrop;
   float coverage = smoothstep(-edgeWidth, edgeWidth, body);
