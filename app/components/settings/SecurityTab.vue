@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { OAuthIdentityLike } from '~/utils/authProviders'
+import type { AuthSecuritySummary } from '~/utils/yunle-oidc'
 import { CheckIcon, CircleDashedIcon, ShieldCheckIcon } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import {
@@ -21,6 +22,7 @@ import {
   WECHAT_PROVIDER_ID,
 } from '~/utils/authProviders'
 import { contactSettingsUrl, securitySettingsUrl } from '~/utils/contactSettings'
+import { fetchSecuritySummary } from '~/utils/yunle-oidc'
 
 const {
   user,
@@ -30,6 +32,7 @@ const {
   getUserIdentities,
   loading: authLoading,
 } = useTcbAuth()
+const authClient = useYunleAuthClient()
 
 // 通过 getUserIdentities API 获取的真实绑定状态
 const boundProviders = ref<string[]>([])
@@ -38,14 +41,37 @@ const userProviders = computed(() =>
   (user.value?.providers || []).map(normalizeOAuthProviderId).filter(Boolean),
 )
 const allBoundProviders = computed(() => [...userProviders.value, ...boundProviders.value])
-const contactWriter = useRuntimeConfig().public.contactWriter
+const runtimeConfig = useRuntimeConfig()
+const contactWriter = runtimeConfig.public.contactWriter
+const authOrigin = String(runtimeConfig.public.authOrigin || 'https://auth.yunle.fun').replace(/\/+$/, '')
 const emailUrl = computed(() => contactSettingsUrl(contactWriter, user.value?.id, 'email'))
 const phoneUrl = computed(() => contactSettingsUrl(contactWriter, user.value?.id, 'phone'))
 const securityUrl = computed(() => securitySettingsUrl(contactWriter, user.value?.id))
-const credentials = computed(() => [
-  { key: 'email', ready: !!user.value?.email, label: user.value?.email ? '邮箱已绑定' : '邮箱未绑定' },
-  { key: 'phone', ready: !!user.value?.phone, label: user.value?.phone ? '手机已绑定' : '手机未绑定' },
-])
+const securitySummary = ref<AuthSecuritySummary | null>(null)
+let summaryRequestId = 0
+
+const credentials = computed(() => {
+  const items = [
+    { key: 'email', ready: !!user.value?.email, label: user.value?.email ? '邮箱已绑定' : '邮箱未绑定' },
+    { key: 'phone', ready: !!user.value?.phone, label: user.value?.phone ? '手机已绑定' : '手机未绑定' },
+  ]
+  const summary = securitySummary.value
+  if (summary?.passkeyEnabled) {
+    items.push({
+      key: 'passkey',
+      ready: summary.passkeyCount > 0,
+      label: summary.passkeyCount > 0 ? `通行密钥已绑定（${summary.passkeyCount}）` : '通行密钥未设置',
+    })
+  }
+  if (summary?.passwordEnabled) {
+    items.push({
+      key: 'password',
+      ready: summary.hasPassword,
+      label: summary.hasPassword ? '登录密码已设置' : '登录密码未设置',
+    })
+  }
+  return items
+})
 
 const isGitHubBound = computed(() =>
   hasOAuthProvider(allBoundProviders.value, GITHUB_PROVIDER_ID),
@@ -142,9 +168,39 @@ async function handleUnbind() {
   }
 }
 
-// 页面挂载时刷新第三方绑定状态
+async function refreshSecuritySummary() {
+  const requestId = ++summaryRequestId
+  const uid = user.value?.id
+  if (import.meta.server || !securityUrl.value || !uid) {
+    securitySummary.value = null
+    return
+  }
+  try {
+    const { data } = await authClient.getSession()
+    const accessToken = data?.session?.access_token
+    if (!accessToken) {
+      if (requestId === summaryRequestId)
+        securitySummary.value = null
+      return
+    }
+    const summary = await fetchSecuritySummary({ authOrigin, accessToken })
+    if (requestId === summaryRequestId && user.value?.id === uid)
+      securitySummary.value = summary
+  }
+  catch {
+    if (requestId === summaryRequestId)
+      securitySummary.value = null
+  }
+}
+
+watch(() => user.value?.id, (uid, prevUid) => {
+  if (uid !== prevUid)
+    void refreshSecuritySummary()
+})
+
+// 页面挂载时刷新第三方绑定状态与只读安全摘要
 onMounted(async () => {
-  await refreshBoundProviders()
+  await Promise.all([refreshBoundProviders(), refreshSecuritySummary()])
 })
 </script>
 

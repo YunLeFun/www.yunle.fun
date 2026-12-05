@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { contactSettingsUrl, securitySettingsUrl } from '../app/utils/contactSettings'
+import { fetchSecuritySummary } from '../app/utils/yunle-oidc'
 
 describe('contact settings handoff', () => {
   it('keeps the original UID in the fragment on the fixed issuer', () => {
@@ -22,5 +23,39 @@ describe('contact settings handoff', () => {
     for (const mode of ['cloudbase', 'frozen', '', 'invalid'])
       expect(securitySettingsUrl(mode, 'Legacy-A')).toBeUndefined()
     expect(securitySettingsUrl('postgres', undefined)).toBeUndefined()
+  })
+
+  it('fetches read-only security summary fail-softly', async () => {
+    const okFetch = vi.fn(async () => Response.json({
+      hasPassword: false,
+      passkeyCount: 1,
+      passkeyEnabled: true,
+      passwordEnabled: true,
+    })) as unknown as typeof fetch
+    await expect(fetchSecuritySummary({
+      authOrigin: 'https://auth.yunle.fun/',
+      accessToken: 'tok-1',
+      fetchFn: okFetch,
+    })).resolves.toEqual({
+      hasPassword: false,
+      passkeyCount: 1,
+      passkeyEnabled: true,
+      passwordEnabled: true,
+    })
+
+    const badShapeFetch = vi.fn(async () => Response.json({
+      hasPassword: 'yes',
+      passkeyCount: -1,
+    })) as unknown as typeof fetch
+    await expect(fetchSecuritySummary({
+      authOrigin: 'https://auth.yunle.fun',
+      accessToken: 'tok-1',
+      fetchFn: badShapeFetch,
+    })).resolves.toBeNull()
+
+    await expect(fetchSecuritySummary({
+      authOrigin: 'https://auth.yunle.fun',
+      accessToken: '',
+    })).resolves.toBeNull()
   })
 })

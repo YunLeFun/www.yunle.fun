@@ -24,6 +24,13 @@ export interface OidcUserInfo {
   picture?: string | null
 }
 
+export interface AuthSecuritySummary {
+  hasPassword: boolean
+  passkeyCount: number
+  passkeyEnabled: boolean
+  passwordEnabled: boolean
+}
+
 const OIDC_FLOW_STORAGE_KEY = 'ylf_oidc_pkce_v1'
 const OIDC_FLOW_TTL_MS = 10 * 60_000
 const PLACEHOLDER_EMAIL_DOMAINS = ['@auth.invalid', '@phone.auth.invalid']
@@ -201,6 +208,46 @@ export async function fetchOidcUserInfo(params: {
   if (!data?.sub)
     throw new Error('未能获取账号信息')
   return data
+}
+
+export async function fetchSecuritySummary(params: {
+  authOrigin: string
+  accessToken: string
+  fetchFn?: typeof fetch
+}): Promise<AuthSecuritySummary | null> {
+  const origin = params.authOrigin.replace(/\/+$/, '')
+  const token = params.accessToken.trim()
+  if (!origin || !token)
+    return null
+  const requester = params.fetchFn ?? fetch
+  try {
+    const response = await requester(`${origin}/account/security/summary`, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    if (!response.ok)
+      return null
+    const data = await response.json().catch(() => null) as Record<string, unknown> | null
+    if (!data
+      || typeof data.hasPassword !== 'boolean'
+      || typeof data.passkeyCount !== 'number'
+      || !Number.isInteger(data.passkeyCount)
+      || data.passkeyCount < 0
+      || typeof data.passkeyEnabled !== 'boolean'
+      || typeof data.passwordEnabled !== 'boolean') {
+      return null
+    }
+    return {
+      hasPassword: data.hasPassword,
+      passkeyCount: data.passkeyCount,
+      passkeyEnabled: data.passkeyEnabled,
+      passwordEnabled: data.passwordEnabled,
+    }
+  }
+  catch {
+    return null
+  }
 }
 
 export function decodeJwtExpMs(token: string | null | undefined): number | null {

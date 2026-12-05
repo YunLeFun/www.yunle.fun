@@ -16,6 +16,10 @@ mockNuxtImport('useTcbAuth', () => () => ({
   loading: ref(false),
 }))
 
+mockNuxtImport('useYunleAuthClient', () => () => ({
+  getSession: h.s.getSession,
+}))
+
 const stubs = {
   SettingsSecurityDevices: true,
 }
@@ -32,9 +36,11 @@ describe('settings security credentials', () => {
     h.s.bindWeChat = vi.fn()
     h.s.unbindIdentity = vi.fn()
     h.s.getUserIdentities = vi.fn(async () => [])
+    h.s.getSession = vi.fn(async () => ({ data: { session: null }, error: null }))
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     document.body.innerHTML = ''
   })
 
@@ -105,5 +111,41 @@ describe('settings security credentials', () => {
     expect(wrapper.text()).toContain('已绑定 @RainCither，可使用 GitHub 登录')
 
     wrapper.unmount()
+  })
+
+  it('displays read-only passkey count and password status when auth summary is available and degrades gracefully otherwise', async () => {
+    h.s.getSession = vi.fn(async () => ({
+      data: { session: { access_token: 'tok-www-123' } },
+      error: null,
+    }))
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({
+      hasPassword: true,
+      passkeyCount: 2,
+      passkeyEnabled: true,
+      passwordEnabled: true,
+    }))
+
+    const wrapper = await mountSuspended(SecurityTab, { global: { stubs } })
+    await flushPromises()
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'https://auth.yunle.fun/account/security/summary',
+      expect.objectContaining({
+        method: 'GET',
+        headers: { Authorization: 'Bearer tok-www-123' },
+      }),
+    )
+    const overview = wrapper.get('[aria-label="登录凭证状态"]')
+    expect(overview.text()).toContain('通行密钥已绑定（2）')
+    expect(overview.text()).toContain('登录密码已设置')
+    wrapper.unmount()
+
+    fetchSpy.mockResolvedValueOnce(new Response(null, { status: 503 }))
+    const fallbackWrapper = await mountSuspended(SecurityTab, { global: { stubs } })
+    await flushPromises()
+    const fallbackOverview = fallbackWrapper.get('[aria-label="登录凭证状态"]')
+    expect(fallbackOverview.text()).toContain('邮箱已绑定')
+    expect(fallbackOverview.text()).not.toContain('通行密钥')
+    fallbackWrapper.unmount()
   })
 })
