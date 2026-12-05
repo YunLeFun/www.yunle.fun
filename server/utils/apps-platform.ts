@@ -38,25 +38,30 @@ function appsPlatformUrl(event: H3Event, path: string): string {
   return `${base}${path}`
 }
 
+const PASSTHROUGH_ERROR_STATUSES = new Set([400, 401, 403, 404, 409, 412, 428, 429])
+
 export async function fetchAppsPlatform<T>(
   event: H3Event,
   path: string,
   accessToken?: string,
   method: 'GET' | 'DELETE' = 'GET',
+  extraHeaders?: Record<string, string>,
 ): Promise<T> {
+  const headers: Record<string, string> = {
+    ...(extraHeaders || {}),
+    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+  }
   try {
     return await $fetch<T>(appsPlatformUrl(event, path), {
       method,
-      headers: accessToken
-        ? { Authorization: `Bearer ${accessToken}` }
-        : undefined,
+      headers: Object.keys(headers).length ? headers : undefined,
       timeout: UPSTREAM_TIMEOUT_MS,
       retry: method === 'GET' ? 1 : 0,
     }) as T
   }
   catch (error) {
     const statusCode = upstreamStatus(error)
-    if (statusCode === 400 || statusCode === 401 || statusCode === 403 || statusCode === 404) {
+    if (statusCode && PASSTHROUGH_ERROR_STATUSES.has(statusCode)) {
       throw createError({
         statusCode,
         message: upstreamMessage(error) || '云乐坊应用请求失败',

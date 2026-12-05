@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
 
   const response = await fetchAppsPlatform<{ app: AppRecord }>(
     event,
-    `/api/apps/public/${encodeURIComponent(key)}`,
+    `/v1/apps/public/${encodeURIComponent(key)}`,
   )
   setResponseHeader(event, 'cache-control', 'no-store')
   return response

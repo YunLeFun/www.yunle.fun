@@ -26,12 +26,12 @@ export default defineEventHandler(async (event): Promise<MyWorkshopOverview> => 
   const [mineResponse, joinedResponse] = await Promise.all([
     fetchAppsPlatform<{ management: WorkshopManagement | null }>(
       event,
-      '/api/workshops/mine',
+      '/v1/workshops/mine',
       accessToken,
     ),
     fetchAppsPlatform<{ items: WorkshopPublicInfo[] }>(
       event,
-      '/api/workshops/joined',
+      '/v1/workshops/joined',
       accessToken,
     ),
   ])
@@ -48,7 +48,7 @@ export default defineEventHandler(async (event): Promise<MyWorkshopOverview> => 
     uniqueSummaries.map(workshop =>
       fetchAppsPlatform<WorkshopView>(
         event,
-        `/api/workshops/${encodeURIComponent(workshop._id)}`,
+        `/v1/workshops/${encodeURIComponent(workshop._id)}`,
         accessToken,
       ),
     ),

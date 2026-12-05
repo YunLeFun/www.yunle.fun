@@ -52,6 +52,8 @@ export interface AppRecord {
   audience?: 'public' | 'workshop' | 'owner'
   /** 新版目录发布状态 */
   publicationStatus?: 'unpublished' | 'published' | 'suspended' | 'delisted'
+  /** 写入乐观锁版本 */
+  writeVersion?: string
   /** 旧版审核状态（新版只读投影仍会返回 approved） */
   status?: 'pending' | 'approved' | 'rejected'
   /** 创建时间 */

@@ -5,7 +5,7 @@ import yaml from '@rollup/plugin-yaml'
 const DEFAULT_ACCOUNT_API_HTTP_URL = 'https://api.yunle.fun/account-api'
 const DEFAULT_CLOUDBASE_ENV_ID = 'yunlefun-8g7ybcxc7345c490'
 const CLOUDBASE_ENV_ID = process.env.NUXT_PUBLIC_CLOUDBASE_ENV_ID || DEFAULT_CLOUDBASE_ENV_ID
-const DEFAULT_APPS_PLATFORM_API_URL = 'https://apps.yunle.fun'
+const DEFAULT_APPS_PLATFORM_API_URL = 'https://api.yunle.fun'
 const DEFAULT_CLOUDBASE_STORAGE_PUBLIC_ORIGIN
   = 'https://7975-yunlefun-8g7ybcxc7345c490-1325586649.tcb.qcloud.la'
 const EDGEONE_ACCOUNT_CLIENT_SHELL_ROUTES = [

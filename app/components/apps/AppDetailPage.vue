@@ -86,7 +86,7 @@ async function handleDelete() {
     return
   try {
     deleting.value = true
-    await removeApp(appData.value._id)
+    await removeApp(appData.value._id, appData.value.writeVersion)
     toast.add({ title: '下架成功', description: '应用已下架，短名仍保留', color: 'success' })
     router.push('/apps')
   }

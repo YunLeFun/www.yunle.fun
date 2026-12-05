@@ -107,8 +107,11 @@ export function useApps() {
   }
 
   /** 下架而不删除身份，市场短名仍归原应用所有。 */
-  async function deleteApp(id: string): Promise<void> {
-    const headers = await authorizationHeaders()
+  async function deleteApp(id: string, writeVersion?: string): Promise<void> {
+    const headers: Record<string, string> = {
+      ...(await authorizationHeaders()),
+      ...(writeVersion ? { 'If-Match': `"${writeVersion}"` } : {}),
+    }
     await requestFetch(`/api/apps-platform/${encodeURIComponent(id)}`, { method: 'DELETE', headers })
   }
 
