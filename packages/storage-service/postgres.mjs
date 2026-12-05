@@ -7,9 +7,13 @@ const tables = new Map([
   ['user_storage_quotas', 'file_service.quotas'],
 ])
 
+function matchesFilter(doc, filter) {
+  return Object.entries(filter || {}).every(([k, v]) => doc?.[k] === v)
+}
+
 // The shared storage state machine uses equality selectors, one sort and one page.
 // SQL identifiers come only from this module. PostgreSQL also enforces owner RLS.
-function storageCollection(client, name, uid) {
+function storageCollection(client, name, uid, readOnlyState) {
   const table = tables.get(name)
   if (!table)
     throw new Error('Unknown storage collection')
@@ -38,10 +42,40 @@ function storageCollection(client, name, uid) {
         return this
       },
       async get() {
+        if (readOnlyState && name === 'user_storage_quotas' && readOnlyState.hasQuotaOverride) {
+          return {
+            data: readOnlyState.quotaDoc && matchesFilter(readOnlyState.quotaDoc, filter)
+              ? [readOnlyState.quotaDoc]
+              : [],
+          }
+        }
         const { rows } = await client.query(`SELECT source_doc FROM ${table} WHERE ${selector}${order} LIMIT $3 OFFSET $4`, [uid, filter, limit, skip])
-        return { data: rows.map(row => row.source_doc) }
+        const data = rows.map(row => row.source_doc)
+        if (!readOnlyState || name !== 'user_storage_files' || readOnlyState.filePatches.size === 0)
+          return { data }
+        return {
+          data: data
+            .map(row => readOnlyState.filePatches.get(row._id || row.reservationId) ?? row)
+            .filter(row => matchesFilter(row, filter)),
+        }
       },
       async update(patch) {
+        if (readOnlyState) {
+          const { data } = await this.get()
+          if (name === 'user_storage_quotas') {
+            if (data.length === 0)
+              return { updated: 0 }
+            readOnlyState.quotaDoc = { ...data[0], ...patch }
+            readOnlyState.hasQuotaOverride = true
+            return { updated: 1 }
+          }
+          for (const row of data) {
+            const key = row._id || row.reservationId
+            if (key)
+              readOnlyState.filePatches.set(key, { ...row, ...patch })
+          }
+          return { updated: data.length }
+        }
         const { rowCount } = await client.query(`UPDATE ${table} SET source_doc = source_doc || $3::jsonb WHERE ${selector}`, [uid, filter, patch])
         return { updated: rowCount }
       },
@@ -55,12 +89,19 @@ function storageCollection(client, name, uid) {
         async set(document) {
           if (name !== 'user_storage_quotas' || id !== uid)
             throw new Error('Invalid quota owner')
+          if (readOnlyState) {
+            readOnlyState.quotaDoc = { ...document, _id: id }
+            readOnlyState.hasQuotaOverride = true
+            return
+          }
           await client.query(`INSERT INTO file_service.quotas (source_doc) VALUES ($1)
             ON CONFLICT (owner_uid) DO UPDATE SET source_doc = excluded.source_doc`, [{ ...document, _id: id }])
         },
       }
     },
     async add(document) {
+      if (readOnlyState)
+        throw Object.assign(new Error('File writes are fenced'), { code: 'FILE_NOT_WRITER' })
       if (name !== 'user_storage_files')
         throw new Error('Invalid storage insert')
       await client.query('INSERT INTO file_service.files (source_doc) VALUES ($1)', [document])
@@ -83,7 +124,7 @@ export async function withOwner(pool, uid, operation, { uploadTtl = 600, write =
   let broken = false
   let writer = false
   try {
-    await client.query('BEGIN')
+    await client.query(readOnly ? 'BEGIN READ ONLY' : 'BEGIN')
     await client.query('SET LOCAL lock_timeout = \'5s\'')
     const control = await loadControl(client)
     writer = control.mode === 'writer'
@@ -91,14 +132,17 @@ export async function withOwner(pool, uid, operation, { uploadTtl = 600, write =
       throw Object.assign(new Error('File writes are fenced'), { code: 'FILE_NOT_WRITER' })
     await client.query('SELECT set_config(\'yunlefun.file_uid\', $1, true), pg_advisory_xact_lock(hashtextextended($1, 761218))', [uid])
     const membership = membershipCollection(client, uid, control.membership_source, membershipReaders)
+    const readOnlyState = readOnly ? { quotaDoc: null, hasQuotaOverride: false, filePatches: new Map() } : undefined
     const db = {
       quotaNow: control.membership_source !== 'snapshot' ? Date.now : undefined,
       async newReservationId() {
         const { rows: [row] } = await client.query('SELECT uuidv7()::text AS id')
         return row.id
       },
-      collection: name => name === 'user_memberships' ? membership : storageCollection(client, name, uid),
+      collection: name => name === 'user_memberships' ? membership : storageCollection(client, name, uid, readOnlyState),
       async enqueue(profile, key) {
+        if (readOnly)
+          throw Object.assign(new Error('File writes are fenced'), { code: 'FILE_NOT_WRITER' })
         assertPrivateStorageKey(key)
         await client.query(`INSERT INTO file_service.object_deletions (profile, object_key, owner_uid, retain_until)
           VALUES ($1, $2, $3, clock_timestamp() + make_interval(secs => $4))
@@ -106,6 +150,8 @@ export async function withOwner(pool, uid, operation, { uploadTtl = 600, write =
         return {}
       },
       async onReservationExpired(file) {
+        if (readOnly)
+          return
         const profile = profileForFile(file)
         if (file.storageKey) {
           await db.enqueue(profile, file.storageKey)

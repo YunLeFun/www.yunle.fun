@@ -1,8 +1,9 @@
 import { Buffer } from 'node:buffer'
 import http from 'node:http'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import delegation from '../../cloudfunctions/user-storage-api/internal.js'
 import { HttpError } from '../../packages/storage-service/auth.mjs'
+import { runGcOnce } from '../../packages/storage-service/server.mjs'
 import { createFileServer } from '../../packages/storage-service/service.mjs'
 
 function makeToken(name) {
@@ -15,7 +16,7 @@ const directoryToken = makeToken('dir')
 const driveWriterToken = makeToken('drive-writer')
 const resumeWriterToken = makeToken('resume-writer')
 
-function createFakePool({ mode = 'shadow', quotaExists = true } = {}) {
+function createFakePool({ mode = 'shadow', membershipSource = 'snapshot', quotaExists = true } = {}) {
   const queries = []
   const quotaDoc = {
     _id: 'u1',
@@ -34,8 +35,10 @@ function createFakePool({ mode = 'shadow', quotaExists = true } = {}) {
     fileName: 'hero.png',
     contentType: 'image/png',
     sizeBytes: 256,
-    reservationId: 'res_1',
+    reservationId: 'res_test_0001',
     storageKey: 'user-storage/u1/drive/hero.png',
+    storageBucket: 'b',
+    storageRegion: 'r',
     createdAt: 1700000000000,
     updatedAt: 1700000000000,
     finalizedAt: 1700000000000,
@@ -48,7 +51,7 @@ function createFakePool({ mode = 'shadow', quotaExists = true } = {}) {
         async query(sql, params) {
           queries.push(sql)
           if (sql.includes('file_service.control'))
-            return { rows: [{ mode, membership_source: 'snapshot' }] }
+            return { rows: [{ mode, membership_source: membershipSource }] }
           if (sql.includes('shadow_membership'))
             return { rows: [{ doc: null }] }
           if (sql.includes('SELECT source_doc FROM file_service.quotas'))
@@ -90,12 +93,21 @@ function createRealAppIdentity() {
 }
 
 function createTestServer(pool) {
+  const makeProvider = () => ({
+    bucket: 'b',
+    region: 'r',
+    deleteObject: async () => {},
+    createDownloadUrl: async (key, disposition) => ({
+      url: `https://cos.example/${key}?disposition=${disposition || 'attachment'}`,
+      expiresAt: 1700000600000,
+    }),
+  })
   return createFileServer({
     pool,
     identity: createRealAppIdentity(),
     providers: {
-      private: { bucket: 'b', region: 'r', deleteObject: async () => {} },
-      asset: { bucket: 'b', region: 'r', deleteObject: async () => {} },
+      private: makeProvider(),
+      asset: makeProvider(),
     },
     membershipReaders: {
       shanghai: async () => null,
@@ -275,10 +287,27 @@ describe('storage-service /v1/storage/delegated-read', () => {
     })
     expect(quotaRes.status).toBe(200)
     expect(quotaRes.body).toMatchObject({ userId: 'u1', usedBytes: 256, reservedBytes: 0 })
+
+    const downloadRes = await sendRawRequest(origin, '/v1/storage/delegated-read', {
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        action: 'invokeForDriveAsset',
+        appId: 'drive',
+        operation: 'downloadStorageFile',
+        payload: { reservationId: 'res_test_0001', disposition: 'inline' },
+        serviceToken: driveToken,
+        userId: 'u1',
+      }),
+    })
+    expect(downloadRes.status).toBe(200)
+    expect(downloadRes.headers['x-yunle-storage-origin']).toBe('guangzhou-delegated-read')
+    expect(downloadRes.body.file).toMatchObject({ fileName: 'hero.png', appId: 'drive' })
+    expect(downloadRes.body.downloadUrl).toBe('https://cos.example/user-storage/u1/drive/hero.png?disposition=inline')
+    expect(downloadRes.body.quota).toMatchObject({ usedBytes: 256 })
   })
 
-  it('always rolls back transactions on /v1/storage/delegated-read even in writer mode', async () => {
-    const writerPool = createFakePool({ mode: 'writer', quotaExists: false })
+  it('enforces BEGIN READ ONLY with zero write SQL on /v1/storage/delegated-read even in writer mode', async () => {
+    const writerPool = createFakePool({ mode: 'writer', membershipSource: 'native', quotaExists: false })
     const writerServer = createTestServer(writerPool)
     await new Promise(resolve => writerServer.listen(0, '127.0.0.1', resolve))
     const writerOrigin = `http://127.0.0.1:${writerServer.address().port}`
@@ -296,6 +325,9 @@ describe('storage-service /v1/storage/delegated-read', () => {
         }),
       })
       expect(delegatedRes.status).toBe(200)
+      expect(delegatedRes.body).toMatchObject({ userId: 'u1', usedBytes: 0, reservedBytes: 0 })
+      expect(writerPool.queries[0]).toBe('BEGIN READ ONLY')
+      expect(writerPool.queries.some(sql => /^\s*(?:INSERT|UPDATE|DELETE)\b/i.test(sql))).toBe(false)
       expect(writerPool.queries.at(-1)).toBe('ROLLBACK')
       expect(writerPool.queries).not.toContain('COMMIT')
 
@@ -312,10 +344,50 @@ describe('storage-service /v1/storage/delegated-read', () => {
         }),
       })
       expect(storageRes.status).toBe(200)
+      expect(writerPool.queries[0]).toBe('BEGIN')
       expect(writerPool.queries.at(-1)).toBe('COMMIT')
     }
     finally {
       await new Promise(resolve => writerServer.close(resolve))
     }
+  })
+})
+
+describe('storage-service runGcOnce', () => {
+  it('drains until empty', async () => {
+    const drain = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    const stderr = { write: vi.fn() }
+    const result = await runGcOnce({}, {}, new AbortController().signal, { drain, stderr })
+    expect(result).toEqual({ drained: true, aborted: false, batches: 2 })
+    expect(drain).toHaveBeenCalledTimes(3)
+    expect(stderr.write).not.toHaveBeenCalled()
+  })
+
+  it('warns when reaching the batch limit', async () => {
+    const drain = vi.fn().mockResolvedValue(true)
+    const stderr = { write: vi.fn() }
+    const result = await runGcOnce({}, {}, new AbortController().signal, { maxBatches: 3, drain, stderr })
+    expect(result).toEqual({ drained: false, aborted: false, batches: 3 })
+    expect(drain).toHaveBeenCalledTimes(3)
+    expect(stderr.write).toHaveBeenCalledWith('File cleanup reached batch limit; pending deletions may remain.\n')
+  })
+
+  it('reports abort when signal is triggered', async () => {
+    const controller = new AbortController()
+    const drain = vi.fn().mockImplementation(async () => {
+      controller.abort()
+      return true
+    })
+    const stderr = { write: vi.fn() }
+    const result = await runGcOnce({}, {}, controller.signal, { drain, stderr })
+    expect(result).toEqual({ drained: false, aborted: true })
+    expect(drain).toHaveBeenCalledTimes(1)
+    expect(stderr.write).toHaveBeenCalledWith('File cleanup aborted before completion.\n')
+  })
+
+  it('propagates errors thrown by drain so caller finally closes pool', async () => {
+    const drain = vi.fn().mockRejectedValue(new Error('cos timeout'))
+    const stderr = { write: vi.fn() }
+    await expect(runGcOnce({}, {}, new AbortController().signal, { drain, stderr })).rejects.toThrow('cos timeout')
   })
 })
