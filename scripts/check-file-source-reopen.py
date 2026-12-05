@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-location = Path(__file__).resolve().parents[1] / 'file-source-fence.py'
+location = Path(__file__).resolve().parent / 'file-source-fence.py'
 sys.path.insert(0, str(location.parent))
 spec = importlib.util.spec_from_file_location('file_source_fence', location)
 fence = importlib.util.module_from_spec(spec)

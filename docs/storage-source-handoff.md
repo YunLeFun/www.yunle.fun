@@ -1,5 +1,7 @@
 # 账号文件旧写入交接
 
+> 迁移说明：自托管文件服务与回放/迁移脚本（原 `packages/storage-service` 与 `scripts/file-replay`）已迁至 `YunLeFun/api` 仓库 `services/storage-service/` 统一维护。
+
 旧版 `user-storage-api` 共享一套文件、配额和私有对象。预留、确认、重命名和删除直接修改状态，查询配额、列表、下载也可能更新配额或处理过期预留。切换时应冻结整个旧文件路由，在广州已有的 `file_service.control` 开启 writer 前排空。独立会员只读授权入口及变更来源应按会员迁移手册单独核对。
 
 ## 调用链

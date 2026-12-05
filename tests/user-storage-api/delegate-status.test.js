@@ -1,11 +1,8 @@
 import { Buffer } from 'node:buffer'
 import { randomBytes } from 'node:crypto'
-import { createServer } from 'node:http'
-import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { expect, it, vi } from 'vitest'
 import status from '../../cloudfunctions/user-storage-api/delegate-status.js'
 import sourceReads from '../../cloudfunctions/user-storage-api/source-reads.js'
-import { createIdentity } from '../../packages/storage-service/auth.mjs'
 
 const token = randomBytes(32).toString('hex')
 const internal = randomBytes(32).toString('hex')
@@ -59,74 +56,4 @@ it('requires the independent HTTP contract, credential, tenant and confirmed sta
     callAccountApi.mockResolvedValueOnce(state)
     expect((await status.delegateStatusHttp(event, deps)).statusCode).toBe(503)
   }
-})
-
-it('uses the live source only after verifying the named delegate and rejects stale or unavailable decisions', async () => {
-  let state = { state: 'active', restricted: false }
-  let previous
-  let replay = false
-  let unavailable = false
-  const lookups = []
-  const keys = await generateKeyPair('EdDSA')
-  const jwk = { ...await exportJWK(keys.publicKey), kid: 'test', alg: 'EdDSA' }
-  let directLookups = 0
-  const server = createServer(async (req, res) => {
-    if (req.url === '/jwks')
-      return res.writeHead(200).end(JSON.stringify({ keys: [jwk] }))
-    const body = []
-    for await (const part of req) body.push(part)
-    if (req.url === '/issuer' && req.headers.authorization === `Bearer ${internal}`) {
-      const data = JSON.parse(Buffer.concat(body))
-      if (data.clientId === 'direct' && data.uid === uid && !req.headers[status.header]) {
-        directLookups++
-        return res.writeHead(200).end(JSON.stringify({ ...data, active: true }))
-      }
-    }
-    if (req.url !== '/delegates' || unavailable)
-      return res.writeHead(503).end()
-    const reply = await status.delegateStatusHttp({ headers: req.headers, httpMethod: req.method, body: Buffer.concat(body).toString() }, {
-      ...source,
-      callAccountApi(input) {
-        lookups.push(input)
-        return state
-      },
-    })
-    res.writeHead(reply.statusCode, reply.headers).end(replay ? previous : reply.body)
-    previous = reply.body
-  })
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-  try {
-    const origin = `http://127.0.0.1:${server.address().port}`
-    const driveToken = randomBytes(32).toString('hex')
-    const resumeToken = randomBytes(32).toString('hex')
-    const options = { issuer: origin, audience: origin, clients: ['direct'], statusUrl: `${origin}/issuer`, statusSecret: internal, driveToken, resumeToken }
-    const check = createIdentity({ ...options, legacyDelegateStatusUrl: `${origin}/delegates`, legacyDelegateStatusSecret: token })
-    const drive = { action: 'invokeForDriveAsset', operation: 'getStorageQuota', appId: 'drive', userId: uid, serviceToken: driveToken }
-    const resume = { ...drive, action: 'invokeForWebResume', appId: 'web-resume', serviceToken: resumeToken }
-    await expect(check({ ...drive, serviceToken: resumeToken })).rejects.toMatchObject({ status: 403 })
-    await expect(check({ action: 'listStorageFiles' })).rejects.toMatchObject({ status: 401 })
-    const direct = await new SignJWT({ azp: 'direct', client_id: 'direct', scope: 'files:read' })
-      .setProtectedHeader({ typ: 'at+jwt', kid: 'test', alg: 'EdDSA' })
-      .setSubject(uid)
-      .setIssuer(origin)
-      .setAudience(origin)
-      .setIssuedAt()
-      .setExpirationTime('4m')
-      .sign(keys.privateKey)
-    await expect(check({ action: 'listStorageFiles' }, `Bearer ${direct}`)).resolves.toBe(uid)
-    expect(directLookups).toBe(1)
-    expect(lookups).toHaveLength(0)
-    await expect(check(drive)).resolves.toBe(uid)
-    await expect(check(resume)).resolves.toBe(uid)
-    replay = true
-    await expect(check(resume)).rejects.toMatchObject({ status: 503 })
-    replay = false
-    state = { state: 'deletion_pending', restricted: true }
-    await expect(check(drive)).rejects.toMatchObject({ status: 403 })
-    unavailable = true
-    await expect(check(drive)).rejects.toMatchObject({ status: 503 })
-    await expect(createIdentity(options)(drive)).rejects.toMatchObject({ status: 503 })
-    expect(() => createIdentity({ ...options, legacyDelegateStatusUrl: origin, legacyDelegateStatusSecret: internal })).toThrow()
-  }
-  finally { await new Promise(resolve => server.close(resolve)) }
 })

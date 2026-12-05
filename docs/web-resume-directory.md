@@ -1,5 +1,7 @@
 # Web Resume 简历目录和回收站交接
 
+> 迁移说明：自托管文件服务与简历目录迁移/试跑脚本（原 `packages/storage-service` 与 `scripts/resume-directory-migrate.mjs`）已迁至 `YunLeFun/api` 仓库 `services/storage-service/` 统一维护。
+
 Drive 的 Web Resume BFF 验证会话并取得原始 UID，负责保存计划、版本冲突副本、改名、回收站和恢复。原数据位于上海 `yunlefun-8g7ybcxc7345c490/web_resume_documents`，YAML 字节、预留和配额由 `user-storage-api` 维护。2026-12-03 核实原 `web-resume-storage-sweeper` 包 SHA-256 为 `ea773815405c1111d9d06752ba82063a5da539e28482c4816cf57851eaa3b470`，每小时 :45 由 `webResumeStorageSweepHourly` 触发，一次最多 20 条。它使用受限内部令牌调用原文件函数的 `sweepWebResumeTrash`。同日上海只读事务连续两次扫描目录，均为零条。
 
 ## 上海回收站时钟

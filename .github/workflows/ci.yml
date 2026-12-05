@@ -49,11 +49,8 @@ jobs:
       - name: Test
         run: pnpm run test
 
-      - name: Verify file service and PostgreSQL restore
-        run: bash packages/storage-service/trial.sh
-
-      - name: Verify legacy file replay on MongoDB
-        run: bash scripts/file-replay/mongo-trial.sh
+      - name: Verify legacy file source fence reopen guard
+        run: python3 -B scripts/check-file-source-reopen.py
 
       - name: Build
         run: pnpm run build
