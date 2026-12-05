@@ -1322,7 +1322,28 @@ header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed)
 
 header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed)
   .ylf-header__actions
-  [data-slot='button'][aria-label]:hover {
+  .ylf-user-menu-trigger__chevron {
+  color: rgb(255 255 255 / 80%);
+}
+
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed)
+  .ylf-header__actions
+  [data-slot='button'][aria-label]:is(
+    :hover,
+    :focus-visible,
+    [aria-expanded='true'],
+    [data-state='open'],
+    .ylf-user-menu-trigger--open
+  ) {
   background: rgb(12 28 58 / 36%);
   color: #fff;
+}
+
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed)
+  .ylf-header__actions
+  [data-slot='button'][aria-label]:not(.header-disclosure__trigger):focus-visible {
+  border-color: transparent;
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+  box-shadow: none;
 }

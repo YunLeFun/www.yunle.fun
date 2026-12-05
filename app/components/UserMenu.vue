@@ -183,7 +183,7 @@ onBeforeUnmount(() => {
             </span>
             <Icon
               name="i-lucide-chevron-down"
-              class="hidden text-dimmed transition-transform duration-150 lg:block"
+              class="ylf-user-menu-trigger__chevron hidden text-dimmed transition-transform duration-150 lg:block"
               :class="{ 'rotate-180': desktopOpen }"
               aria-hidden="true"
             />

@@ -26,6 +26,8 @@ describe('home atmosphere styles and cloud palette', () => {
     expect(mainCss).toContain('header.ylf-header + main.site-main--home-bleed .ylf-home-hero__inner {')
     expect(mainCss).toContain('header.ylf-header[data-surface=\'sky\']:has(+ main.site-main--home-bleed) {')
     expect(mainCss).toContain('rgb(12 28 58 / 68%)')
+    expect(mainCss).toContain('.ylf-user-menu-trigger__chevron')
+    expect(mainCss).toMatch(/\[data-slot='button'\]\[aria-label\]:is\([\s\S]*:hover[\s\S]*:focus-visible[\s\S]*\[aria-expanded='true'\][\s\S]*\.ylf-user-menu-trigger--open[\s\S]*\)\s*\{\s*background:\s*rgb\(12 28 58 \/ 36%\);\s*color:\s*#fff;/)
 
     for (const [filename, source] of [
       ['default.vue', layoutSource],
