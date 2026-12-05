@@ -19,7 +19,7 @@ export const membershipAccessFunctions = ['wxpay-order', ...Object.keys(copies)]
 export function syncMembershipAccess({ checkOnly = false } = {}) {
   const snapshot = readFileSync(join(root, source))
   const { repository, path, sha256 } = JSON.parse(readFileSync(join(root, 'scripts/membership-access.lock.json'), 'utf8'))
-  if (repository !== 'YunLeFun/api' || path !== 'cloudfunctions/account-api/membership-access.js'
+  if (repository !== 'YunLeFun/api' || path !== 'packages/account-domain/membership-access.js'
     || sha256 !== createHash('sha256').update(snapshot).digest('hex')) {
     throw new Error('Membership access snapshot differs from its lock. Export it from YunLeFun/api with sync:account-api:shared --membership-access-only --update.')
   }
