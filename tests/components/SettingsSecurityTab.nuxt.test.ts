@@ -45,6 +45,7 @@ describe('settings security credentials', () => {
     const links = wrapper.findAll('a')
     expect(links.some(a => a.text() === '管理邮箱' && a.attributes('href')?.includes('https://auth.yunle.fun/account/contacts'))).toBe(true)
     expect(links.some(a => a.text() === '管理手机号' && a.attributes('href')?.includes('https://auth.yunle.fun/account/contacts'))).toBe(true)
+    expect(links.some(a => a.text() === '通行密钥与密码' && a.attributes('href') === 'https://auth.yunle.fun/account/security')).toBe(true)
 
     wrapper.unmount()
   })

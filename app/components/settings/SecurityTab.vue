@@ -20,7 +20,7 @@ import {
   normalizeOAuthProviderId,
   WECHAT_PROVIDER_ID,
 } from '~/utils/authProviders'
-import { contactSettingsUrl } from '~/utils/contactSettings'
+import { contactSettingsUrl, securitySettingsUrl } from '~/utils/contactSettings'
 
 const {
   user,
@@ -41,6 +41,7 @@ const allBoundProviders = computed(() => [...userProviders.value, ...boundProvid
 const contactWriter = useRuntimeConfig().public.contactWriter
 const emailUrl = computed(() => contactSettingsUrl(contactWriter, user.value?.id, 'email'))
 const phoneUrl = computed(() => contactSettingsUrl(contactWriter, user.value?.id, 'phone'))
+const securityUrl = computed(() => securitySettingsUrl(contactWriter, user.value?.id))
 const credentials = computed(() => [
   { key: 'email', ready: !!user.value?.email, label: user.value?.email ? '邮箱已绑定' : '邮箱未绑定' },
   { key: 'phone', ready: !!user.value?.phone, label: user.value?.phone ? '手机已绑定' : '手机未绑定' },
@@ -173,6 +174,9 @@ onMounted(async () => {
             </Button>
             <Button as-child variant="outline">
               <a :href="phoneUrl" referrerpolicy="no-referrer">管理手机号</a>
+            </Button>
+            <Button v-if="securityUrl" as-child variant="outline">
+              <a :href="securityUrl" referrerpolicy="no-referrer">通行密钥与密码</a>
             </Button>
           </div>
           <p v-else role="status" class="py-4 text-sm text-muted">

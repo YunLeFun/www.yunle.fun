@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contactSettingsUrl } from '../app/utils/contactSettings'
+import { contactSettingsUrl, securitySettingsUrl } from '../app/utils/contactSettings'
 
 describe('contact settings handoff', () => {
   it('keeps the original UID in the fragment on the fixed issuer', () => {
@@ -15,5 +15,12 @@ describe('contact settings handoff', () => {
     for (const mode of ['cloudbase', 'frozen', '', 'invalid'])
       expect(contactSettingsUrl(mode, 'Legacy-A', 'email')).toBeUndefined()
     expect(contactSettingsUrl('postgres', undefined, 'phone')).toBeUndefined()
+  })
+
+  it('returns the unified security settings entry when native writer is active', () => {
+    expect(securitySettingsUrl('postgres', 'Legacy-A')).toBe('https://auth.yunle.fun/account/security')
+    for (const mode of ['cloudbase', 'frozen', '', 'invalid'])
+      expect(securitySettingsUrl(mode, 'Legacy-A')).toBeUndefined()
+    expect(securitySettingsUrl('postgres', undefined)).toBeUndefined()
   })
 })
