@@ -104,7 +104,7 @@ const artwork = ['browse', 'launch', 'account'] as const
         <li
           v-for="(item, index) in resolvedJourney.items"
           :key="item.title"
-          v-reveal="index * 120"
+          v-reveal.popup="index * 130"
           :style="{ '--step-accent': accents[index % accents.length] }"
         >
           <div class="home-journey__visual" aria-hidden="true">
@@ -260,9 +260,11 @@ const artwork = ['browse', 'launch', 'account'] as const
 }
 
 .home-journey__visual :deep(.journey-art) {
+  transform-origin: 50% 95%;
   transition:
-    translate var(--ylf-duration-slow) var(--ylf-ease-spring),
-    rotate var(--ylf-duration-slow) var(--ylf-ease-spring);
+    translate var(--ylf-duration-slow) var(--ylf-popup-ease),
+    rotate var(--ylf-duration-slow) var(--ylf-popup-ease),
+    transform var(--ylf-duration-slow) var(--ylf-popup-ease);
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
@@ -273,8 +275,9 @@ const artwork = ['browse', 'launch', 'account'] as const
   }
 
   .home-journey__steps li:hover .home-journey__visual :deep(.journey-art) {
-    translate: 0 -6px;
-    rotate: -2deg;
+    translate: 0 -8px;
+    rotate: -1.5deg;
+    transform: scale(var(--journey-art-scale, 1)) rotateX(-9deg);
   }
 
   .home-journey__steps li:hover :deep(.journey-art__app) {
@@ -390,7 +393,24 @@ const artwork = ['browse', 'launch', 'account'] as const
   overflow: hidden;
   border-bottom: 1px solid color-mix(in srgb, var(--step-accent) 12%, var(--ui-border-muted));
   padding-top: 3rem;
-  background: color-mix(in srgb, var(--step-accent) 7%, var(--ui-bg-muted));
+  background-color: color-mix(in srgb, var(--step-accent) 7%, var(--ui-bg-muted));
+  background-image: var(--ylf-paper-grain);
+  background-size: 64px 64px;
+  perspective: 680px;
+}
+
+.home-journey__visual::before {
+  position: absolute;
+  inset: auto 0 0;
+  height: 6px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--ylf-paper-crease) 78%, transparent) 85%,
+    color-mix(in srgb, var(--ylf-paper-rim) 42%, transparent)
+  );
+  pointer-events: none;
+  content: '';
 }
 
 .home-journey__index {

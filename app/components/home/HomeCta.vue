@@ -240,7 +240,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="panel" v-reveal class="home-cta" :class="{ 'is-paused': !isVisible }">
+  <section ref="panel" v-reveal.popup class="home-cta" :class="{ 'is-paused': !isVisible }">
     <!-- 太阳藏在右上角那朵云后面，光束从云隙里漏下来。 -->
     <SkyScene clouds="none" sun sun-x="84%" sun-y="20%" />
     <span class="home-cta__atmosphere" aria-hidden="true" />

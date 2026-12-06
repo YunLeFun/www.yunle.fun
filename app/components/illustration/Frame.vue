@@ -68,9 +68,25 @@ defineExpose({ root })
   background-size:
     64px 64px,
     100% 100%;
+  perspective: 900px;
   container-type: size;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+.ylf-illustration::after {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  height: 6px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--ylf-paper-crease) 78%, transparent) 85%,
+    color-mix(in srgb, var(--ylf-paper-rim) 40%, transparent)
+  );
+  pointer-events: none;
+  content: '';
 }
 
 .ylf-illustration[data-tone='dawn'] {

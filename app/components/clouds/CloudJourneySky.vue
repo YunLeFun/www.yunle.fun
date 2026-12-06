@@ -251,6 +251,8 @@ onBeforeUnmount(() => {
 .cloud-journey__camera {
   position: absolute;
   inset: 0;
+  perspective: 1200px;
+  perspective-origin: 50% 72%;
   transform-origin: 50% 62%;
   transform: translate3d(0, 0, 0) scale(1);
   transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -290,7 +292,7 @@ onBeforeUnmount(() => {
   height: 34%;
   animation:
     cloud-sky-drift 240s linear infinite,
-    cloud-paper-popup 820ms var(--ylf-ease-spring) backwards;
+    cloud-paper-popup 860ms var(--ylf-popup-ease) backwards;
   transform-origin: 50% 100%;
 }
 
@@ -299,6 +301,8 @@ onBeforeUnmount(() => {
   inset: auto 0 31%;
   height: 3.4rem;
   opacity: 1;
+  transform-origin: 50% 100%;
+  animation: cloud-paper-popup 860ms var(--ylf-popup-ease) 60ms backwards;
   transition: opacity 400ms var(--ylf-ease-standard);
 }
 
@@ -357,13 +361,15 @@ onBeforeUnmount(() => {
   height: 34%;
   animation:
     cloud-sky-drift 157s linear infinite,
-    cloud-paper-popup 820ms var(--ylf-ease-spring) 80ms backwards;
+    cloud-paper-popup 860ms var(--ylf-popup-ease) 120ms backwards;
   transform-origin: 50% 100%;
 }
 
 .cloud-journey__bank-rush {
   position: absolute;
   inset: 0;
+  perspective: 1200px;
+  perspective-origin: 50% 72%;
 }
 
 .cloud-journey__bank--near {
@@ -371,7 +377,7 @@ onBeforeUnmount(() => {
   height: 28%;
   animation:
     cloud-sky-drift 109s linear infinite,
-    cloud-paper-popup 820ms var(--ylf-ease-spring) 160ms backwards;
+    cloud-paper-popup 860ms var(--ylf-popup-ease) 190ms backwards;
   transform-origin: 50% 100%;
 }
 
@@ -553,13 +559,20 @@ onBeforeUnmount(() => {
 }
 
 @keyframes cloud-paper-popup {
-  from {
-    translate: 0 14px;
-    scale: 1 0.92;
+  0% {
+    opacity: 0;
+    translate: 0 22px;
+    scale: 1 0.88;
+    rotate: x -48deg;
   }
-  to {
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
     translate: 0 0;
     scale: 1 1;
+    rotate: x 0deg;
   }
 }
 

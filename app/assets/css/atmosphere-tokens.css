@@ -49,6 +49,7 @@
   --ylf-paper-grain: url('/textures/paper-grain.png');
   --ylf-paper-window-glow: #fff2c6;
   --ylf-paper-window-bloom: rgb(255 232 168 / 0%);
+  --ylf-paper-crease: color-mix(in srgb, var(--ylf-paper-ui-shadow) 20%, transparent);
 
   --ylf-elev-card: var(--ylf-paper-card-shadow);
   --ylf-elev-card-hover: var(--ylf-paper-card-shadow-hover);
@@ -67,6 +68,10 @@
   --ylf-parallax-scroll: -0.32px;
   --ylf-parallax-settle: 1000ms;
   --ylf-stagger-step: 70ms;
+  --ylf-popup-perspective: 1100px;
+  --ylf-popup-angle: -34deg;
+  --ylf-popup-ease: cubic-bezier(0.22, 1.28, 0.36, 1);
+  --ylf-popup-duration: 760ms;
 }
 
 :root[data-sky-phase='dawn'] {
@@ -102,6 +107,7 @@
     0 20px 34px -18px color-mix(in srgb, #060918 82%, transparent), inset 0 1px 0 rgb(255 236 225 / 20%);
   --ylf-paper-window-glow: #ffe4a3;
   --ylf-paper-window-bloom: rgb(255 216 140 / 68%);
+  --ylf-paper-crease: rgb(255 236 225 / 14%);
 
   --ylf-mat-sky-glass-bg: color-mix(in srgb, #0a244d 42%, transparent);
   --ylf-mat-sky-glass-border: rgb(255 230 225 / 26%);
@@ -144,5 +150,7 @@
     --ylf-parallax-mouse-y: 0px;
     --ylf-parallax-scroll: 0px;
     --ylf-stagger-step: 0ms;
+    --ylf-popup-angle: 0deg;
+    --ylf-popup-duration: 0ms;
   }
 }

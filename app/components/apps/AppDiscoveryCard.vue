@@ -96,12 +96,13 @@ const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
   border-radius: var(--ylf-radius-lg);
   background: var(--ui-bg-elevated);
   box-shadow: var(--ylf-paper-card-shadow);
+  transform-origin: 50% 100%;
   transition:
     border-color var(--ylf-duration-fast) var(--ylf-ease-standard),
     box-shadow var(--ylf-duration-fast) var(--ylf-ease-standard),
     translate var(--ylf-duration-slow) var(--ylf-ease-spring),
     scale var(--ylf-duration-slow) var(--ylf-ease-spring);
-  animation: discovery-card-in 760ms var(--ylf-ease-spring) calc(min(var(--i, 0), 12) * 40ms) backwards;
+  animation: discovery-card-in 760ms var(--ylf-popup-ease) calc(min(var(--i, 0), 12) * 40ms) backwards;
 }
 
 .app-discovery-card--static {
@@ -109,10 +110,14 @@ const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
 }
 
 @keyframes discovery-card-in {
-  from {
+  0% {
     opacity: 0;
     translate: 0 1.25rem;
     scale: 0.95;
+    transform: perspective(900px) rotateX(-18deg);
+  }
+  40% {
+    opacity: 1;
   }
 }
 
@@ -125,6 +130,7 @@ const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
   height: 4.5rem;
   opacity: 0.72;
   pointer-events: none;
+  transform-origin: 50% 100%;
   transition: transform 900ms var(--ylf-ease-spring);
 }
 
@@ -137,7 +143,10 @@ const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
 }
 
 .app-discovery-card :deep(.app-explorer-icon) {
-  transition: transform var(--ylf-duration-slow) var(--ylf-ease-spring);
+  transform-origin: 50% 90%;
+  transition:
+    transform var(--ylf-duration-slow) var(--ylf-popup-ease),
+    filter var(--ylf-duration-slow) var(--ylf-ease-standard);
 }
 
 .app-discovery-card__external-link :deep(svg),
@@ -170,11 +179,12 @@ const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
   }
 
   .app-discovery-card:hover :deep(.app-explorer-icon) {
-    transform: translateY(-3px) scale(1.06);
+    transform: translateY(-5px) rotateX(-10deg) scale(1.08);
+    filter: drop-shadow(-2px 5px 2px color-mix(in srgb, var(--app-accent) 28%, rgb(15 23 42 / 14%)));
   }
 
   .app-discovery-card:hover .app-discovery-card__cloud {
-    transform: translateX(-0.75rem);
+    transform: translateX(-0.75rem) translateY(-3px) rotateX(-12deg) scale(1.04);
   }
 }
 
@@ -329,6 +339,7 @@ const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
   .app-discovery-card:hover :deep(.app-explorer-icon),
   .app-discovery-card:hover .app-discovery-card__cloud {
     transform: none;
+    filter: none;
   }
 
   .app-discovery-card:hover,

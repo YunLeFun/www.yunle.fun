@@ -12,6 +12,9 @@
 2. **布景（纸雕立体书）**：统一**右上光源 → 左下彩色落影**。浅色靠 `--ylf-paper-shadow-color` 偏移剪影与落影分层，深色与夜间靠暖色逆光切边（`--ylf-paper-rim`）及车窗暖光（`--ylf-paper-window-glow` / `--ylf-paper-window-bloom`）分层。全站仅首页主云保留表情（单吉祥物云原则），其余装饰云、云海列车与纸飞机均采用利落平涂剪纸造型。
 3. **舞台界面（实色卡纸）**：`HomeAppCard`、`AppDiscoveryCard`、`HomeJourney`、`.ylf-card` 与 `pricing.vue` 方案/权益卡统一使用 `--ylf-radius-lg`、`--ylf-paper-card-shadow` 与 `translateY(-3px)` 轻抬悬停，移除 3D 全息光斑与卡片内的 `backdrop-filter` 泛滥。
 4. **悬浮控件（克制玻璃）**：磨砂玻璃仅用于浮在天空上的页头、时辰拨盘、Hero 次级按钮与认证返回按钮。
+5. **立体书折页弹出动效**：沿底边折痕做真实 3D 翻折立起，统一通过 `--ylf-popup-perspective`、`--ylf-popup-angle`、`--ylf-popup-ease`、`--ylf-popup-duration` 与 `--ylf-paper-crease` 维护：
+   - 滚动揭示：`v-reveal.popup` / `v-reveal.popup="120"` 使用一次性 `@keyframes ylf-paper-popup-in` 沿 `transform-origin: 50% 100%` 弹起，动画完成后不残留 `transform` 或 `transition`，避免干扰卡片 `hover` / `active` 手感。
+   - 多层云海与卡纸舞台：`CloudJourneySky` 通过独立的 `rotate: x`（不与 `cloud-sky-drift` 的 `transform` 冲突）按「远景云 → 远景铁轨 → 中景云 → 近景云」逐层立起；`HomeAppCard`、`AppDiscoveryCard`、`HomeJourney` 与 `IllustrationFrame` 在插画舞台底部压出 `--ylf-paper-crease` 折痕，并在桌面端悬停时按云层与图标错层立体立起；`prefers-reduced-motion: reduce` 下全部收平为零角度静态显示。
 
 ## 当前接入（已升级至 `@yunlefun/ui@0.2.0` / `@yunlefun/vue@0.9.0`）
 

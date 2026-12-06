@@ -845,11 +845,49 @@ body {
     scale 1000ms var(--ylf-ease-spring) var(--reveal-delay, 0ms);
 }
 
+/* v-reveal.popup：立体书折页立起，沿底边折痕做一次性 3D 翻折弹起。
+   使用 :not(.ylf-reveal--in) 与一次性 keyframes，揭示完成后不残留 transform 或 transition，
+   避免与卡片自身的 hover / active 过渡冲突。 */
+.ylf-reveal.ylf-reveal--popup:not(.ylf-reveal--in) {
+  opacity: 0;
+  translate: 0 1.35rem;
+  scale: 0.96 0.94;
+  transform-origin: 50% 100%;
+  transform: perspective(var(--ylf-popup-perspective)) rotateX(var(--ylf-popup-angle));
+}
+
+.ylf-reveal.ylf-reveal--popup.ylf-reveal--in {
+  transform-origin: 50% 100%;
+  animation: ylf-paper-popup-in var(--ylf-popup-duration) var(--ylf-popup-ease) var(--reveal-delay, 0ms) backwards;
+}
+
+@keyframes ylf-paper-popup-in {
+  0% {
+    opacity: 0;
+    translate: 0 1.35rem;
+    scale: 0.96 0.94;
+    transform: perspective(var(--ylf-popup-perspective)) rotateX(var(--ylf-popup-angle));
+  }
+  42% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1 1;
+    transform: perspective(var(--ylf-popup-perspective)) rotateX(0deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ylf-reveal {
+  .ylf-reveal,
+  .ylf-reveal.ylf-reveal--popup:not(.ylf-reveal--in),
+  .ylf-reveal.ylf-reveal--popup.ylf-reveal--in {
     opacity: 1;
     translate: none;
     scale: none;
+    transform: none;
+    animation: none;
   }
 }
 

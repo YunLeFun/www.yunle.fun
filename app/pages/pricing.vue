@@ -394,7 +394,7 @@ onBeforeUnmount(() => {
           </span>
         </div>
         <div class="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-          <div v-for="(b, i) in BENEFITS" :key="b.title" v-reveal="i * 60">
+          <div v-for="(b, i) in BENEFITS" :key="b.title" v-reveal.popup="i * 65">
             <div
               class="ylf-benefit relative flex h-full items-start gap-4 overflow-hidden rounded-[var(--ylf-radius-lg)] p-4 sm:block sm:p-5"
               :class="{ 'is-lit': isMember }"
