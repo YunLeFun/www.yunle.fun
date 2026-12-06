@@ -257,7 +257,7 @@ describe('callYunleRestTransport', () => {
     })).resolves.toEqual({ reward: 2 })
     expect(httpFetch).toHaveBeenNthCalledWith(2, 'https://api.yunle.fun/v1/account/signin', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: 'Bearer rest-jwt' },
+      headers: { 'content-type': 'application/json', 'authorization': 'Bearer rest-jwt' },
       query: { restrictionResponse: 'v1' },
       body: { extra: 1 },
       ignoreResponseError: true,
