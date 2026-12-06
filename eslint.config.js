@@ -7,10 +7,6 @@ export default antfu(
     unocss: false,
     formatters: true,
     pnpm: true,
-    ignores: [
-      '.codebuddy/**',
-      'rules/**',
-    ],
   },
 )
   .append(nuxt())
@@ -22,12 +18,38 @@ export default antfu(
     'unicorn/prefer-type-error': 'off',
     'vue/v-on-event-hyphenation': 'off',
   })
-  // CloudBase 云函数是独立部署单元，各自 npm install，不能用 pnpm 的 catalog: 协议，
-  // 否则云端安装依赖会失败（ResourceNotFound.Package）。这里关闭对它们的 catalog 强制。
+  // EdgeOne @edgeone/nuxt-pages triggers static fallback whenever @nuxt/content is detected, breaking Nitro SSR /api/* routes.
   .append({
-    files: ['cloudfunctions/**/package.json'],
     rules: {
-      'pnpm/json-enforce-catalog': 'off',
-      'pnpm/json-valid-catalog': 'off',
+      'no-restricted-imports': ['error', {
+        paths: [{
+          name: '@nuxt/content',
+          message: '@nuxt/content triggers EdgeOne static fallback and disables Nitro SSR /api/* routes; use @nuxtjs/mdc + app/data/*.ts instead.',
+        }],
+      }],
+    },
+  })
+  // Enforce client vs server/cloudfunction secret boundary in browser code.
+  .append({
+    files: ['app/**/*.{ts,tsx,js,mjs,vue}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [
+          {
+            name: '@nuxt/content',
+            message: '@nuxt/content triggers EdgeOne static fallback and disables Nitro SSR /api/* routes; use @nuxtjs/mdc + app/data/*.ts instead.',
+          },
+          {
+            name: '@cloudbase/node-sdk',
+            message: 'Browser code must not import @cloudbase/node-sdk; keep server SDKs inside CloudBase cloudfunctions or server routes.',
+          },
+        ],
+        patterns: [
+          {
+            group: ['~~/server/**', '~/server/**', '../server/**', '../../server/**', '../../../server/**', '**/cloudfunctions/**'],
+            message: 'Client code must not import server internals or cloudfunctions directly.',
+          },
+        ],
+      }],
     },
   })

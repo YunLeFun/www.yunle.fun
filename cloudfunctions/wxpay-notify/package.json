@@ -1,9 +1,0 @@
-{
-  "name": "wxpay-notify",
-  "version": "1.0.0",
-  "main": "index.js",
-  "dependencies": {
-    "@cloudbase/node-sdk": "3.18.8",
-    "ws": "8.23.0"
-  }
-}

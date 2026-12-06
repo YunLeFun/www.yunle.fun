@@ -12,8 +12,6 @@
     "build": "NODE_OPTIONS=--max-old-space-size=4096 nuxt build && node scripts/verify-edgeone-client-shells.mjs",
     "build:authorization-core": "pnpm --dir packages/authorization-core build",
     "check:app-icons": "node scripts/check-app-icons.mjs",
-    "deploy:sso:development": "node scripts/deploy-sso-development.mjs",
-    "deploy:test-identities": "node scripts/deploy-test-identity-functions.mjs",
     "dev": "TMPDIR=/tmp nuxt dev --host",
     "dev:sso": "node scripts/dev-sso-provider.mjs",
     "dev:sso:trust": "caddy trust --address 127.0.0.1:2031",
@@ -27,7 +25,6 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "verify:ai-runtime:p4": "node scripts/verify-ai-runtime-platform-p4.mjs",
-    "sync:wxpay-lib": "node scripts/sync-wxpay-lib.mjs",
     "sso:registry": "node scripts/sso-registry.mjs",
     "sso:identity-key": "node scripts/prepare-sso-identity-key.mjs",
     "ci": "npm i -g corepack && pnpm install"

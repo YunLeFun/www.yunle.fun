@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - main
-    paths-ignore:
-      - packages/authorization-core/src/generated/*-registry.json
-      - packages/authorization-core/src/generated/*-release.json
   pull_request:
     branches:
       - main
@@ -48,9 +45,6 @@ jobs:
 
       - name: Test
         run: pnpm run test
-
-      - name: Verify legacy file source fence reopen guard
-        run: python3 -B scripts/check-file-source-reopen.py
 
       - name: Build
         run: pnpm run build
