@@ -27,7 +27,7 @@ withDefaults(defineProps<{
 </script>
 
 <template>
-  <SkyHero clouds="mini" :cloud-effect="cloudEffect" class="ylf-rise">
+  <SkyHero clouds="mini" :cloud-effect="cloudEffect">
     <div class="flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
       <Button
         v-if="back"

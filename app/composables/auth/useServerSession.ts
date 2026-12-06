@@ -154,6 +154,10 @@ export function useServerSession() {
       catch {
         return false
       }
+      finally {
+        if (getSessionEpoch() === startEpoch)
+          useState<boolean>('nuxt-auth-ready', () => false).value = true
+      }
     })().finally(() => {
       if (nuxtApp._serverSessionBootstrapInflight === run)
         nuxtApp._serverSessionBootstrapInflight = undefined

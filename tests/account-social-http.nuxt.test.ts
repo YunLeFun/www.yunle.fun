@@ -301,4 +301,26 @@ describe('account social & inbox HTTP transport path', () => {
       .toBe('https://7975-yunlefun-8g7ybcxc7345c490-1325586649.tcb.qcloud.la/avatars/old.png')
     harness.unmount()
   })
+
+  it('deduplicates concurrent useCoin.refresh() calls for the same user', async () => {
+    const harness = await mountSuspended(Harness)
+    h.getSession.mockResolvedValue({
+      data: { session: { access_token: 'user-jwt', user: { user_metadata: { is_anonymous: false } } } },
+    })
+    h.rawFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      _data: { coin: 88, membership: { isActive: false, level: null, expireAt: null } },
+    })
+
+    const [first, second] = await Promise.all([coinFlow.refresh(), coinFlow.refresh()])
+    expect(first?.coin).toBe(88)
+    expect(second?.coin).toBe(88)
+    expect(h.rawFetch).toHaveBeenCalledTimes(1)
+    expect(h.rawFetch).toHaveBeenCalledWith('https://api.yunle.fun/v1/account/me', expect.objectContaining({
+      method: 'GET',
+      headers: { authorization: 'Bearer user-jwt' },
+    }))
+    harness.unmount()
+  })
 })

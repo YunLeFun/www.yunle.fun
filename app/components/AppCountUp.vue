@@ -30,7 +30,10 @@ const display = computed(() => formatValue(animated.value))
 
 <template>
   <span class="tabular-nums">
-    <span aria-hidden="true">{{ display }}</span>
+    <span class="inline-grid" aria-hidden="true">
+      <span class="invisible col-start-1 row-start-1 select-none">{{ formatValue(value) }}</span>
+      <span class="col-start-1 row-start-1">{{ display }}</span>
+    </span>
     <span class="sr-only">{{ formatValue(value) }}</span>
   </span>
 </template>

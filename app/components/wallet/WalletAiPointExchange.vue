@@ -117,6 +117,7 @@ onMounted(() => {
           <AppInput
             id="exchange-coin"
             v-model="amount"
+            name="exchangeCoin"
             type="number"
             inputmode="numeric"
             :min="policy.minCoin"

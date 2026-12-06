@@ -260,4 +260,50 @@ describe('test-account session feature restrictions', () => {
     wrapper.unmount()
     harness.unmount()
   })
+
+  it('deduplicates concurrent sign-in status/history fetches and skips extra refreshes when already signed', async () => {
+    const wrapper = await mountSuspended(Harness)
+    h.callFunction.mockImplementation(async ({ url }: { url?: string }) => {
+      if (url?.endsWith('/v1/account/signin/status'))
+        return { result: { ...signed, alreadySigned: undefined, signedToday: true } }
+      if (url?.endsWith('/v1/account/signin/history'))
+        return { result: { days: [{ dateKey: '2026-10-16', coins: 1, isMember: false, milestone: false }] } }
+      if (url?.endsWith('/v1/account/signin'))
+        return { result: { ...signed, alreadySigned: true } }
+      return { result: null }
+    })
+
+    const [s1, s2] = await Promise.all([signIn.fetchStatus(), signIn.fetchStatus()])
+    const [h1, h2] = await Promise.all([signIn.fetchHistory(), signIn.fetchHistory()])
+    expect(s1?.signedToday).toBe(true)
+    expect(s2?.signedToday).toBe(true)
+    expect(h1).toHaveLength(1)
+    expect(h2).toHaveLength(1)
+
+    const statusCalls = h.callFunction.mock.calls.filter(([arg]) => arg.url?.endsWith('/v1/account/signin/status'))
+    const historyCalls = h.callFunction.mock.calls.filter(([arg]) => arg.url?.endsWith('/v1/account/signin/history'))
+    expect(statusCalls).toHaveLength(1)
+    expect(historyCalls).toHaveLength(1)
+
+    await signIn.autoClaim()
+    expect(h.refreshCoin).not.toHaveBeenCalled()
+
+    h.callFunction.mockClear()
+    const nuxtApp = useNuxtApp() as Record<string, unknown>
+    nuxtApp._signInStatusInflight = undefined
+    nuxtApp._signInHistoryInflight = undefined
+    useState<unknown>('signin_status').value = null
+    useState<unknown[]>('signin_history').value = []
+    useState<number>('signin_history_version').value = 0
+
+    const calendar = await mountSuspended(SignInCalendar)
+    await flushPromises()
+
+    const calendarStatusCalls = h.callFunction.mock.calls.filter(([arg]) => arg.url?.endsWith('/v1/account/signin/status'))
+    const calendarHistoryCalls = h.callFunction.mock.calls.filter(([arg]) => arg.url?.endsWith('/v1/account/signin/history'))
+    expect(calendarStatusCalls).toHaveLength(1)
+    expect(calendarHistoryCalls).toHaveLength(1)
+    calendar.unmount()
+    wrapper.unmount()
+  })
 })

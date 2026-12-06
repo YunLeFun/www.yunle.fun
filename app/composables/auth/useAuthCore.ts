@@ -80,6 +80,16 @@ export function useTcbAuthCore() {
         return null
       }
 
+      const knownUserId = sessionData.session?.user?.id || ''
+      const loadUserContext = (uid: string) => Promise.all([
+        refreshAccountAccess(uid, true),
+        getProfile({ userId: uid }, { throwOnError: true })
+          .then(profile => ({ profile, failed: false }))
+          .catch(() => ({ profile: null, failed: true })),
+      ])
+      const prefetchedContext = knownUserId ? loadUserContext(knownUserId) : null
+      prefetchedContext?.catch(() => {})
+
       const info = await fetchOidcUserInfo({ authOrigin, accessToken })
       if (authEpoch.value !== startEpoch)
         return null
@@ -118,21 +128,21 @@ export function useTcbAuthCore() {
         updatedAt: '',
       }
 
-      const [accountAccess, existingProfile] = await Promise.all([
-        refreshAccountAccess(info.sub, true),
-        getProfile({ userId: info.sub }).catch(() => null),
-      ])
+      const [accountAccess, profileLookup] = (knownUserId === info.sub && prefetchedContext)
+        ? await prefetchedContext
+        : await loadUserContext(info.sub)
       if (authEpoch.value !== startEpoch)
         return null
       if (accountAccess.restricted)
         return user.value
 
+      const existingProfile = profileLookup.profile
       const resolvedLogin = existingProfile?.login?.trim() || generateTemporaryUsername(info.sub)
       const hasProfileNickname = Boolean(existingProfile?.nickname?.trim())
       const resolvedNickname = existingProfile?.nickname?.trim()
         || (!looksLikePhone(infoName) ? infoName : '')
         || generateDefaultNickname(info.sub)
-      if (!hasProfileNickname && (!infoName || looksLikePhone(infoName)))
+      if (!profileLookup.failed && !hasProfileNickname && (!infoName || looksLikePhone(infoName)))
         needsOnboarding.value = true
 
       const resolvedAvatar = normalizeAvatarSource(
@@ -149,21 +159,25 @@ export function useTcbAuthCore() {
         description: resolvedDescription,
       }
 
-      const needsProfileSync = !existingProfile
+      const needsProfileSync = !profileLookup.failed && (
+        !existingProfile
         || !existingProfile.login
         || existingProfile.nickname !== resolvedNickname
         || existingProfile.avatar !== resolvedAvatar
+      )
       if (needsProfileSync) {
-        const syncedProfile = await upsertMyProfile({
+        // Best-effort background sync so route recovery never waits on public-profile writes.
+        void upsertMyProfile({
           login: resolvedLogin,
           nickname: resolvedNickname,
           avatar: resolvedAvatar,
           description: resolvedDescription,
-        })
-        if (authEpoch.value !== startEpoch)
-          return null
-        if (!syncedProfile && !syncRestricted.value)
-          console.warn('[auth] 公开资料同步未完成，将在下次登录重试')
+        }).then((syncedProfile) => {
+          if (authEpoch.value !== startEpoch)
+            return
+          if (!syncedProfile && !syncRestricted.value)
+            console.warn('[auth] 公开资料同步未完成，将在下次登录重试')
+        }).catch(() => {})
       }
       return user.value
     }

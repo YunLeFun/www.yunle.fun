@@ -28,7 +28,7 @@ export function useUserProfile() {
   /** 公开读取用户资料（按 uid 或 login，二选一），不存在返回 null */
   async function getProfile(
     params: { userId?: string, login?: string },
-    options?: { bypassCache?: boolean },
+    options?: { bypassCache?: boolean, throwOnError?: boolean },
   ): Promise<UserProfile | null> {
     const userId = params.userId?.trim()
     const login = params.login?.trim()
@@ -52,8 +52,12 @@ export function useUserProfile() {
       return await $fetch<UserProfile>('/api/profile', { query: params, retry: 0 })
     }
     catch (err) {
-      if ((err as { statusCode?: number } | null)?.statusCode !== 404)
+      const statusCode = (err as { statusCode?: number } | null)?.statusCode
+      if (statusCode !== 404) {
         console.warn('[useUserProfile] getProfile failed:', err)
+        if (options?.throwOnError)
+          throw err
+      }
       return null
     }
   }

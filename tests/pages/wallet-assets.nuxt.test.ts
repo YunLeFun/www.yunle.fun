@@ -5,17 +5,26 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import WalletPage from '../../app/pages/wallet.vue'
 
-const h = vi.hoisted(() => ({ navigateTo: vi.fn(), rewardHistory: vi.fn(), listOrders: vi.fn() }))
+const h = vi.hoisted(() => ({
+  navigateTo: vi.fn(),
+  rewardHistory: vi.fn(),
+  listOrders: vi.fn(),
+  listTransactions: vi.fn(),
+  refreshCoin: vi.fn(),
+  reconcileOrders: vi.fn(),
+  toastAdd: vi.fn(),
+}))
 
 mockNuxtImport('navigateTo', () => h.navigateTo)
 mockNuxtImport('useTcbAuth', () => () => ({ user: ref({ id: 'user-1' }) }))
+mockNuxtImport('useAppToast', () => () => ({ add: h.toastAdd }))
 mockNuxtImport('useCoin', () => () => ({
   balance: ref(0),
   membership: ref(null),
   isMember: ref(false),
-  reconcileOrders: vi.fn(async () => ({ reconciled: 0, paid: 0 })),
-  refresh: vi.fn(async () => undefined),
-  listTransactions: vi.fn(async () => ({ items: [], nextSkip: null })),
+  reconcileOrders: h.reconcileOrders,
+  refresh: h.refreshCoin,
+  listTransactions: h.listTransactions,
   listRewardHistory: h.rewardHistory,
   listOrders: h.listOrders,
 }))
@@ -38,6 +47,10 @@ describe('wallet asset navigation', () => {
     h.navigateTo.mockReset()
     h.rewardHistory.mockReset().mockResolvedValue({ items: [], nextSkip: null })
     h.listOrders.mockReset().mockResolvedValue({ items: [], nextSkip: null })
+    h.listTransactions.mockReset().mockResolvedValue({ items: [], nextSkip: null })
+    h.refreshCoin.mockReset().mockResolvedValue(undefined)
+    h.reconcileOrders.mockReset().mockResolvedValue({ reconciled: 0, paid: 0 })
+    h.toastAdd.mockReset()
   })
 
   it('labels Play orders by channel and displays WeChat order amounts in yuan', async () => {
@@ -96,6 +109,7 @@ describe('wallet asset navigation', () => {
       global: {
         stubs: {
           WalletAiPointsPanel: { template: '<section data-testid="ai-points-panel">AI 资产面板</section>' },
+          LazyWalletAiPointsPanel: { template: '<section data-testid="ai-points-panel">AI 资产面板</section>' },
         },
       },
     })
@@ -108,5 +122,42 @@ describe('wallet asset navigation', () => {
     await wrapper.get('[data-testid="wallet-asset-coin"]').trigger('click')
     await flushPromises()
     expect(h.navigateTo).toHaveBeenCalledWith({ path: '/wallet', query: {} }, { replace: true })
+  })
+
+  it('gives the custom coin input stable id, name, and label associations', async () => {
+    const wrapper = await mountSuspended(WalletPage, { route: '/wallet' })
+    await flushPromises()
+
+    const input = wrapper.get('#wallet-custom-coin')
+    expect(input.attributes('name')).toBe('customCoin')
+    expect(wrapper.get('label[for="wallet-custom-coin"]').text()).toContain('自定义充值额度')
+    wrapper.unmount()
+  })
+
+  it('loads wallet data without waiting on reconcileOrders and refreshes after a paid reconciliation', async () => {
+    let finishReconcile!: (value: { reconciled: number, paid: number }) => void
+    h.reconcileOrders.mockImplementationOnce(() => new Promise((resolve) => {
+      finishReconcile = resolve
+    }))
+
+    const wrapper = await mountSuspended(WalletPage, { route: '/wallet' })
+    await flushPromises()
+
+    expect(h.reconcileOrders).toHaveBeenCalledTimes(1)
+    expect(h.refreshCoin).toHaveBeenCalledTimes(1)
+    expect(h.listTransactions).toHaveBeenCalledTimes(1)
+    expect(h.listOrders).toHaveBeenCalledTimes(1)
+    expect(h.rewardHistory).toHaveBeenCalledTimes(1)
+
+    finishReconcile({ reconciled: 1, paid: 1 })
+    await flushPromises()
+
+    expect(h.toastAdd).toHaveBeenCalledWith(expect.objectContaining({ title: '已为你补发到账', color: 'success' }))
+    expect(h.refreshCoin).toHaveBeenCalledTimes(2)
+    expect(h.refreshCoin).toHaveBeenLastCalledWith({ force: true })
+    expect(h.listTransactions).toHaveBeenCalledTimes(2)
+    expect(h.listOrders).toHaveBeenCalledTimes(2)
+    expect(h.rewardHistory).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
   })
 })

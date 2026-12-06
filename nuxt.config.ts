@@ -5,6 +5,13 @@ import yaml from '@rollup/plugin-yaml'
 const DEFAULT_CLOUDBASE_ENV_ID = 'yunlefun-8g7ybcxc7345c490'
 const CLOUDBASE_ENV_ID = process.env.NUXT_PUBLIC_CLOUDBASE_ENV_ID || DEFAULT_CLOUDBASE_ENV_ID
 const DEFAULT_APPS_PLATFORM_API_URL = 'https://api.yunle.fun'
+const DEFAULT_AUTH_ORIGIN = 'https://auth.yunle.fun'
+const PRECONNECT_API_ORIGIN = (process.env.NUXT_PUBLIC_FINANCE_ORIGIN || DEFAULT_APPS_PLATFORM_API_URL).trim().replace(/\/+$/, '')
+const PRECONNECT_AUTH_ORIGIN = (process.env.NUXT_PUBLIC_AUTH_ORIGIN || DEFAULT_AUTH_ORIGIN).trim().replace(/\/+$/, '')
+const STATIC_PRECONNECT_LINKS = [
+  ...(PRECONNECT_API_ORIGIN.startsWith('https://') ? [{ key: 'preconnect-api', rel: 'preconnect' as const, href: PRECONNECT_API_ORIGIN, crossorigin: '' as const }] : []),
+  ...(PRECONNECT_AUTH_ORIGIN.startsWith('https://') ? [{ key: 'preconnect-auth', rel: 'preconnect' as const, href: PRECONNECT_AUTH_ORIGIN, crossorigin: '' as const }] : []),
+]
 const DEFAULT_CLOUDBASE_STORAGE_PUBLIC_ORIGIN
   = 'https://7975-yunlefun-8g7ybcxc7345c490-1325586649.tcb.qcloud.la'
 const EDGEONE_ACCOUNT_CLIENT_SHELL_ROUTES = [
@@ -56,6 +63,12 @@ export default defineNuxtConfig({
 
   devtools: {
     enabled: process.env.NODE_ENV === 'development',
+  },
+
+  app: {
+    head: {
+      link: STATIC_PRECONNECT_LINKS,
+    },
   },
 
   css: ['~/assets/css/main.css'],
@@ -336,6 +349,10 @@ export default defineNuxtConfig({
         }
       }
     },
+  },
+
+  auth: {
+    loadStrategy: 'none',
   },
 
   eslint: {

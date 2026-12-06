@@ -17,8 +17,13 @@ interface Row extends LeaderboardItem {
 
 const rows = ref<Row[]>([])
 const loading = ref(true)
+const sectionRef = useTemplateRef<HTMLElement>('sectionRef')
+let loaded = false
 
-onMounted(async () => {
+async function loadLeaderboard() {
+  if (loaded)
+    return
+  loaded = true
   try {
     const board = await getLeaderboard(props.limit)
     rows.value = await Promise.all(board.map(async (it): Promise<Row> => {
@@ -29,11 +34,29 @@ onMounted(async () => {
   finally {
     loading.value = false
   }
+}
+
+if (typeof IntersectionObserver !== 'undefined') {
+  const { stop } = useIntersectionObserver(
+    sectionRef,
+    ([entry]) => {
+      if (entry?.isIntersecting) {
+        stop()
+        void loadLeaderboard()
+      }
+    },
+    { rootMargin: '240px' },
+  )
+}
+
+onMounted(() => {
+  if (typeof IntersectionObserver === 'undefined')
+    void loadLeaderboard()
 })
 </script>
 
 <template>
-  <section class="space-y-3">
+  <section ref="sectionRef" class="space-y-3">
     <h2 class="text-lg font-semibold flex items-center gap-2">
       <Icon name="i-lucide-trophy" class="text-amber-500" />
       应用支持榜

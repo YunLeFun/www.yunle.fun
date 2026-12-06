@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { PaymentPhase } from '~/types/payment'
-import QRCode from 'qrcode'
 import { detectPayType, formatPrice } from '~/composables/usePaymentFlow'
 
 const props = defineProps<{
@@ -29,6 +28,9 @@ async function renderQRCode() {
     return
   await nextTick()
   if (qrCanvas.value) {
+    const { default: QRCode } = await import('qrcode')
+    if (!qrCanvas.value)
+      return
     await QRCode.toCanvas(qrCanvas.value, props.codeUrl, {
       width: 240,
       margin: 2,
@@ -45,7 +47,7 @@ watch(() => props.phase, (p) => {
 watch(() => props.open, (isOpen) => {
   if (isOpen && props.codeUrl)
     renderQRCode()
-})
+}, { immediate: true })
 
 function handleClose() {
   emit('update:open', false)

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { resolveFinanceOrigin } from '~/utils/yunle-finance-http'
+
 const colorMode = useColorMode()
 const route = useRoute()
 const config = useRuntimeConfig()
@@ -7,6 +9,13 @@ const color = computed(() => colorMode.value === 'dark' ? '#020618' : 'white')
 const siteUrl = config.public.siteUrl.replace(/\/$/, '')
 const canonicalUrl = computed(() => `${siteUrl}${route.path}`)
 const socialImageUrl = `${siteUrl}/yunlefun-logo-1024.png`
+const apiOrigin = resolveFinanceOrigin(config.public.financeOrigin).replace(/\/+$/, '')
+const authOrigin = String(config.public.authOrigin || 'https://auth.yunle.fun').trim().replace(/\/+$/, '')
+
+const preconnectLinks = [
+  ...(apiOrigin.startsWith('https://') ? [{ key: 'preconnect-api', rel: 'preconnect' as const, href: apiOrigin, crossorigin: '' as const }] : []),
+  ...(authOrigin.startsWith('https://') ? [{ key: 'preconnect-auth', rel: 'preconnect' as const, href: authOrigin, crossorigin: '' as const }] : []),
+]
 
 useHead({
   meta: [
@@ -17,6 +26,7 @@ useHead({
   link: [
     { rel: 'icon', href: '/favicon.ico' },
     { key: 'canonical', rel: 'canonical', href: canonicalUrl },
+    ...preconnectLinks,
   ],
   htmlAttrs: {
     lang: 'zh-CN',

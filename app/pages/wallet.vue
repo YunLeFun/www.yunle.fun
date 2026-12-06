@@ -273,14 +273,33 @@ const memberMeter = computed(() => {
 /** 会员即将到期（7 天内）—— 触发主动续费提醒 */
 const memberExpiringSoon = computed(() => memberDaysLeft.value != null && memberDaysLeft.value <= 7)
 
+let isMounted = true
+onBeforeUnmount(() => {
+  isMounted = false
+})
+
 onMounted(async () => {
-  if (user.value) {
-    // 先兜底对账：把支付成功却卡在 pending（轮询窗口已关 / 回调漏达）的订单补发，
-    // 再刷新余额与流水，避免「付了款余额不变」。
-    const { paid } = await coin.reconcileOrders()
-    await Promise.all([coin.refresh(), loadTransactions(true), loadOrders(true), loadRewards(true)])
-    if (paid > 0)
-      useAppToast().add({ title: '已为你补发到账', description: `${paid} 笔支付已确认入账`, color: 'success' })
+  const requestedUserId = user.value?.id
+  if (requestedUserId) {
+    // 并行发起对账与首屏读取，避免对账接口阻塞余额和明细首屏渲染；
+    // 若对账确有补发入账，等待首屏批次结束后回刷余额、流水和订单。
+    const initialLoad = Promise.all([
+      coin.refresh(),
+      loadTransactions(true),
+      loadOrders(true),
+      loadRewards(true),
+    ])
+    void coin.reconcileOrders()
+      .then(async ({ paid }) => {
+        if (paid > 0 && isMounted && user.value?.id === requestedUserId) {
+          useAppToast().add({ title: '已为你补发到账', description: `${paid} 笔支付已确认入账`, color: 'success' })
+          await initialLoad
+          if (isMounted && user.value?.id === requestedUserId)
+            await Promise.all([coin.refresh({ force: true }), loadTransactions(true), loadOrders(true)])
+        }
+      })
+      .catch(() => {})
+    await initialLoad
   }
   // H5 跳转回来后恢复充值结果
   const resumed = recharge.resumePending()
@@ -521,15 +540,17 @@ onMounted(async () => {
         <div class="ylf-soft-panel rounded-2xl p-4 sm:p-5 space-y-4">
           <div class="flex items-center gap-2">
             <Icon name="i-lucide-sliders-horizontal" class="size-4 text-primary" />
-            <p class="text-sm font-medium text-highlighted">
+            <label for="wallet-custom-coin" class="text-sm font-medium text-highlighted">
               自定义充值额度
-            </p>
+            </label>
           </div>
 
           <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
             <div class="flex-1 space-y-2">
               <AppInput
+                id="wallet-custom-coin"
                 v-model.number="customCoin"
+                name="customCoin"
                 type="number"
                 :min="COIN_CUSTOM_MIN"
                 :max="COIN_CUSTOM_MAX"
@@ -718,14 +739,14 @@ onMounted(async () => {
       </section>
 
       <!-- 应用支持榜 -->
-      <AppTipLeaderboard :limit="10" class="ylf-rise" style="--i: 9" />
+      <LazyAppTipLeaderboard :limit="10" class="ylf-rise" style="--i: 9" />
     </template>
 
-    <WalletAiPointsPanel v-else class="ylf-rise" style="--i: 2" @exchanged="loadTransactions(true)" />
+    <LazyWalletAiPointsPanel v-else class="ylf-rise" style="--i: 2" @exchanged="loadTransactions(true)" />
 
     <!-- 充值弹窗 -->
-    <CoinRechargeModal
-      v-if="activeAsset === 'coin'"
+    <LazyCoinRechargeModal
+      v-if="activeAsset === 'coin' && showModal"
       v-model:open="showModal"
       :coin="recharge.selectedCoin.value"
       :price="recharge.selectedPrice.value"

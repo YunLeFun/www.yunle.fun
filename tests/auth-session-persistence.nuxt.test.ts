@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue'
 import { useTcbAuthCore } from '../app/composables/auth/useAuthCore'
 import { useServerSession } from '../app/composables/auth/useServerSession'
 import authMiddleware from '../app/middleware/auth.global'
+import { fetchOidcUserInfo } from '../app/utils/yunle-oidc'
 
 const sessionState = ref<{ user?: { uid: string, name?: string }, loggedInAt?: number } | null>(null)
 const readyState = ref(true)
@@ -500,5 +501,75 @@ describe('auth session persistence & dual-layer synchronization', () => {
     finally {
       vi.useRealTimers()
     }
+  })
+
+  it('prefetches account access and profile in parallel with OIDC userinfo and does not block on upsertMyProfile', async () => {
+    const userinfoDeferred = createDeferred<Record<string, unknown>>()
+    const upsertDeferred = createDeferred<Record<string, unknown> | null>()
+    const started: string[] = []
+
+    h.auth.getSession.mockResolvedValue({
+      data: {
+        session: {
+          access_token: 'access-parallel',
+          refresh_token: '',
+          expires_at: 1_800_000_000_000,
+          user: { id: 'uid-9' },
+        },
+      },
+      error: null,
+    })
+    h.refreshAccountAccess.mockImplementationOnce(async () => {
+      started.push('access')
+      return { restricted: false }
+    })
+    h.getProfile.mockImplementationOnce(async () => {
+      started.push('profile')
+      return null
+    })
+    h.upsertMyProfile.mockImplementationOnce(() => {
+      started.push('upsert')
+      return upsertDeferred.promise as never
+    })
+    vi.mocked(fetchOidcUserInfo).mockImplementationOnce(() => {
+      started.push('userinfo')
+      return userinfoDeferred.promise as never
+    })
+
+    const core = useTcbAuthCore()
+    const fetchPromise = core.fetchUser()
+
+    await vi.waitFor(() => expect(started).toContain('userinfo'))
+    expect(started).toEqual(expect.arrayContaining(['access', 'profile', 'userinfo']))
+
+    userinfoDeferred.resolve({ sub: 'uid-9', name: 'ParallelUser', email: null, phone_number: null, picture: null })
+    const fetched = await fetchPromise
+
+    expect(fetched?.id).toBe('uid-9')
+    expect(started).toContain('upsert')
+    upsertDeferred.resolve({ userId: 'uid-9', login: 'u_9', nickname: 'ParallelUser', avatar: null, description: '' })
+  })
+
+  it('skips upsertMyProfile and onboarding when getProfile throws a non-404 error', async () => {
+    h.auth.getSession.mockResolvedValue({
+      data: {
+        session: {
+          access_token: 'access-err',
+          refresh_token: '',
+          expires_at: 1_800_000_000_000,
+          user: { id: 'uid-10' },
+        },
+      },
+      error: null,
+    })
+    h.userInfo = { sub: 'uid-10', name: '', email: null, phone_number: null, picture: null }
+    h.getProfile.mockRejectedValueOnce(new Error('network error'))
+
+    const core = useTcbAuthCore()
+    const fetched = await core.fetchUser()
+
+    expect(fetched?.id).toBe('uid-10')
+    expect(h.upsertMyProfile).not.toHaveBeenCalled()
+    expect(core.needsOnboarding.value).toBe(false)
   })
 })

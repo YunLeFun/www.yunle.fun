@@ -58,6 +58,7 @@ export interface RewardHistoryPage {
  * - 与登录态联动：用户变化时自动刷新 / 清空
  */
 export function useCoin() {
+  const nuxtApp = useNuxtApp()
   const callRest = useYunleRest()
   const { user } = useTcbAuth()
 
@@ -70,30 +71,46 @@ export function useCoin() {
   const isMember = computed(() => !!account.value?.membership.isActive)
 
   /** 拉取账户全貌（余额 + 会员） */
-  async function refresh(options: { throwOnError?: boolean } = {}): Promise<AccountSnapshot | null> {
+  async function refresh(options: { throwOnError?: boolean, force?: boolean } = {}): Promise<AccountSnapshot | null> {
     if (!user.value || import.meta.server) {
       account.value = null
       return null
     }
-    loading.value = true
-    error.value = null
     const requestedUserId = user.value.id
+    const inflight = nuxtApp._coinRefreshInflight as { userId: string, promise: Promise<AccountSnapshot | null> } | undefined
+    if (!options.force && !options.throwOnError && inflight?.userId === requestedUserId)
+      return inflight.promise
+
+    const run = (async () => {
+      loading.value = true
+      error.value = null
+      try {
+        const result = await callRest<AccountSnapshot>('/v1/account/me', { method: 'GET', requiresAuth: true })
+        if (user.value?.id !== requestedUserId)
+          return null
+        account.value = result
+        return account.value
+      }
+      catch (err) {
+        error.value = err instanceof Error ? err.message : '获取账户失败'
+        console.warn('[useCoin] refresh failed:', err)
+        if (options.throwOnError)
+          throw err
+        return account.value
+      }
+      finally {
+        loading.value = false
+      }
+    })()
+
+    const entry = { userId: requestedUserId, promise: run }
+    nuxtApp._coinRefreshInflight = entry
     try {
-      const result = await callRest<AccountSnapshot>('/v1/account/me', { method: 'GET', requiresAuth: true })
-      if (user.value?.id !== requestedUserId)
-        return null
-      account.value = result
-      return account.value
-    }
-    catch (err) {
-      error.value = err instanceof Error ? err.message : '获取账户失败'
-      console.warn('[useCoin] refresh failed:', err)
-      if (options.throwOnError)
-        throw err
-      return account.value
+      return await run
     }
     finally {
-      loading.value = false
+      if (nuxtApp._coinRefreshInflight === entry)
+        nuxtApp._coinRefreshInflight = undefined
     }
   }
 

@@ -6,15 +6,15 @@
  * 若自动领取失败仍可点击补领。免费 1 / 会员 2 云币，按东八区每日一次（服务端幂等）。
  */
 const { user } = useTcbAuth()
-const { signedToday, reward, submitting, restricted, fetchStatus, signIn } = useSignIn()
+const { status, signedToday, reward, submitting, restricted, fetchStatus, signIn } = useSignIn()
 const toast = useAppToast()
 
 onMounted(() => {
-  if (user.value)
+  if (user.value && !status.value)
     fetchStatus()
 })
 watch(() => user.value?.id, (id) => {
-  if (id)
+  if (id && !status.value)
     fetchStatus()
 })
 

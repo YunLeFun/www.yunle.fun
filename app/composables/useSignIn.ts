@@ -60,6 +60,7 @@ export interface SignInDay {
 }
 
 export function useSignIn() {
+  const nuxtApp = useNuxtApp()
   const callRest = useYunleRest()
   const { user } = useTcbAuth()
   const coin = useCoin()
@@ -71,6 +72,7 @@ export function useSignIn() {
   const autoClaimedFor = useState<string | null>('signin_auto_claimed_uid', () => null)
   /** 签到历史（近一年），供热力图日历 */
   const history = useState<SignInDay[]>('signin_history', () => [])
+  const historyVersion = useState<number>('signin_history_version', () => 0)
   const historyLoading = ref(false)
   const restrictedFor = useState<string | null>('signin_restricted_uid', () => null)
   const stateUserId = useState<string | null>('signin_state_uid', () => null)
@@ -82,6 +84,7 @@ export function useSignIn() {
     stateUserId.value = uid
     status.value = null
     history.value = []
+    historyVersion.value = 0
     restrictedFor.value = null
     autoClaimedFor.value = null
   }, { immediate: true, flush: 'sync' })
@@ -109,30 +112,46 @@ export function useSignIn() {
     if (!uid || import.meta.server || restricted.value) {
       return null
     }
-    loading.value = true
-    try {
-      const raw = await callRest<unknown>(
-        '/v1/account/signin/status',
-        { method: 'GET', query: { restrictionResponse: 'v1' }, requiresAuth: true },
-      )
-      if (user.value?.id !== uid || acceptRestriction(raw, uid))
-        return null
-      const result = raw as SignInStatus
-      if (typeof result?.signedToday !== 'boolean')
-        throw new Error('签到状态响应无效')
-      status.value = result
-      return status.value
-    }
-    catch (err) {
-      if (user.value?.id === uid && isSyntheticRestrictionError(err)) {
-        acceptRestriction({ ok: false, code: 'synthetic_action_forbidden' }, uid)
+    const inflight = nuxtApp._signInStatusInflight as { userId: string, promise: Promise<SignInStatus | null> } | undefined
+    if (inflight?.userId === uid)
+      return inflight.promise
+
+    const run = (async () => {
+      loading.value = true
+      try {
+        const raw = await callRest<unknown>(
+          '/v1/account/signin/status',
+          { method: 'GET', query: { restrictionResponse: 'v1' }, requiresAuth: true },
+        )
+        if (user.value?.id !== uid || acceptRestriction(raw, uid))
+          return null
+        const result = raw as SignInStatus
+        if (typeof result?.signedToday !== 'boolean')
+          throw new Error('签到状态响应无效')
+        status.value = result
+        return status.value
+      }
+      catch (err) {
+        if (user.value?.id === uid && isSyntheticRestrictionError(err)) {
+          acceptRestriction({ ok: false, code: 'synthetic_action_forbidden' }, uid)
+          return null
+        }
+        console.warn('[useSignIn] fetchStatus failed:', err)
         return null
       }
-      console.warn('[useSignIn] fetchStatus failed:', err)
-      return null
+      finally {
+        loading.value = false
+      }
+    })()
+
+    const entry = { userId: uid, promise: run }
+    nuxtApp._signInStatusInflight = entry
+    try {
+      return await run
     }
     finally {
-      loading.value = false
+      if (nuxtApp._signInStatusInflight === entry)
+        nuxtApp._signInStatusInflight = undefined
     }
   }
 
@@ -142,30 +161,46 @@ export function useSignIn() {
     if (!uid || import.meta.server || restricted.value) {
       return []
     }
-    historyLoading.value = true
-    try {
-      const raw = await callRest<unknown>(
-        '/v1/account/signin/history',
-        { method: 'GET', query: { restrictionResponse: 'v1' }, requiresAuth: true },
-      )
-      if (user.value?.id !== uid || acceptRestriction(raw, uid))
-        return []
-      const result = raw as { days?: SignInDay[] }
-      if (!Array.isArray(result?.days))
-        throw new Error('签到历史响应无效')
-      history.value = result.days
-      return history.value
-    }
-    catch (err) {
-      if (user.value?.id === uid && isSyntheticRestrictionError(err)) {
-        acceptRestriction({ ok: false, code: 'synthetic_action_forbidden' }, uid)
+    const inflight = nuxtApp._signInHistoryInflight as { userId: string, promise: Promise<SignInDay[]> } | undefined
+    if (inflight?.userId === uid)
+      return inflight.promise
+
+    const run = (async () => {
+      historyLoading.value = true
+      try {
+        const raw = await callRest<unknown>(
+          '/v1/account/signin/history',
+          { method: 'GET', query: { restrictionResponse: 'v1' }, requiresAuth: true },
+        )
+        if (user.value?.id !== uid || acceptRestriction(raw, uid))
+          return []
+        const result = raw as { days?: SignInDay[] }
+        if (!Array.isArray(result?.days))
+          throw new Error('签到历史响应无效')
+        history.value = result.days
+        return history.value
+      }
+      catch (err) {
+        if (user.value?.id === uid && isSyntheticRestrictionError(err)) {
+          acceptRestriction({ ok: false, code: 'synthetic_action_forbidden' }, uid)
+          return []
+        }
+        console.warn('[useSignIn] fetchHistory failed:', err)
         return []
       }
-      console.warn('[useSignIn] fetchHistory failed:', err)
-      return []
+      finally {
+        historyLoading.value = false
+      }
+    })()
+
+    const entry = { userId: uid, promise: run }
+    nuxtApp._signInHistoryInflight = entry
+    try {
+      return await run
     }
     finally {
-      historyLoading.value = false
+      if (nuxtApp._signInHistoryInflight === entry)
+        nuxtApp._signInHistoryInflight = undefined
     }
   }
 
@@ -198,7 +233,10 @@ export function useSignIn() {
         weekLen: result.weekLen,
         milestoneReward: result.milestoneReward,
       }
-      await coin.refresh()
+      if (!result.alreadySigned) {
+        historyVersion.value += 1
+        await coin.refresh({ force: true })
+      }
       return result
     }
     catch (err) {
@@ -252,6 +290,7 @@ export function useSignIn() {
     weekLen,
     milestoneReward,
     history: readonly(history),
+    historyVersion: readonly(historyVersion),
     historyLoading: readonly(historyLoading),
     loading: readonly(loading),
     submitting: readonly(submitting),

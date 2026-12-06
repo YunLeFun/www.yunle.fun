@@ -16,6 +16,7 @@ const {
   weekLen,
   milestoneReward,
   history,
+  historyVersion,
   fetchStatus,
   fetchHistory,
 } = useSignIn()
@@ -32,9 +33,9 @@ watch(() => user.value?.id, (id) => {
     fetchHistory()
   }
 })
-// 手动兜底签到成功后刷新热力图（今日格点亮）
-watch(signedToday, (v, old) => {
-  if (v && !old)
+// 手动兜底签到或新签到成功后刷新热力图（今日格点亮）
+watch(historyVersion, (v, old) => {
+  if (v > old)
     fetchHistory()
 })
 
@@ -89,9 +90,9 @@ const grid = computed(() => {
   return { weeks, monthRow }
 })
 
-const progressPct = computed(() => {
+const progressRatio = computed(() => {
   const len = weekLen.value || 7
-  return `${Math.min(100, Math.round((weekProgress.value / len) * 100))}%`
+  return Math.min(1, Math.max(0, weekProgress.value / len))
 })
 
 function cellClass(cell: Pick<SignInHeatmapCell, 'future' | 'level' | 'milestone'>) {
@@ -103,14 +104,25 @@ function cellClass(cell: Pick<SignInHeatmapCell, 'future' | 'level' | 'milestone
 }
 
 const scroller = useTemplateRef<HTMLElement>('scroller')
+let scrollFrame = 0
 function scrollToToday() {
-  nextTick(() => {
+  if (typeof requestAnimationFrame !== 'function') {
+    if (scroller.value)
+      scroller.value.scrollLeft = scroller.value.scrollWidth
+    return
+  }
+  cancelAnimationFrame(scrollFrame)
+  scrollFrame = requestAnimationFrame(() => {
     if (scroller.value)
       scroller.value.scrollLeft = scroller.value.scrollWidth
   })
 }
 onMounted(scrollToToday)
 watch(() => history.value.length, scrollToToday)
+onBeforeUnmount(() => {
+  if (typeof cancelAnimationFrame === 'function')
+    cancelAnimationFrame(scrollFrame)
+})
 </script>
 
 <template>
@@ -140,7 +152,10 @@ watch(() => history.value.length, scrollToToday)
         <span>{{ signedToday ? '今日已签到' : '今日待领取' }}</span>
       </div>
       <div class="h-1.5 overflow-hidden rounded-full bg-elevated">
-        <div class="h-full rounded-full bg-primary transition-all" :style="{ width: progressPct }" />
+        <div
+          class="h-full w-full origin-left rounded-full bg-primary transition-transform duration-300"
+          :style="{ transform: `scaleX(${progressRatio})` }"
+        />
       </div>
     </div>
 
