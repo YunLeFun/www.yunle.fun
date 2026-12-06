@@ -102,7 +102,7 @@ onMounted(() => {
         </button>
       </div>
 
-      <YlfCuteCloud shape="round" face mood="happy" class="apps__cloud apps__cloud--front" />
+      <YlfCuteCloud shape="round" :face="false" class="apps__cloud apps__cloud--front" />
     </div>
   </IllustrationFrame>
 </template>

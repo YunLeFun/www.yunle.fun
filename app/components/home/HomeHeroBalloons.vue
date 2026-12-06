@@ -103,16 +103,35 @@ const layout = [
   width: var(--size);
   height: var(--size);
   place-items: center;
-  border: 1px solid var(--ylf-mat-balloon-border);
+  border: 0;
   border-radius: 50% 50% 48% 48% / 54% 54% 46% 46%;
-  background: var(--ylf-mat-balloon-bg);
-  box-shadow: var(--ylf-mat-balloon-shadow);
-  opacity: calc(0.74 + var(--depth) * 0.26);
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--cloud-light) 96%, #fff),
+    color-mix(in srgb, var(--cloud-sky-horizon) 45%, var(--cloud-light))
+  );
+  box-shadow:
+    inset -1.5px 1.5px 0 var(--ylf-paper-rim),
+    inset -3px -5px 0 color-mix(in srgb, var(--cloud-shade) 34%, transparent),
+    -4px 7px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 28%, transparent);
+  opacity: calc(0.84 + var(--depth) * 0.16);
   transition:
     opacity var(--ylf-duration-fast) var(--ylf-ease-standard),
     transform var(--ylf-duration-slow) var(--ylf-ease-spring),
     scale var(--ylf-duration-slow) var(--ylf-ease-spring),
     box-shadow var(--ylf-duration-fast) var(--ylf-ease-standard);
+}
+
+.dark .home-hero-balloons__bubble {
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--cloud-light) 78%, var(--cloud-sky-horizon)),
+    color-mix(in srgb, var(--cloud-shade) 62%, var(--cloud-deep))
+  );
+  box-shadow:
+    inset -1.5px 1.5px 0 var(--ylf-paper-rim),
+    inset -3px -5px 0 color-mix(in srgb, #080d22 36%, transparent),
+    -4px 7px 0 color-mix(in srgb, #080d22 44%, transparent);
 }
 
 /* 捏一下气球：按下时压扁，松开后弹回。 */
@@ -140,12 +159,12 @@ const layout = [
   display: inline-flex;
   align-items: center;
   gap: 0.2rem;
-  padding: 0.3rem 0.65rem;
-  border: 1px solid var(--ylf-mat-bubble-border);
-  border-radius: 999px;
-  background: var(--ylf-mat-bubble-bg);
-  box-shadow: var(--ylf-mat-bubble-shadow);
-  color: var(--ylf-mat-bubble-text);
+  padding: 0.28rem 0.65rem;
+  border: 1px solid var(--ui-border-muted);
+  border-radius: var(--ylf-radius-sm);
+  background: var(--ui-bg-elevated);
+  box-shadow: var(--ylf-paper-card-shadow);
+  color: var(--ui-text-highlighted);
   font-size: 0.75rem;
   font-weight: 650;
   white-space: nowrap;
@@ -164,8 +183,10 @@ const layout = [
 .home-hero-balloons__link:hover .home-hero-balloons__bubble,
 .home-hero-balloons__link:focus-visible .home-hero-balloons__bubble {
   opacity: 1;
-  transform: scale(1.16) rotate(-4deg);
-  box-shadow: var(--ylf-mat-balloon-shadow-hover);
+  transform: scale(1.14) rotate(-4deg);
+  box-shadow:
+    inset -3px -5px 0 color-mix(in srgb, var(--cloud-shade) 34%, transparent),
+    -6px 10px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 36%, transparent);
 }
 
 .home-hero-balloons__link:hover .home-hero-balloons__label,

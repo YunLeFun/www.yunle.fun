@@ -8,88 +8,6 @@ withDefaults(defineProps<{
 }>(), {
   highlighted: false,
 })
-
-let tiltFrame = 0
-let activeEl: HTMLElement | null = null
-let cachedBox: DOMRect | null = null
-let pendingCoords = { clientX: 0, clientY: 0 }
-let stopScrollInvalidate: (() => void) | undefined
-
-function invalidateBounds() {
-  cachedBox = null
-}
-
-function attachHoverScrollInvalidation() {
-  if (stopScrollInvalidate || !import.meta.client)
-    return
-  window.addEventListener('scroll', invalidateBounds, { passive: true, capture: true })
-  window.addEventListener('resize', invalidateBounds, { passive: true })
-  stopScrollInvalidate = () => {
-    window.removeEventListener('scroll', invalidateBounds, true)
-    window.removeEventListener('resize', invalidateBounds)
-    stopScrollInvalidate = undefined
-  }
-}
-
-function detachHoverScrollInvalidation() {
-  stopScrollInvalidate?.()
-}
-
-function applyTilt() {
-  tiltFrame = 0
-  if (!activeEl)
-    return
-  const box = cachedBox ?? (cachedBox = activeEl.getBoundingClientRect())
-  if (!box.width || !box.height)
-    return
-  const x = (pendingCoords.clientX - box.left) / box.width
-  const y = (pendingCoords.clientY - box.top) / box.height
-  activeEl.style.setProperty('--ry', `${((x - 0.5) * 10).toFixed(2)}deg`)
-  activeEl.style.setProperty('--rx', `${((0.5 - y) * 8).toFixed(2)}deg`)
-  activeEl.style.setProperty('--gx', `${(x * 100).toFixed(1)}%`)
-  activeEl.style.setProperty('--gy', `${(y * 100).toFixed(1)}%`)
-}
-
-function cacheBounds(event: PointerEvent) {
-  if (event.pointerType !== 'mouse')
-    return
-  activeEl = event.currentTarget as HTMLElement
-  cachedBox = activeEl.getBoundingClientRect()
-  attachHoverScrollInvalidation()
-}
-
-// 鼠标经过时卡片朝指针微微倾斜，并在表面扫过一道光。触屏保持平放。
-function tilt(event: PointerEvent) {
-  if (event.pointerType !== 'mouse')
-    return
-  const el = event.currentTarget as HTMLElement
-  if (activeEl !== el) {
-    activeEl = el
-    cachedBox = el.getBoundingClientRect()
-    attachHoverScrollInvalidation()
-  }
-  pendingCoords = { clientX: event.clientX, clientY: event.clientY }
-  if (!tiltFrame)
-    tiltFrame = requestAnimationFrame(applyTilt)
-}
-
-function untilt(event: PointerEvent) {
-  cancelAnimationFrame(tiltFrame)
-  tiltFrame = 0
-  activeEl = null
-  cachedBox = null
-  detachHoverScrollInvalidation()
-  const el = event.currentTarget as HTMLElement
-  el.style.setProperty('--ry', '0deg')
-  el.style.setProperty('--rx', '0deg')
-}
-
-onBeforeUnmount(() => {
-  cancelAnimationFrame(tiltFrame)
-  detachHoverScrollInvalidation()
-  activeEl = null
-  cachedBox = null
-})
 </script>
 
 <template>
@@ -98,13 +16,19 @@ onBeforeUnmount(() => {
     :class="{ 'is-highlighted': highlighted }"
     :style="{ '--app-accent': app.accent }"
     :data-testid="`sso-app-${app.appId}`"
-    @pointerenter="cacheBounds"
-    @pointermove="tilt"
-    @pointerleave="untilt"
   >
     <a :href="app.origin" target="_blank" rel="noopener noreferrer" class="home-app-card__link">
       <span class="home-app-card__art" aria-hidden="true">
-        <Icon name="i-lucide-cloud" class="home-app-card__cloud" />
+        <svg class="home-app-card__cloud" viewBox="0 0 120 72" fill="none">
+          <path
+            class="home-app-card__cloud-edge"
+            d="M24 62c-10 0-16-6.5-16-15 0-7.5 5.2-13.6 12.6-14.6C24.2 19 37 11 51.5 12c11 0.8 20.4 7 25.3 15.8C80 26.2 83.8 25.5 88 26c9.8 1.2 17 9.5 17 19.2 0 9.8-7.8 16.8-18.2 16.8Z"
+          />
+          <path
+            class="home-app-card__cloud-body"
+            d="M28 57c-10 0-16-6.5-16-15 0-7.5 5.2-13.6 12.6-14.6C28.2 14 41 6 55.5 7c11 0.8 20.4 7 25.3 15.8C84 21.2 87.8 20.5 92 21c9.8 1.2 17 9.5 17 19.2 0 9.8-7.8 16.8-18.2 16.8Z"
+          />
+        </svg>
         <AppProductIcon :app="app" class="home-app-card__logo" />
         <span class="home-app-card__arrow">
           <Icon name="i-lucide-arrow-up-right" />
@@ -137,15 +61,13 @@ onBeforeUnmount(() => {
   position: relative;
   min-width: 0;
   border: 1px solid var(--ui-border-muted);
-  border-radius: var(--ylf-radius-tile);
+  border-radius: var(--ylf-radius-lg);
   background: var(--ui-bg-elevated);
-  box-shadow: var(--ylf-elev-card);
-  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  box-shadow: var(--ylf-paper-card-shadow);
   transition:
-    border-color 180ms ease,
-    box-shadow 180ms ease,
+    border-color var(--ylf-duration-fast) var(--ylf-ease-standard),
+    box-shadow var(--ylf-duration-fast) var(--ylf-ease-standard),
     translate var(--ylf-duration-slow) var(--ylf-ease-spring),
-    transform var(--ylf-duration-slow) var(--ylf-ease-spring),
     scale var(--ylf-duration-slow) var(--ylf-ease-spring);
   animation: home-card-in 800ms var(--ylf-ease-spring) calc(var(--i, 0) * 45ms) backwards;
 }
@@ -154,24 +76,8 @@ onBeforeUnmount(() => {
   from {
     opacity: 0;
     translate: 0 1.5rem;
-    scale: 0.92;
+    scale: 0.94;
   }
-}
-
-/* 指针位置的柔光，只在悬停时出现。 */
-.home-app-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgb(255 255 255 / 45%), transparent 55%);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--ylf-duration-fast) var(--ylf-ease-standard);
-}
-
-.dark .home-app-card::after {
-  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgb(255 255 255 / 10%), transparent 55%);
 }
 
 .home-app-card__link {
@@ -191,19 +97,27 @@ onBeforeUnmount(() => {
   flex: none;
   place-items: center;
   overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--app-accent) 14%, transparent);
   border-radius: var(--ylf-radius-art);
-  background: color-mix(in srgb, var(--app-accent) 9%, var(--ui-bg-muted));
+  background: color-mix(in srgb, var(--app-accent) 8%, var(--ui-bg-muted));
 }
 
 .home-app-card__cloud {
   position: absolute;
-  right: -1.25rem;
-  bottom: -1.3rem;
-  width: 8rem;
-  height: 8rem;
-  color: color-mix(in srgb, var(--app-accent) 9%, transparent);
-  stroke-width: 0.75;
-  transition: transform 1200ms var(--ylf-ease-standard);
+  right: -1rem;
+  bottom: -0.9rem;
+  width: 7.5rem;
+  height: 4.5rem;
+  pointer-events: none;
+  transition: transform 900ms var(--ylf-ease-spring);
+}
+
+.home-app-card__cloud-edge {
+  fill: color-mix(in srgb, var(--app-accent) 20%, transparent);
+}
+
+.home-app-card__cloud-body {
+  fill: color-mix(in srgb, var(--app-accent) 12%, var(--ui-bg-elevated));
 }
 
 .home-app-card__logo {
@@ -220,13 +134,13 @@ onBeforeUnmount(() => {
   width: 1.75rem;
   height: 1.75rem;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--ui-border-muted) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ui-border-muted) 65%, transparent);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--ui-bg-elevated) 70%, transparent);
+  background: var(--ui-bg-elevated);
   color: var(--ui-text-muted);
   transition:
-    color 180ms ease,
-    background-color 180ms ease;
+    color var(--ylf-duration-fast) var(--ylf-ease-standard),
+    border-color var(--ylf-duration-fast) var(--ylf-ease-standard);
 }
 
 .home-app-card__arrow :deep(svg) {
@@ -293,10 +207,29 @@ onBeforeUnmount(() => {
   height: 0.75rem;
 }
 
-.home-app-card:hover,
 .home-app-card:focus-within {
-  border-color: color-mix(in srgb, var(--app-accent) 35%, var(--ui-border));
-  box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--app-accent) 25%, transparent);
+  border-color: color-mix(in srgb, var(--app-accent) 42%, var(--ui-border));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .home-app-card:hover {
+    border-color: color-mix(in srgb, var(--app-accent) 42%, var(--ui-border));
+    box-shadow: var(--ylf-paper-card-shadow-hover);
+    translate: 0 -3px;
+  }
+
+  .home-app-card__link:hover .home-app-card__logo {
+    transform: translateY(-3px) scale(1.06);
+  }
+
+  .home-app-card__link:hover .home-app-card__cloud {
+    transform: translateX(-0.75rem);
+  }
+
+  .home-app-card__link:hover .home-app-card__arrow {
+    border-color: color-mix(in srgb, var(--app-accent) 40%, var(--ui-border));
+    color: var(--app-accent);
+  }
 }
 
 .home-app-card.is-highlighted,
@@ -304,32 +237,13 @@ onBeforeUnmount(() => {
   border-color: color-mix(in srgb, var(--app-accent) 70%, var(--ui-primary));
   box-shadow:
     0 0 0 3px color-mix(in srgb, var(--app-accent) 28%, transparent),
-    var(--ylf-elev-card-hover);
+    var(--ylf-paper-card-shadow-hover);
   translate: 0 -4px;
 }
 
-.home-app-card__link:hover .home-app-card__logo {
-  transform: translateY(-4px) scale(1.1) rotate(-5deg);
-}
-
-.home-app-card__link:hover .home-app-card__cloud {
-  transform: translateX(-1.25rem);
-}
-
-/* 按下时像戳云一样轻轻压下，松开后软弹回来。 */
+/* 按下时像轻按一张卡纸，松开后弹回。 */
 .home-app-card:active {
-  scale: 0.97;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .home-app-card:hover::after {
-    opacity: 1;
-  }
-}
-
-.home-app-card__link:hover .home-app-card__arrow {
-  background: var(--ui-bg-elevated);
-  color: var(--app-accent);
+  scale: 0.985;
 }
 
 .home-app-card__link:focus-visible,
@@ -348,6 +262,7 @@ onBeforeUnmount(() => {
 
   .home-app-card,
   .home-app-card:active,
+  .home-app-card:hover,
   .home-app-card.is-highlighted {
     transform: none;
     translate: none;

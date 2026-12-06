@@ -182,7 +182,9 @@ function pickRandomApp() {
   border: 1px solid var(--ylf-mat-stage-border);
   border-radius: var(--ylf-radius-stage);
   background: var(--ylf-mat-stage-bg);
-  box-shadow: inset 0 1px var(--ylf-glass-highlight);
+  box-shadow:
+    inset 0 1px 0 var(--ylf-glass-highlight),
+    var(--ylf-paper-card-shadow);
 }
 
 .home-app-gallery__header {
@@ -238,7 +240,11 @@ function pickRandomApp() {
   border-radius: 1rem;
   padding: 0.6rem 0.85rem;
   background: var(--ui-bg-elevated);
-  transition: border-color 180ms ease;
+  box-shadow: var(--ylf-paper-card-shadow);
+  transition:
+    border-color var(--ylf-duration-fast) var(--ylf-ease-standard),
+    box-shadow var(--ylf-duration-fast) var(--ylf-ease-standard),
+    translate var(--ylf-duration-fast) var(--ylf-ease-standard);
 }
 
 .home-app-gallery__account > img {
@@ -278,6 +284,8 @@ function pickRandomApp() {
 
 .home-app-gallery__account:hover {
   border-color: var(--ylf-ring);
+  box-shadow: var(--ylf-paper-card-shadow-hover);
+  translate: 0 -1px;
 }
 
 .home-app-gallery__apps {

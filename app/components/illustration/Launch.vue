@@ -108,7 +108,7 @@ function celebrate(event: MouseEvent) {
               <span class="launch__tab-indicator" />
             </div>
             <div class="launch__hero" :style="isSite ? { '--hero': TABS[tab]!.color } : undefined">
-              <YlfCuteCloud shape="round" face mood="happy" class="launch__hero-cloud" />
+              <YlfCuteCloud shape="round" :face="false" class="launch__hero-cloud" />
               <span class="launch__line launch__line--title" />
               <span class="launch__line launch__line--sub" />
               <span class="launch__cta" />
@@ -121,7 +121,7 @@ function celebrate(event: MouseEvent) {
         <span v-if="!isSite" class="launch__sticker">上线啦</span>
       </div>
 
-      <YlfCuteCloud shape="round" face class="launch__cloud launch__cloud--front" />
+      <YlfCuteCloud shape="round" :face="false" class="launch__cloud launch__cloud--front" />
 
       <span
         v-for="piece in pieces"

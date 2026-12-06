@@ -290,14 +290,147 @@ function flip() {
       <div class="ylf-pass-flipper" :class="{ 'is-flipped': flipped, 'is-flipping': flipping }">
         <!-- 正面 -->
         <div class="ylf-pass-face ylf-pass-front" :aria-hidden="flipped || undefined">
-          <SkyScene :theme="theme" :sun="false" clouds="none" sun-x="72%" sun-y="18%" class="pointer-events-none" />
+          <div class="ylf-pass-paper">
+            <SkyScene :theme="theme" :sun="false" clouds="none" sun-x="72%" sun-y="18%" class="pointer-events-none" />
 
-          <!-- 卡通小云：跟着指针看、随倾斜视差，戳一下会弹 -->
-          <template v-if="member">
+            <!-- 卡通小云：跟着指针看、随倾斜视差，戳一下会弹 -->
+            <template v-if="member">
+              <span
+                v-for="cloud in FRONT_CLOUDS"
+                :key="cloud.id"
+                class="ylf-pass-cloud z-[1]"
+                :class="cloud.float !== undefined ? `is-float is-float-${cloud.float}` : undefined"
+                :style="{ ...cloud.style, '--depth': cloud.depth }"
+                aria-hidden="true"
+                :data-cloud="cloud.id"
+              >
+                <YlfCuteCloud
+                  :shape="cloud.shape"
+                  :face="false"
+                  :mood="cloudMood(cloud)"
+                  :look="look"
+                  :class="{ 'ylf-squish': squishing[cloud.id] }"
+                />
+              </span>
+            </template>
+            <!-- 底部压暗，保证玻璃信息条清晰 -->
+            <div class="ylf-pass-fade pointer-events-none absolute inset-0 z-[2]" />
+
+            <!-- 顶部：云朵标识 + logo -->
+            <div class="absolute inset-x-4 top-4 z-[5] flex items-center justify-between text-white">
+              <span class="ylf-pass-shadow inline-flex items-center gap-2">
+                <span class="ylf-pass-tile inline-flex size-9 items-center justify-center rounded-xl">
+                  <Icon name="i-lucide-cloud" class="size-5" />
+                </span>
+                <span class="text-sm font-bold">云乐坊会员</span>
+              </span>
+              <span class="flex items-center gap-2">
+                <span
+                  v-if="member && interactive"
+                  class="ylf-pass-hint inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-semibold"
+                >
+                  <Icon name="i-lucide-rotate-3d" class="size-3" />
+                  轻点翻面
+                </span>
+                <YlfLogo class="h-6 w-9 text-white/90" aria-hidden="true" />
+              </span>
+            </div>
+
+            <!-- 模切晴空通行证信息区 -->
+            <div v-if="member" class="ylf-pass-strip absolute inset-x-3.5 bottom-3.5 z-[5] flex items-end justify-between rounded-xl px-4 py-3 text-left text-white">
+              <div class="min-w-0">
+                <div class="text-[11px] tracking-[0.15em] opacity-90">
+                  跨应用通用 · CROSS-APP
+                </div>
+                <div class="mt-0.5 truncate text-xl font-bold">
+                  {{ member ? name : '晴空旅人' }}
+                </div>
+              </div>
+              <div class="shrink-0 text-right">
+                <div class="text-[9.5px] tracking-[0.12em] opacity-90">
+                  VALID THRU
+                </div>
+                <div class="text-sm font-bold tabular-nums">
+                  {{ member ? expire : '—— / ——' }}
+                </div>
+              </div>
+            </div>
+
+            <!-- 未开通：两团云遮住卡面，悬停时推开 -->
+            <div v-if="!member" class="ylf-pass-lock absolute inset-0 z-[6]">
+              <div class="ylf-pass-bank ylf-pass-bank--left">
+                <span
+                  v-for="cloud in LOCK_LEFT"
+                  :key="cloud.id"
+                  class="ylf-pass-cloud ylf-pass-puff"
+                  :style="{ ...cloud.style, '--depth': cloud.depth }"
+                  aria-hidden="true"
+                  :data-cloud="cloud.id"
+                >
+                  <YlfCuteCloud
+                    :shape="cloud.shape"
+                    :face="false"
+                    :mood="cloudMood(cloud, true)"
+                    :look="look"
+                    :class="{ 'ylf-squish': squishing[cloud.id] }"
+                  />
+                </span>
+              </div>
+              <div class="ylf-pass-bank ylf-pass-bank--right">
+                <span
+                  v-for="cloud in LOCK_RIGHT"
+                  :key="cloud.id"
+                  class="ylf-pass-cloud ylf-pass-puff"
+                  :style="{ ...cloud.style, '--depth': cloud.depth }"
+                  aria-hidden="true"
+                  :data-cloud="cloud.id"
+                >
+                  <YlfCuteCloud
+                    :shape="cloud.shape"
+                    :face="false"
+                    :mood="cloudMood(cloud, true)"
+                    :look="look"
+                    :class="{ 'ylf-squish': squishing[cloud.id] }"
+                  />
+                </span>
+              </div>
+              <div class="relative z-[2] flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
+                <span class="ylf-pass-key inline-flex size-12 items-center justify-center rounded-full">
+                  <Icon name="i-lucide-sun" class="size-6" />
+                </span>
+                <span class="ylf-pass-lock-label flex flex-col items-center gap-0.5 rounded-2xl px-4 py-2">
+                  <span class="ylf-pass-lock-title text-[15px] font-bold">推开云层 · 点亮晴空</span>
+                  <span v-if="interactive" class="ylf-pass-lock-sub inline-flex items-center gap-1 text-xs font-semibold">
+                    选择方案
+                    <Icon name="i-lucide-arrow-down" class="size-3.5" />
+                  </span>
+                </span>
+              </div>
+            </div>
+
+            <!-- 虹彩高光：随指针移动 -->
+            <div class="ylf-pass-glare pointer-events-none absolute inset-0 z-[8]" />
+
             <span
-              v-for="cloud in FRONT_CLOUDS"
+              v-for="sparkle in sparkles.filter(item => item.face === 'front')"
+              :key="sparkle.id"
+              class="ylf-pass-sparkle z-[9]"
+              :style="{ left: `${sparkle.x}%`, top: `${sparkle.y}%` }"
+              aria-hidden="true"
+            >
+              <Icon name="i-lucide-sparkles" class="size-4" />
+            </span>
+          </div>
+        </div>
+
+        <!-- 背面：剩余晴空 -->
+        <div v-if="member" class="ylf-pass-face ylf-pass-back" :aria-hidden="!flipped || undefined">
+          <div class="ylf-pass-paper">
+            <div class="ylf-pass-back-sky pointer-events-none absolute inset-0" />
+            <span
+              v-for="cloud in BACK_CLOUDS"
               :key="cloud.id"
-              class="ylf-pass-cloud z-[1]"
+              class="ylf-pass-cloud z-[3]"
               :class="cloud.float !== undefined ? `is-float is-float-${cloud.float}` : undefined"
               :style="{ ...cloud.style, '--depth': cloud.depth }"
               aria-hidden="true"
@@ -305,200 +438,71 @@ function flip() {
             >
               <YlfCuteCloud
                 :shape="cloud.shape"
-                :face="cloud.face"
+                :face="false"
                 :mood="cloudMood(cloud)"
                 :look="look"
                 :class="{ 'ylf-squish': squishing[cloud.id] }"
               />
             </span>
-          </template>
-          <!-- 底部压暗，保证玻璃信息条清晰 -->
-          <div class="ylf-pass-fade pointer-events-none absolute inset-0 z-[2]" />
-
-          <!-- 顶部：云朵标识 + logo -->
-          <div class="absolute inset-x-4 top-4 z-[5] flex items-center justify-between text-white">
-            <span class="ylf-pass-shadow inline-flex items-center gap-2">
-              <span class="ylf-pass-tile inline-flex size-9 items-center justify-center rounded-xl">
-                <Icon name="i-lucide-cloud" class="size-5" />
-              </span>
-              <span class="text-sm font-bold">云乐坊会员</span>
+            <span
+              v-for="sparkle in sparkles.filter(item => item.face === 'back')"
+              :key="sparkle.id"
+              class="ylf-pass-sparkle z-[9]"
+              :style="{ left: `${sparkle.x}%`, top: `${sparkle.y}%` }"
+              aria-hidden="true"
+            >
+              <Icon name="i-lucide-sparkles" class="size-4" />
             </span>
-            <span class="flex items-center gap-2">
-              <span
-                v-if="member && interactive"
-                class="ylf-pass-hint inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-semibold"
-              >
-                <Icon name="i-lucide-rotate-3d" class="size-3" />
-                轻点翻面
-              </span>
-              <YlfLogo class="h-6 w-9 text-white/90" aria-hidden="true" />
-            </span>
-          </div>
 
-          <!-- 玻璃信息条 -->
-          <div v-if="member" class="ylf-pass-strip absolute inset-x-3.5 bottom-3.5 z-[5] flex items-end justify-between rounded-2xl px-4 py-3 text-left text-white">
-            <div class="min-w-0">
-              <div class="text-[11px] tracking-[0.15em] opacity-90">
-                跨应用通用 · CROSS-APP
+            <div class="relative z-[2] flex h-full flex-col justify-between p-4 text-left text-white sm:p-5">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <div class="text-[10.5px] tracking-[0.18em] opacity-85">
+                    SKY PASS
+                  </div>
+                  <div class="text-sm font-bold">
+                    晴空通行证
+                  </div>
+                </div>
+                <div v-if="serial" class="text-right">
+                  <div class="text-[9.5px] tracking-[0.12em] opacity-85">
+                    NO.
+                  </div>
+                  <div class="font-mono text-xs font-semibold tracking-wider">
+                    {{ serial }}
+                  </div>
+                </div>
               </div>
-              <div class="mt-0.5 truncate text-xl font-bold">
-                {{ member ? name : '晴空旅人' }}
-              </div>
-            </div>
-            <div class="shrink-0 text-right">
-              <div class="text-[9.5px] tracking-[0.12em] opacity-90">
-                VALID THRU
-              </div>
-              <div class="text-sm font-bold tabular-nums">
-                {{ member ? expire : '—— / ——' }}
-              </div>
-            </div>
-          </div>
 
-          <!-- 未开通：两团云遮住卡面，悬停时推开 -->
-          <div v-if="!member" class="ylf-pass-lock absolute inset-0 z-[6]">
-            <div class="ylf-pass-bank ylf-pass-bank--left">
-              <span
-                v-for="cloud in LOCK_LEFT"
-                :key="cloud.id"
-                class="ylf-pass-cloud ylf-pass-puff"
-                :style="{ ...cloud.style, '--depth': cloud.depth }"
-                aria-hidden="true"
-                :data-cloud="cloud.id"
-              >
-                <YlfCuteCloud
-                  :shape="cloud.shape"
-                  :face="cloud.face"
-                  :mood="cloudMood(cloud, true)"
-                  :look="look"
-                  :class="{ 'ylf-squish': squishing[cloud.id] }"
-                />
-              </span>
-            </div>
-            <div class="ylf-pass-bank ylf-pass-bank--right">
-              <span
-                v-for="cloud in LOCK_RIGHT"
-                :key="cloud.id"
-                class="ylf-pass-cloud ylf-pass-puff"
-                :style="{ ...cloud.style, '--depth': cloud.depth }"
-                aria-hidden="true"
-                :data-cloud="cloud.id"
-              >
-                <YlfCuteCloud
-                  :shape="cloud.shape"
-                  :face="cloud.face"
-                  :mood="cloudMood(cloud, true)"
-                  :look="look"
-                  :class="{ 'ylf-squish': squishing[cloud.id] }"
-                />
-              </span>
-            </div>
-            <div class="relative z-[2] flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
-              <span class="ylf-pass-key inline-flex size-12 items-center justify-center rounded-full">
-                <Icon name="i-lucide-sun" class="size-6" />
-              </span>
-              <span class="ylf-pass-lock-label flex flex-col items-center gap-0.5 rounded-2xl px-4 py-2">
-                <span class="ylf-pass-lock-title text-[15px] font-bold">推开云层 · 点亮晴空</span>
-                <span v-if="interactive" class="ylf-pass-lock-sub inline-flex items-center gap-1 text-xs font-semibold">
-                  选择方案
-                  <Icon name="i-lucide-arrow-down" class="size-3.5" />
-                </span>
-              </span>
-            </div>
-          </div>
-
-          <!-- 虹彩高光：随指针移动 -->
-          <div class="ylf-pass-glare pointer-events-none absolute inset-0 z-[8]" />
-
-          <span
-            v-for="sparkle in sparkles.filter(item => item.face === 'front')"
-            :key="sparkle.id"
-            class="ylf-pass-sparkle z-[9]"
-            :style="{ left: `${sparkle.x}%`, top: `${sparkle.y}%` }"
-            aria-hidden="true"
-          >
-            <Icon name="i-lucide-sparkles" class="size-4" />
-          </span>
-        </div>
-
-        <!-- 背面：剩余晴空 -->
-        <div v-if="member" class="ylf-pass-face ylf-pass-back" :aria-hidden="!flipped || undefined">
-          <div class="ylf-pass-back-sky pointer-events-none absolute inset-0" />
-          <span
-            v-for="cloud in BACK_CLOUDS"
-            :key="cloud.id"
-            class="ylf-pass-cloud z-[3]"
-            :class="cloud.float !== undefined ? `is-float is-float-${cloud.float}` : undefined"
-            :style="{ ...cloud.style, '--depth': cloud.depth }"
-            aria-hidden="true"
-            :data-cloud="cloud.id"
-          >
-            <YlfCuteCloud
-              :shape="cloud.shape"
-              :face="cloud.face"
-              :mood="cloudMood(cloud)"
-              :look="look"
-              :class="{ 'ylf-squish': squishing[cloud.id] }"
-            />
-          </span>
-          <span
-            v-for="sparkle in sparkles.filter(item => item.face === 'back')"
-            :key="sparkle.id"
-            class="ylf-pass-sparkle z-[9]"
-            :style="{ left: `${sparkle.x}%`, top: `${sparkle.y}%` }"
-            aria-hidden="true"
-          >
-            <Icon name="i-lucide-sparkles" class="size-4" />
-          </span>
-
-          <div class="relative z-[2] flex h-full flex-col justify-between p-4 text-left text-white sm:p-5">
-            <div class="flex items-start justify-between gap-3">
               <div>
-                <div class="text-[10.5px] tracking-[0.18em] opacity-85">
-                  SKY PASS
+                <div class="flex items-baseline gap-1.5">
+                  <span class="text-[11px] opacity-90">还有</span>
+                  <span class="ylf-dreamy-display text-4xl leading-none tabular-nums sm:text-5xl">{{ daysLeft ?? '—' }}</span>
+                  <span class="text-[11px] opacity-90">天晴空</span>
                 </div>
-                <div class="text-sm font-bold">
-                  晴空通行证
+                <div class="ylf-pass-meter mt-2.5" role="presentation">
+                  <span :style="{ width: `${progress * 100}%` }" />
                 </div>
-              </div>
-              <div v-if="serial" class="text-right">
-                <div class="text-[9.5px] tracking-[0.12em] opacity-85">
-                  NO.
-                </div>
-                <div class="font-mono text-xs font-semibold tracking-wider">
-                  {{ serial }}
+                <div class="mt-1.5 flex justify-between text-[10.5px] opacity-85">
+                  <span>{{ cycle === 'year' ? '年付会员' : '月付会员' }}</span>
+                  <span class="tabular-nums">至 {{ expire }}</span>
                 </div>
               </div>
-            </div>
 
-            <div>
-              <div class="flex items-baseline gap-1.5">
-                <span class="text-[11px] opacity-90">还有</span>
-                <span class="ylf-dreamy-display text-4xl leading-none tabular-nums sm:text-5xl">{{ daysLeft ?? '—' }}</span>
-                <span class="text-[11px] opacity-90">天晴空</span>
-              </div>
-              <div class="ylf-pass-meter mt-2.5" role="presentation">
-                <span :style="{ width: `${progress * 100}%` }" />
-              </div>
-              <div class="mt-1.5 flex justify-between text-[10.5px] opacity-85">
-                <span>{{ cycle === 'year' ? '年付会员' : '月付会员' }}</span>
-                <span class="tabular-nums">至 {{ expire }}</span>
-              </div>
+              <ul class="flex items-center justify-between gap-1" aria-label="已点亮的会员权益">
+                <li
+                  v-for="(perk, i) in PERKS"
+                  :key="perk.label"
+                  class="ylf-pass-perk flex flex-col items-center gap-1 text-[10px]"
+                  :style="{ '--i': i }"
+                >
+                  <span class="inline-flex size-7 items-center justify-center rounded-full">
+                    <Icon :name="perk.icon" class="size-3.5" />
+                  </span>
+                  {{ perk.label }}
+                </li>
+              </ul>
             </div>
-
-            <ul class="flex items-center justify-between gap-1" aria-label="已点亮的会员权益">
-              <li
-                v-for="(perk, i) in PERKS"
-                :key="perk.label"
-                class="ylf-pass-perk flex flex-col items-center gap-1 text-[10px]"
-                :style="{ '--i': i }"
-              >
-                <span class="inline-flex size-7 items-center justify-center rounded-full">
-                  <Icon :name="perk.icon" class="size-3.5" />
-                </span>
-                {{ perk.label }}
-              </li>
-            </ul>
           </div>
         </div>
       </div>
@@ -522,7 +526,7 @@ function flip() {
   display: block;
   width: 100%;
   aspect-ratio: 1.6 / 1;
-  border-radius: 1.5rem;
+  border-radius: var(--ylf-radius-lg);
   transform: rotateX(var(--rx)) rotateY(var(--ry));
   transform-style: preserve-3d;
   transition: transform 520ms var(--ylf-ease-spring);
@@ -572,20 +576,8 @@ function flip() {
   }
 }
 
-/* 旋转期间每帧都要重算毛玻璃和投影，这里换成等效的半透明实底、关掉投影与漂浮 */
-.is-flipping .ylf-pass-strip,
-.is-flipping .ylf-pass-tile,
-.is-flipping .ylf-pass-lock-label {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-.is-flipping .ylf-pass-strip {
-  background: rgba(12, 32, 70, 0.46);
-}
-
-.is-flipping .ylf-pass-tile {
-  background: rgba(255, 255, 255, 0.36);
+.is-flipping .ylf-pass-face {
+  filter: none;
 }
 
 .is-flipping .ylf-pass-cloud {
@@ -600,32 +592,56 @@ function flip() {
 .ylf-pass-face {
   position: absolute;
   inset: 0;
-  overflow: hidden;
-  border-radius: 1.5rem;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  box-shadow:
-    0 30px 60px -20px rgba(40, 70, 140, 0.55),
-    inset 0 0 0 1.5px rgba(255, 255, 255, 0.6);
-  transition: box-shadow 300ms ease;
+  filter: drop-shadow(0 4px 0 color-mix(in srgb, var(--ylf-paper-ui-shadow) 34%, transparent))
+    drop-shadow(0 18px 28px color-mix(in srgb, var(--ylf-paper-ui-shadow) 38%, transparent));
+  transition: filter 260ms ease;
+}
+
+.ylf-pass-paper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--ylf-radius-lg);
+  /* 模切登机通行证：左右两侧压出半圆验票齿孔；遮罩留在内层，不裁掉外层投影 */
+  -webkit-mask-image:
+    radial-gradient(circle at 0 64%, transparent 7px, #000 7.5px),
+    radial-gradient(circle at 100% 64%, transparent 7px, #000 7.5px);
+  mask-image:
+    radial-gradient(circle at 0 64%, transparent 7px, #000 7.5px),
+    radial-gradient(circle at 100% 64%, transparent 7px, #000 7.5px);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+
+.ylf-pass-paper::after {
+  position: absolute;
+  z-index: 7;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1.5px var(--ylf-paper-rim);
+  content: '';
+  pointer-events: none;
 }
 
 .is-tilting .ylf-pass-face {
-  box-shadow:
-    calc((var(--px) - 0.5) * -28px) calc(26px + (var(--py) - 0.5) * -16px) 60px -18px rgba(40, 70, 140, 0.6),
-    inset 0 0 0 1.5px rgba(255, 255, 255, 0.65);
+  filter: drop-shadow(
+      calc((var(--px) - 0.5) * -14px) calc(12px + (var(--py) - 0.5) * -8px) 24px
+        color-mix(in srgb, var(--ylf-paper-ui-shadow) 45%, transparent)
+    )
+    drop-shadow(0 4px 0 color-mix(in srgb, var(--ylf-paper-ui-shadow) 38%, transparent));
 }
 
 .ylf-pass-back {
   transform: rotateY(180deg);
 }
 
-/* 正面里的毛玻璃和漂浮云会单独合成，backface-visibility 挡不住它们；
-   翻到一半（侧立时）再切换两面的可见性，背面就不会透出正面的云 */
 .ylf-pass-front,
 .ylf-pass-back {
   transition:
-    box-shadow 300ms ease,
+    filter 260ms ease,
     visibility 0s linear var(--flip-half);
 }
 
@@ -639,7 +655,7 @@ function flip() {
 }
 
 .ylf-pass-fade {
-  background: linear-gradient(180deg, transparent 44%, rgba(8, 32, 74, 0.46) 100%);
+  background: linear-gradient(180deg, transparent 44%, color-mix(in srgb, var(--cloud-rail) 55%, transparent) 100%);
 }
 
 .ylf-pass-shadow {
@@ -647,16 +663,14 @@ function flip() {
 }
 
 .ylf-pass-tile {
-  background: rgba(255, 255, 255, 0.3);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+  background: color-mix(in srgb, var(--cloud-rail) 42%, transparent);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 44%);
 }
 
 .ylf-pass-hint {
-  background: rgba(12, 32, 70, 0.28);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
-  opacity: 0.85;
+  background: color-mix(in srgb, var(--cloud-rail) 46%, transparent);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 40%);
+  opacity: 0.92;
   transition: opacity 200ms ease;
 }
 
@@ -665,29 +679,25 @@ function flip() {
 }
 
 .ylf-pass-strip {
-  background: rgba(12, 32, 70, 0.34);
-  backdrop-filter: blur(12px) saturate(150%);
-  -webkit-backdrop-filter: blur(12px) saturate(150%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.38);
-  text-shadow:
-    0 1px 4px rgba(0, 30, 70, 0.55),
-    0 1px 12px rgba(0, 30, 70, 0.4);
+  border-top: 1px dashed rgb(255 255 255 / 42%);
+  background: color-mix(in srgb, var(--cloud-rail) 76%, #0b1c36);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 26%);
+  text-shadow: 0 1px 3px rgba(0, 20, 45, 0.55);
 }
 
-/* 虹彩高光：一圈柔光 + 一道淡彩虹，位置跟随指针；静止时几乎看不见 */
+/* 虹彩高光：一圈柔光 + 暖金/晴空高光带，位置跟随指针；静止时几乎看不见 */
 .ylf-pass-glare {
   background:
     radial-gradient(
       circle at calc(var(--px) * 100%) calc(var(--py) * 100%),
-      rgba(255, 255, 255, 0.42),
+      rgba(255, 255, 255, 0.36),
       transparent 42%
     ),
     linear-gradient(
       calc(110deg + (var(--px) - 0.5) * 40deg),
-      transparent 30%,
-      rgba(125, 211, 252, 0.28) 42%,
-      rgba(196, 181, 253, 0.26) 50%,
-      rgba(251, 182, 206, 0.24) 58%,
+      transparent 32%,
+      color-mix(in srgb, var(--cloud-light) 34%, transparent) 46%,
+      rgba(255, 232, 168, 0.24) 54%,
       transparent 70%
     );
   background-size:
@@ -732,7 +742,7 @@ function flip() {
   display: block;
   translate: calc((var(--px) - 0.5) * var(--depth) * -1px) calc((var(--py) - 0.5) * var(--depth) * -0.6px);
   transition: translate 560ms var(--ylf-ease-spring);
-  filter: drop-shadow(0 6px 10px rgba(20, 50, 110, 0.18));
+  filter: drop-shadow(-3px 5px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 32%, transparent));
   pointer-events: none;
 }
 
@@ -756,7 +766,7 @@ function flip() {
 }
 
 .ylf-pass-puff {
-  filter: drop-shadow(0 8px 14px rgba(20, 50, 110, 0.22));
+  filter: drop-shadow(-3px 5px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 38%, transparent));
 }
 
 @keyframes ylf-pass-float {
@@ -804,9 +814,9 @@ function flip() {
 
 .ylf-pass-key {
   color: #f59e0b;
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.96);
   box-shadow:
-    0 10px 24px -10px rgba(245, 158, 11, 0.7),
+    0 3px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 36%, transparent),
     0 0 0 6px rgba(255, 255, 255, 0.24);
   transition:
     scale 520ms var(--ylf-ease-spring),
@@ -819,10 +829,8 @@ function flip() {
 }
 
 .ylf-pass-lock-label {
-  background: rgba(12, 36, 80, 0.42);
-  backdrop-filter: blur(10px) saturate(140%);
-  -webkit-backdrop-filter: blur(10px) saturate(140%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+  background: color-mix(in srgb, var(--cloud-rail) 78%, #0b1c36);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 32%);
 }
 
 .ylf-pass-lock-title,
@@ -835,17 +843,24 @@ function flip() {
   opacity: 0.88;
 }
 
-/* 背面 */
+/* 背面：与晴空四相天色及纸纹一致，不再硬编码紫色 */
 .ylf-pass-back-sky {
-  background:
-    radial-gradient(70% 90% at 85% 10%, rgba(255, 214, 120, 0.45), transparent 60%),
-    linear-gradient(150deg, #1d4ed8 0%, #0284c7 48%, #22b8cf 100%);
+  background-image:
+    var(--ylf-paper-grain),
+    radial-gradient(70% 90% at 85% 10%, color-mix(in srgb, var(--cloud-light) 36%, transparent), transparent 60%),
+    linear-gradient(150deg, var(--ylf-c-brand) 0%, var(--cloud-sky-top) 54%, var(--cloud-deep) 100%);
+  background-repeat: repeat, no-repeat, no-repeat;
+  background-size:
+    64px 64px,
+    100% 100%,
+    100% 100%;
 }
 
 .dark .ylf-pass-back-sky {
-  background:
-    radial-gradient(70% 90% at 85% 10%, rgba(251, 146, 60, 0.4), transparent 60%),
-    linear-gradient(150deg, #1e2a5e 0%, #4338ca 50%, #9d4edd 100%);
+  background-image:
+    var(--ylf-paper-grain),
+    radial-gradient(70% 90% at 85% 10%, color-mix(in srgb, var(--cloud-light) 28%, transparent), transparent 60%),
+    linear-gradient(150deg, var(--cloud-rail) 0%, var(--cloud-sky-top) 52%, var(--cloud-deep) 100%);
 }
 
 .ylf-pass-back {

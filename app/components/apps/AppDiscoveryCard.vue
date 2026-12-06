@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ExplorerApp } from '~/types/app-explorer'
 import { StarIcon } from '@lucide/vue'
-import { computed, shallowRef } from 'vue'
+import { computed } from 'vue'
 import { isSsoExplorerAppSlug } from '~/config/sso-explorer'
 import { getAppDetailPath } from '~/utils/appRoutes'
 import AppExplorerIcon from './AppExplorerIcon.vue'
@@ -13,31 +13,27 @@ const props = withDefaults(defineProps<{
   animateEntrance: true,
 })
 
-const spotlightX = shallowRef(50)
-const spotlightY = shallowRef(20)
 const appUrl = computed(() => props.app.websiteUrl || props.app.backupUrl)
 const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
-
-function updateSpotlight(event: PointerEvent) {
-  const element = event.currentTarget as HTMLElement
-  const bounds = element.getBoundingClientRect()
-  spotlightX.value = ((event.clientX - bounds.left) / bounds.width) * 100
-  spotlightY.value = ((event.clientY - bounds.top) / bounds.height) * 100
-}
 </script>
 
 <template>
-  <!-- Spotlight interaction adapted from Inspira UI Card Spotlight (MIT): https://github.com/unovue/inspira-ui -->
   <article
     class="app-discovery-card"
     :class="{ 'app-discovery-card--static': !animateEntrance }"
-    :style="{
-      '--app-accent': app.accent,
-      '--spotlight-x': `${spotlightX}%`,
-      '--spotlight-y': `${spotlightY}%`,
-    }"
-    @pointermove="updateSpotlight"
+    :style="{ '--app-accent': app.accent }"
   >
+    <svg class="app-discovery-card__cloud" viewBox="0 0 120 72" fill="none" aria-hidden="true">
+      <path
+        class="app-discovery-card__cloud-edge"
+        d="M24 62c-10 0-16-6.5-16-15 0-7.5 5.2-13.6 12.6-14.6C24.2 19 37 11 51.5 12c11 0.8 20.4 7 25.3 15.8C80 26.2 83.8 25.5 88 26c9.8 1.2 17 9.5 17 19.2 0 9.8-7.8 16.8-18.2 16.8Z"
+      />
+      <path
+        class="app-discovery-card__cloud-body"
+        d="M28 57c-10 0-16-6.5-16-15 0-7.5 5.2-13.6 12.6-14.6C28.2 14 41 6 55.5 7c11 0.8 20.4 7 25.3 15.8C84 21.2 87.8 20.5 92 21c9.8 1.2 17 9.5 17 19.2 0 9.8-7.8 16.8-18.2 16.8Z"
+      />
+    </svg>
+
     <div class="app-discovery-card__content">
       <header class="app-discovery-card__header">
         <AppExplorerIcon :app="app" />
@@ -96,14 +92,15 @@ function updateSpotlight(event: PointerEvent) {
   position: relative;
   min-height: 19rem;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--ui-border) 78%, transparent);
-  border-radius: 1.5rem;
-  background: color-mix(in srgb, var(--ui-bg) 88%, transparent);
-  box-shadow: 0 18px 55px color-mix(in srgb, var(--app-accent) 7%, transparent);
+  border: 1px solid var(--ui-border-muted);
+  border-radius: var(--ylf-radius-lg);
+  background: var(--ui-bg-elevated);
+  box-shadow: var(--ylf-paper-card-shadow);
   transition:
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    transform var(--ylf-duration-slow) var(--ylf-ease-spring);
+    border-color var(--ylf-duration-fast) var(--ylf-ease-standard),
+    box-shadow var(--ylf-duration-fast) var(--ylf-ease-standard),
+    translate var(--ylf-duration-slow) var(--ylf-ease-spring),
+    scale var(--ylf-duration-slow) var(--ylf-ease-spring);
   animation: discovery-card-in 760ms var(--ylf-ease-spring) calc(min(var(--i, 0), 12) * 40ms) backwards;
 }
 
@@ -117,6 +114,26 @@ function updateSpotlight(event: PointerEvent) {
     translate: 0 1.25rem;
     scale: 0.95;
   }
+}
+
+.app-discovery-card__cloud {
+  position: absolute;
+  right: -1rem;
+  bottom: -0.9rem;
+  z-index: 0;
+  width: 7.5rem;
+  height: 4.5rem;
+  opacity: 0.72;
+  pointer-events: none;
+  transition: transform 900ms var(--ylf-ease-spring);
+}
+
+.app-discovery-card__cloud-edge {
+  fill: color-mix(in srgb, var(--app-accent) 14%, transparent);
+}
+
+.app-discovery-card__cloud-body {
+  fill: color-mix(in srgb, var(--app-accent) 8%, var(--ui-bg-muted));
 }
 
 .app-discovery-card :deep(.app-explorer-icon) {
@@ -136,35 +153,28 @@ function updateSpotlight(event: PointerEvent) {
   translate: 2px -2px;
 }
 
-.app-discovery-card::before {
-  position: absolute;
-  z-index: 0;
-  border-radius: inherit;
-  background: radial-gradient(
-    28rem circle at var(--spotlight-x) var(--spotlight-y),
-    color-mix(in srgb, var(--app-accent) 20%, transparent),
-    transparent 55%
-  );
-  content: '';
-  inset: 0;
-  opacity: 0.75;
-  pointer-events: none;
-}
-
 .app-discovery-card:focus-within {
   border-color: color-mix(in srgb, var(--app-accent) 42%, var(--ui-border));
 }
 
-/* 与 YlfCard 一致：位移与图标动作只给能悬停的精确指针，触屏不会被“按下抬起”误导。 */
+.app-discovery-card:active {
+  scale: 0.985;
+}
+
+/* 与 HomeAppCard 保持同一卡纸悬停质感，触屏不触发位移动作。 */
 @media (hover: hover) and (pointer: fine) {
   .app-discovery-card:hover {
     border-color: color-mix(in srgb, var(--app-accent) 42%, var(--ui-border));
-    box-shadow: 0 24px 70px color-mix(in srgb, var(--app-accent) 15%, transparent);
-    transform: translateY(-4px);
+    box-shadow: var(--ylf-paper-card-shadow-hover);
+    translate: 0 -3px;
   }
 
   .app-discovery-card:hover :deep(.app-explorer-icon) {
-    transform: translateY(-3px) rotate(-6deg) scale(1.06);
+    transform: translateY(-3px) scale(1.06);
+  }
+
+  .app-discovery-card:hover .app-discovery-card__cloud {
+    transform: translateX(-0.75rem);
   }
 }
 
@@ -192,14 +202,20 @@ function updateSpotlight(event: PointerEvent) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
   color: var(--ui-text-muted);
   font-size: 0.72rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .app-discovery-card__category {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--ui-border-muted);
+  border-radius: var(--ylf-radius-sm);
+  padding: 0.1rem 0.45rem;
+  background: var(--ui-bg-muted);
+  color: var(--ui-text-muted);
+  font-weight: 550;
   white-space: nowrap;
 }
 
@@ -225,7 +241,6 @@ function updateSpotlight(event: PointerEvent) {
   padding: 0.12rem 0.45rem;
   background: color-mix(in srgb, var(--ylf-dopa-blue) 12%, transparent);
   color: var(--ylf-dopa-blue);
-  letter-spacing: normal;
   white-space: nowrap;
 }
 
@@ -236,7 +251,8 @@ function updateSpotlight(event: PointerEvent) {
 
 .app-discovery-card__title {
   overflow: hidden;
-  margin-top: 0.2rem;
+  margin-top: 0.25rem;
+  font-family: var(--ylf-font-heading);
   font-size: 1.12rem;
   font-weight: 700;
   text-overflow: ellipsis;
@@ -271,9 +287,9 @@ function updateSpotlight(event: PointerEvent) {
 
 .app-discovery-card__tags li {
   border: 1px solid color-mix(in srgb, var(--app-accent) 18%, var(--ui-border));
-  border-radius: 999px;
-  padding: 0.22rem 0.55rem;
-  background: color-mix(in srgb, var(--app-accent) 6%, transparent);
+  border-radius: var(--ylf-radius-sm);
+  padding: 0.2rem 0.52rem;
+  background: color-mix(in srgb, var(--app-accent) 6%, var(--ui-bg-elevated));
   color: var(--ui-text-muted);
   font-size: 0.72rem;
 }
@@ -304,18 +320,23 @@ function updateSpotlight(event: PointerEvent) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-discovery-card {
+  .app-discovery-card,
+  .app-discovery-card__cloud {
     transition: none;
     animation: none;
   }
 
-  .app-discovery-card:hover :deep(.app-explorer-icon) {
+  .app-discovery-card:hover :deep(.app-explorer-icon),
+  .app-discovery-card:hover .app-discovery-card__cloud {
     transform: none;
   }
 
   .app-discovery-card:hover,
+  .app-discovery-card:active,
   .app-discovery-card:focus-within {
     transform: none;
+    translate: none;
+    scale: none;
   }
 }
 </style>

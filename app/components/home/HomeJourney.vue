@@ -91,7 +91,13 @@ const artwork = ['browse', 'launch', 'account'] as const
           class="home-journey__stop"
           :style="{ '--stop': index, '--step-accent': accent }"
         />
-        <span class="home-journey__plane"><Icon name="i-lucide-send" /></span>
+        <span class="home-journey__plane">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M22 3 2 11.5l7.4 3.1L22 3Z" fill="currentColor" />
+            <path d="M22 3 9.4 14.6l2.4 6.4L22 3Z" fill="currentColor" fill-opacity="0.72" />
+            <path d="M9.4 14.6 9.8 19l2-4.4" fill="currentColor" fill-opacity="0.48" />
+          </svg>
+        </span>
       </div>
 
       <ol class="home-journey__steps">
@@ -203,8 +209,8 @@ const artwork = ['browse', 'launch', 'account'] as const
 }
 
 .home-journey__plane > :deep(*) {
-  width: 0.95rem;
-  height: 0.95rem;
+  width: 1.05rem;
+  height: 1.05rem;
   rotate: 45deg;
   translate: -1px 0;
 }
@@ -240,15 +246,17 @@ const artwork = ['browse', 'launch', 'account'] as const
   border: 1px solid var(--ui-border-muted);
   border-radius: var(--ylf-radius-lg);
   background: var(--ui-bg-elevated);
+  box-shadow: var(--ylf-paper-card-shadow);
   transition:
     border-color var(--ylf-duration-fast) var(--ylf-ease-standard),
     box-shadow var(--ylf-duration-fast) var(--ylf-ease-standard),
+    translate var(--ylf-duration-slow) var(--ylf-ease-spring),
     scale var(--ylf-duration-slow) var(--ylf-ease-spring);
 }
 
 /* 与戳云一致的按压回弹。 */
 .home-journey__steps li:active {
-  scale: 0.98;
+  scale: 0.985;
 }
 
 .home-journey__visual :deep(.journey-art) {
@@ -259,8 +267,9 @@ const artwork = ['browse', 'launch', 'account'] as const
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .home-journey__steps li:hover {
-    border-color: color-mix(in srgb, var(--step-accent) 35%, var(--ui-border));
-    box-shadow: 0 18px 36px -24px color-mix(in srgb, var(--step-accent) 55%, transparent);
+    border-color: color-mix(in srgb, var(--step-accent) 42%, var(--ui-border));
+    box-shadow: var(--ylf-paper-card-shadow-hover);
+    translate: 0 -3px;
   }
 
   .home-journey__steps li:hover .home-journey__visual :deep(.journey-art) {
@@ -387,19 +396,23 @@ const artwork = ['browse', 'launch', 'account'] as const
 .home-journey__index {
   position: absolute;
   top: 1.1rem;
-  left: 1.4rem;
-  display: inline-block;
-  width: 2ch;
-  color: color-mix(in srgb, var(--step-accent) 72%, var(--ui-text-highlighted));
-  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-  font-size: 1.5rem;
-  font-weight: 600;
+  left: 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.15rem;
+  height: 1.75rem;
+  padding-inline: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--step-accent) 24%, transparent);
+  border-radius: var(--ylf-radius-sm);
+  background: var(--ui-bg-elevated);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--step-accent) 18%, transparent);
+  color: color-mix(in srgb, var(--step-accent) 82%, var(--ui-text-highlighted));
+  font-family: var(--ylf-font-heading);
+  font-size: 0.85rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums lining-nums;
-  font-feature-settings:
-    'tnum' 1,
-    'lnum' 1;
-  letter-spacing: 0;
-  line-height: 2rem;
+  line-height: 1;
 }
 
 .home-journey__route {

@@ -324,7 +324,7 @@ body {
   right: -6rem;
   width: 30rem;
   height: 30rem;
-  background: radial-gradient(circle at 60% 40%, #a78bfa, transparent 70%);
+  background: radial-gradient(circle at 60% 40%, color-mix(in srgb, var(--ylf-palette-sun) 78%, #fff), transparent 70%);
   animation-delay: -4s;
   animation-duration: 22s;
 }
@@ -452,13 +452,15 @@ body {
   transform: translateY(1px);
 }
 
-/* Design hero variant: token fallbacks bridge the next, unpublished shared release.
-   Canonical values: YunLeFun/design packages/ui/styles/css-vars.scss. */
+/* Design hero variant: thick cardstock tactile edge over clear-sky brand gradient. */
 .ylf-hero-btn[data-slot='button'] {
   background: var(--ylf-hero-background, linear-gradient(115deg, #2563eb, #0f74b8 58%, #0369a1));
   color: var(--ylf-hero-foreground, #fff);
-  border-color: var(--ylf-hero-border, rgb(255 255 255 / 0.16));
-  box-shadow: var(--ylf-hero-shadow, inset 0 1px 0 rgb(255 255 255 / 0.24), 0 12px 26px -14px rgb(3 105 161 / 0.58));
+  border-color: var(--ylf-hero-border, rgb(255 255 255 / 0.2));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    0 3px 0 color-mix(in srgb, #0b4a7a 82%, transparent),
+    0 12px 24px -14px color-mix(in srgb, var(--ylf-paper-shadow-color) 65%, transparent);
   transition:
     box-shadow var(--ylf-duration-fast) var(--ylf-ease-standard),
     transform var(--ylf-duration-fast) var(--ylf-ease-standard);
@@ -466,16 +468,19 @@ body {
 
 .ylf-hero-btn[data-slot='button']:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--ylf-hero-background-hover, linear-gradient(115deg, #1d4ed8, #096ba9 58%, #075985));
-  box-shadow: var(
-    --ylf-hero-shadow-hover,
-    inset 0 1px 0 rgb(255 255 255 / 0.3),
-    0 14px 30px -14px rgb(3 105 161 / 0.58)
-  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.34),
+    0 4px 0 color-mix(in srgb, #083d66 86%, transparent),
+    0 16px 30px -14px color-mix(in srgb, var(--ylf-paper-shadow-color) 72%, transparent);
   transform: translateY(-1px);
 }
 
 .ylf-hero-btn[data-slot='button']:active:not(:disabled, [aria-disabled='true']) {
-  transform: translateY(1px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    0 1px 0 color-mix(in srgb, #0b4a7a 82%, transparent),
+    0 6px 14px -10px color-mix(in srgb, var(--ylf-paper-shadow-color) 55%, transparent);
+  transform: translateY(2px);
 }
 
 .ylf-hero-btn[data-slot='button']:focus-visible {
@@ -529,12 +534,12 @@ body {
   border: 1px solid color-mix(in srgb, #fff 20%, transparent);
 }
 
-/* 晴空白卡 —— 通用内容卡片（圆角 + navy 轻投影），明暗自适应 */
+/* 晴空卡纸 —— 通用内容卡片（圆角 + 纸艺双层落影），明暗自适应 */
 .ylf-card {
   background: var(--ylf-surface);
   border: 1px solid var(--ui-border-muted);
   border-radius: var(--ylf-radius-lg);
-  box-shadow: 0 16px 40px -30px color-mix(in srgb, #0b82c4 50%, transparent);
+  box-shadow: var(--ylf-paper-card-shadow);
 }
 
 /* hero 白字文字阴影 —— 叠在晴空上的标题/正文提升可读性 */
@@ -692,7 +697,7 @@ body {
 }
 
 .ylf-gradient-border:hover {
-  box-shadow: 0 8px 24px -8px color-mix(in srgb, #7c3aed 45%, transparent);
+  box-shadow: 0 8px 24px -8px color-mix(in srgb, var(--ylf-c-brand) 42%, transparent);
   transform: translateY(-1px);
 }
 
@@ -702,14 +707,14 @@ body {
     var(--ylf-gradient-brand) border-box !important;
 }
 
-/* Soft multi-color wash behind the closing CTA */
+/* Soft multi-color sky wash behind the closing CTA */
 .ylf-cta-glow {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(40% 60% at 18% 20%, color-mix(in srgb, #3b82f6 35%, transparent), transparent 70%),
-    radial-gradient(40% 60% at 82% 30%, color-mix(in srgb, #ec4899 30%, transparent), transparent 70%),
-    radial-gradient(50% 70% at 50% 100%, color-mix(in srgb, #8b5cf6 30%, transparent), transparent 70%);
+    radial-gradient(40% 60% at 18% 20%, color-mix(in srgb, var(--cloud-sky-top) 32%, transparent), transparent 70%),
+    radial-gradient(40% 60% at 82% 30%, color-mix(in srgb, var(--ylf-palette-cyan) 28%, transparent), transparent 70%),
+    radial-gradient(50% 70% at 50% 100%, color-mix(in srgb, var(--ylf-palette-sun) 26%, transparent), transparent 70%);
   opacity: 0.7;
 }
 
@@ -764,19 +769,19 @@ body {
 .ylf-member-soft {
   background: linear-gradient(
     120deg,
-    color-mix(in srgb, #2563eb 10%, var(--ylf-surface)),
-    color-mix(in srgb, #db2777 10%, var(--ylf-surface))
+    color-mix(in srgb, var(--ylf-c-brand) 10%, var(--ylf-surface)),
+    color-mix(in srgb, var(--ylf-palette-coral) 10%, var(--ylf-surface))
   );
-  border: 1px solid color-mix(in srgb, #7c3aed 28%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ylf-c-brand) 28%, transparent);
 }
 
 .dark .ylf-member-soft {
   background: linear-gradient(
     120deg,
-    color-mix(in srgb, #3b82f6 16%, var(--ylf-surface)),
-    color-mix(in srgb, #ec4899 14%, var(--ylf-surface))
+    color-mix(in srgb, var(--ylf-c-brand) 16%, var(--ylf-surface)),
+    color-mix(in srgb, var(--ylf-palette-coral) 14%, var(--ylf-surface))
   );
-  border-color: color-mix(in srgb, #8b5cf6 36%, transparent);
+  border-color: color-mix(in srgb, var(--ylf-c-brand) 36%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

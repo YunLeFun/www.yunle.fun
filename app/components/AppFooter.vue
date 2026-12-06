@@ -73,9 +73,23 @@ const columns = [{
 
 <template>
   <div class="ylf-footer-shell">
+    <!-- 纸雕云海地平线收尾：低饱和静态矢量层叠，给整页一个轻盈落地。 -->
+    <div class="ylf-footer-horizon" aria-hidden="true">
+      <svg class="ylf-footer-horizon__svg" viewBox="0 0 1600 44" preserveAspectRatio="none">
+        <path
+          class="ylf-footer-horizon__back"
+          d="M0 44 L0 30 Q110 14 230 27 Q355 8 490 25 Q620 12 750 28 Q890 10 1030 26 Q1165 11 1300 26 Q1445 14 1600 28 L1600 44 Z"
+        />
+        <path
+          class="ylf-footer-horizon__front"
+          d="M0 44 L0 35 Q150 21 310 34 Q465 18 625 33 Q790 20 960 34 Q1125 19 1285 33 Q1440 22 1600 35 L1600 44 Z"
+        />
+      </svg>
+    </div>
+
     <div class="relative flex items-center justify-center" aria-hidden="true">
       <div class="h-px w-full shrink-0 bg-border" />
-      <span class="absolute inline-flex rounded-full border border-border bg-background px-3 py-1.5">
+      <span class="ylf-footer-medallion absolute inline-flex rounded-full border border-border bg-background px-3 py-1.5">
         <YlfLogo class="h-4 w-auto" />
       </span>
     </div>
@@ -118,6 +132,33 @@ const columns = [{
 <style scoped>
 .ylf-footer-shell {
   content-visibility: auto;
-  contain-intrinsic-block-size: auto 22rem;
+  contain-intrinsic-block-size: auto 24rem;
+}
+
+.ylf-footer-horizon {
+  height: 2.25rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ylf-footer-horizon__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ylf-footer-horizon__back {
+  fill: color-mix(in srgb, var(--cloud-sky-horizon) 24%, var(--ui-bg));
+}
+
+.ylf-footer-horizon__front {
+  fill: var(--ui-bg-muted);
+  stroke: var(--ui-border-muted);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.ylf-footer-medallion {
+  box-shadow: var(--ylf-paper-card-shadow);
 }
 </style>

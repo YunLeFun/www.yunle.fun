@@ -49,10 +49,12 @@ defineExpose({ root })
 
 <style scoped>
 .ylf-illustration {
-  --sky-top: #3b8be4;
-  --sky-mid: #8cc8f3;
-  --sky-low: #e3f1fc;
-  --sun: rgb(255 248 220 / 85%);
+  /* 底色已直接派生自四相 --cloud-*，关闭 .ylf-sky-phase 的重复叠色滤镜，只保留夜空星点 */
+  --ylf-sky-tint: none;
+  --sky-top: var(--cloud-sky-top);
+  --sky-mid: color-mix(in srgb, var(--cloud-sky-top) 35%, var(--cloud-sky-horizon));
+  --sky-low: var(--cloud-light);
+  --sun: color-mix(in srgb, var(--cloud-light) 86%, #fff5cc);
 
   position: relative;
   isolation: isolate;
@@ -60,24 +62,25 @@ defineExpose({ root })
   width: 100%;
   height: 100%;
   min-height: 10rem;
-  background: linear-gradient(170deg, var(--sky-top) 0%, var(--sky-mid) 55%, var(--sky-low) 100%);
+  background-image:
+    var(--ylf-paper-grain), linear-gradient(170deg, var(--sky-top) 0%, var(--sky-mid) 55%, var(--sky-low) 100%);
+  background-repeat: repeat, no-repeat;
+  background-size:
+    64px 64px,
+    100% 100%;
   container-type: size;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 
 .ylf-illustration[data-tone='dawn'] {
-  --sky-top: #5b9be6;
-  --sky-mid: #bcd9f2;
-  --sky-low: #ffe9cf;
+  --sky-mid: color-mix(in srgb, var(--cloud-sky-horizon) 78%, #ffd8c2);
+  --sky-low: color-mix(in srgb, var(--cloud-light) 72%, #ffe9cf);
 }
 
 .dark .ylf-illustration,
 .dark .ylf-illustration[data-tone='dawn'] {
-  --sky-top: #2f3568;
-  --sky-mid: #8a6aa8;
-  --sky-low: #f2a98a;
-  --sun: rgb(255 214 170 / 70%);
+  --sun: color-mix(in srgb, var(--cloud-light) 70%, #ffd6aa);
 }
 
 .ylf-illustration__sun {

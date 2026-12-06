@@ -33,8 +33,25 @@
   --ylf-mat-balloon-string: rgb(255 255 255 / 70%);
   --ylf-mat-stage-bg: color-mix(in srgb, var(--ui-primary) 3%, var(--ui-bg-muted));
   --ylf-mat-stage-border: var(--ui-border-muted);
-  --ylf-elev-card: 0 3px 5px -3px color-mix(in srgb, var(--ylf-shadow-color) 8%, transparent);
-  --ylf-elev-card-hover: 0 12px 24px -14px color-mix(in srgb, var(--ylf-shadow-color) 20%, transparent);
+
+  /* Paper-Craft Theater Tokens: top-right light -> bottom-left colored shadow + crisp cut rim */
+  --ylf-paper-rim: color-mix(in srgb, var(--cloud-light) 92%, #ffffff);
+  --ylf-paper-shadow-color: color-mix(in srgb, var(--cloud-deep) 56%, var(--cloud-sky-horizon));
+  --ylf-paper-ui-shadow: #638eaf;
+  --ylf-paper-shadow-sm: -2px 4px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 24%, transparent);
+  --ylf-paper-shadow-md: -4px 7px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 28%, transparent);
+  --ylf-paper-card-shadow:
+    0 2px 0 color-mix(in srgb, var(--ylf-paper-ui-shadow) 16%, transparent),
+    0 10px 22px -14px color-mix(in srgb, var(--ylf-paper-ui-shadow) 28%, transparent);
+  --ylf-paper-card-shadow-hover:
+    0 4px 0 color-mix(in srgb, var(--ylf-paper-ui-shadow) 22%, transparent),
+    0 18px 32px -16px color-mix(in srgb, var(--ylf-paper-ui-shadow) 36%, transparent);
+  --ylf-paper-grain: url('/textures/paper-grain.png');
+  --ylf-paper-window-glow: #fff2c6;
+  --ylf-paper-window-bloom: rgb(255 232 168 / 0%);
+
+  --ylf-elev-card: var(--ylf-paper-card-shadow);
+  --ylf-elev-card-hover: var(--ylf-paper-card-shadow-hover);
 
   /* 3. Geometry & Rhythm Layer */
   --ylf-radius-stage: var(--ylf-radius-xl);
@@ -64,6 +81,7 @@
 
 :root[data-sky-phase='night'] {
   --ylf-atmo-scrim: color-mix(in srgb, var(--cloud-rail) 52%, transparent);
+  --ylf-paper-window-bloom: rgb(255 232 168 / 55%);
 }
 
 .dark,
@@ -72,6 +90,18 @@
   --ylf-atmo-scrim: color-mix(in srgb, var(--cloud-rail) 56%, transparent);
   --ylf-atmo-accent-from: #fff4c9;
   --ylf-atmo-accent-to: #ffe0cc;
+
+  --ylf-paper-rim: var(--ylf-cloud-rim, #ffd9c4);
+  --ylf-paper-shadow-color: color-mix(in srgb, #080d22 70%, var(--cloud-rail));
+  --ylf-paper-ui-shadow: #060918;
+  --ylf-paper-card-shadow:
+    0 2px 0 color-mix(in srgb, #060918 55%, transparent),
+    0 12px 26px -16px color-mix(in srgb, #060918 72%, transparent), inset 0 1px 0 rgb(255 236 225 / 12%);
+  --ylf-paper-card-shadow-hover:
+    0 4px 0 color-mix(in srgb, #060918 65%, transparent),
+    0 20px 34px -18px color-mix(in srgb, #060918 82%, transparent), inset 0 1px 0 rgb(255 236 225 / 20%);
+  --ylf-paper-window-glow: #ffe4a3;
+  --ylf-paper-window-bloom: rgb(255 216 140 / 68%);
 
   --ylf-mat-sky-glass-bg: color-mix(in srgb, #0a244d 42%, transparent);
   --ylf-mat-sky-glass-border: rgb(255 230 225 / 26%);

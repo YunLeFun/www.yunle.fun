@@ -18,8 +18,8 @@ useSeoMeta({
 // Rotate icon colors across the feature grid for a playful, colorful look
 const featureIconColors = [
   'text-blue-500 dark:text-blue-400',
-  'text-violet-500 dark:text-violet-400',
-  'text-pink-500 dark:text-pink-400',
+  'text-cyan-500 dark:text-cyan-400',
+  'text-amber-500 dark:text-amber-400',
 ]
 </script>
 

@@ -90,7 +90,7 @@ function burst(x: number, y: number, count: number, puff = false) {
       rotate: Math.round(Math.random() * 540 - 270),
       // 普通的云只吐出几团小白絮；彩纸留给会说话的主云。
       color: puff ? 'rgb(255 255 255 / 88%)' : confettiColors[index % confettiColors.length]!,
-      shape: puff ? 'dot' : index % 3 === 0 ? 'star' : index % 3 === 1 ? 'chip' : 'dot',
+      shape: puff ? 'dot' : index % 3 === 0 ? 'star' : 'chip',
     }
   })
   confetti.value = [...confetti.value, ...pieces]
@@ -442,26 +442,33 @@ onBeforeUnmount(() => {
 
 .home-hero-sky__cloud {
   opacity: var(--cloud-opacity, 1);
-  /* 只给远景云加模糊；近景保持清晰，也省掉整层滤镜的重绘。 */
-  filter: var(--cloud-filter, none);
-  mask-image: linear-gradient(#000 65%, rgb(0 0 0 / 88%) 77%, transparent 98%);
+  /* 全站纸艺质感：保持利落剪纸边缘，不做模糊，用左下彩影与顶部亮边交代厚度。 */
+  filter: var(
+    --cloud-paper-shadow,
+    drop-shadow(-4px 6px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 24%, transparent))
+  );
+  mask-image: linear-gradient(#000 72%, rgb(0 0 0 / 90%) 84%, transparent 99%);
   will-change: transform;
   transform: translate3d(0, 0, 0) scaleX(var(--cloud-flip, 1));
   animation: home-cloud-drift var(--drift-duration) ease-in-out var(--drift-delay) infinite alternate;
 }
 
+.dark .home-hero-sky__cloud {
+  --cloud-paper-shadow: drop-shadow(0 -1.5px 0 var(--ylf-paper-rim));
+}
+
 .home-hero-sky__layer--distant {
   --cloud-width: clamp(160px, 18vw, 280px);
-  --cloud-opacity: 0.62;
-  --cloud-filter: blur(1.8px);
+  --cloud-opacity: 0.7;
+  --cloud-paper-shadow: drop-shadow(-2px 4px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 16%, transparent));
   top: 11%;
   right: 33%;
 }
 
 .home-hero-sky__layer--high {
   --cloud-width: clamp(150px, 15vw, 230px);
-  --cloud-opacity: 0.82;
-  --cloud-filter: blur(1px);
+  --cloud-opacity: 0.86;
+  --cloud-paper-shadow: drop-shadow(-3px 5px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 20%, transparent));
   --cloud-flip: -1;
   top: -1%;
   right: 1%;
@@ -573,7 +580,7 @@ onBeforeUnmount(() => {
   animation: home-bubble-pop 420ms var(--ylf-ease-spring);
 }
 
-/* ---- confetti ---- */
+/* ---- confetti: two-sided tumbling cut-paper slips ---- */
 .home-hero-sky__confetti {
   position: absolute;
   z-index: 6;
@@ -581,7 +588,8 @@ onBeforeUnmount(() => {
   height: 9px;
   margin: -4.5px 0 0 -4.5px;
   background: var(--confetti);
-  animation: home-confetti 1000ms cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%);
+  animation: home-confetti 1050ms cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
 }
 
 .home-hero-sky__confetti--dot {
@@ -589,14 +597,14 @@ onBeforeUnmount(() => {
 }
 
 .home-hero-sky__confetti--chip {
-  width: 6px;
-  height: 12px;
-  border-radius: 2px;
+  width: 7px;
+  height: 13px;
+  border-radius: 1.5px;
 }
 
 .home-hero-sky__confetti--star {
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
   clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
 }
 
@@ -696,18 +704,23 @@ onBeforeUnmount(() => {
 @keyframes home-confetti {
   0% {
     opacity: 1;
-    transform: translate(0, 0) rotate(0) scale(0.4);
+    transform: translate(0, 0) rotate3d(1, 0.6, 0.2, 0deg) scale(0.45);
   }
   70% {
     opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: translate(var(--dx), calc(var(--dy) + 40px)) rotate(var(--rot)) scale(1);
+    transform: translate(var(--dx), calc(var(--dy) + 44px)) rotate3d(1, 0.8, 0.4, var(--rot)) scale(1);
   }
 }
 
 @media (max-width: 767px) {
+  .home-hero-sky__layer--distant .home-hero-sky__cloud,
+  .home-hero-sky__layer--high .home-hero-sky__cloud {
+    filter: none;
+  }
+
   .home-hero-sky__celestial {
     top: 6%;
     right: 12%;

@@ -117,8 +117,6 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="home-page">
-    <div class="home-progress" aria-hidden="true" />
-
     <section
       ref="hero"
       class="ylf-home-hero relative isolate overflow-hidden"
@@ -127,13 +125,12 @@ onBeforeUnmount(() => {
       <AppContainer class="ylf-home-hero__inner pointer-events-none relative z-[6] pt-20 pb-24 sm:py-28 lg:py-32">
         <div class="max-w-2xl">
           <span class="ylf-glass ylf-hero-shadow home-hero__badge inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-white">
-            <span class="home-hero__pulse" aria-hidden="true" />
             <Icon name="i-lucide-cloud-sun" class="size-4" aria-hidden="true" />
             {{ page.headline }}
           </span>
           <h1 class="ylf-display ylf-hero-shadow mt-5 text-white">
             <span>云之彼端，</span>
-            <span class="ylf-home-hero__accent pointer-events-auto">
+            <span class="ylf-home-hero__accent">
               <span class="ylf-gradient-text home-hero__accent-char">乐</span>
               <span class="ylf-gradient-text home-hero__accent-char">趣</span>
             </span>
@@ -149,7 +146,7 @@ onBeforeUnmount(() => {
               data-slot="button"
               data-variant="hero"
               data-size="xl"
-              class="ylf-hero-btn inline-flex h-14 shrink-0 items-center justify-center gap-2.5 rounded-[var(--ylf-radius)] border border-transparent bg-clip-padding px-7 text-base font-semibold whitespace-nowrap transition-all duration-150 outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 active:translate-y-px has-data-[icon=inline-end]:pr-6 has-data-[icon=inline-start]:pl-6 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-5"
+              class="ylf-hero-btn inline-flex h-14 shrink-0 items-center justify-center gap-2.5 rounded-[var(--ylf-radius)] border border-transparent bg-clip-padding px-7 text-base font-semibold whitespace-nowrap transition-all duration-150 outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 has-data-[icon=inline-end]:pr-6 has-data-[icon=inline-start]:pl-6 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-5"
             >
               <Icon v-if="page.hero.links[0]?.icon && !page.hero.links[0]?.trailing" :name="page.hero.links[0].icon" data-icon="inline-start" aria-hidden="true" />
               {{ page.hero.links[0]?.label }}
@@ -176,9 +173,6 @@ onBeforeUnmount(() => {
       </div>
       <div class="ylf-home-hero__fade pointer-events-none absolute inset-x-0 bottom-0 z-[5]" aria-hidden="true" />
       <LazyHomeSkyPhaseDial :hydrate-on-interaction="['pointerdown', 'pointerenter', 'click', 'focusin', 'touchstart']" />
-      <a href="#home-apps" class="home-hero__scroll" aria-label="向下浏览应用" @click.prevent="scrollToApps">
-        <span aria-hidden="true" />
-      </a>
     </section>
 
     <div class="home-page__body">
@@ -194,55 +188,11 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* 顶部六色进度条：随页面滚动展开，只在支持滚动驱动动画的浏览器中出现。 */
-.home-progress {
-  display: none;
-}
-
-@supports (animation-timeline: scroll()) {
-  .home-progress {
-    position: fixed;
-    z-index: 60;
-    top: 0;
-    left: 0;
-    display: block;
-    width: 100%;
-    height: 3px;
-    background: linear-gradient(90deg, var(--ylf-spectrum-stops));
-    transform-origin: 0 50%;
-    animation: home-progress linear both;
-    animation-timeline: scroll(root);
-  }
-}
-
-@keyframes home-progress {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-
 .ylf-home-hero__accent {
   position: relative;
   display: inline-block;
   /* Transparent gradient glyphs also expose an inherited text shadow. */
   text-shadow: none;
-}
-
-/* 「乐趣」下方的六色彩虹从左向右展开。 */
-.ylf-home-hero__accent::after {
-  content: '';
-  position: absolute;
-  right: 0.06em;
-  bottom: -0.02em;
-  left: 0.06em;
-  height: 0.12em;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--ylf-spectrum-stops));
-  transform-origin: 0 50%;
-  animation: home-underline 900ms var(--ylf-ease-spring) 250ms backwards;
 }
 
 .home-hero__accent-char {
@@ -256,78 +206,14 @@ onBeforeUnmount(() => {
   min-height: 3.5rem;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .home-hero__accent-char:hover {
-    animation: home-char-jelly 700ms var(--ylf-ease-standard);
-  }
-}
-
 .home-hero__badge {
   animation: home-rise 900ms var(--ylf-ease-spring) backwards;
-}
-
-.home-hero__pulse {
-  position: relative;
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  background: var(--ylf-palette-green);
-}
-
-.home-hero__pulse::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: inherit;
-  animation: home-pulse 2s ease-out infinite;
-}
-
-.home-hero__scroll {
-  position: absolute;
-  z-index: 6;
-  bottom: 1.75rem;
-  left: 50%;
-  display: none;
-  width: 1.6rem;
-  height: 2.5rem;
-  margin-left: -0.8rem;
-  border: 2px solid color-mix(in srgb, var(--ui-text-muted) 55%, transparent);
-  border-radius: 999px;
-  transition: border-color var(--ylf-duration-fast) var(--ylf-ease-standard);
-}
-
-.home-hero__scroll span {
-  position: absolute;
-  top: 0.45rem;
-  left: 50%;
-  width: 0.25rem;
-  height: 0.5rem;
-  margin-left: -0.125rem;
-  border-radius: 999px;
-  background: var(--ui-primary);
-  animation: home-scroll-cue 1.8s var(--ylf-ease-standard) infinite;
-}
-
-.home-hero__scroll:hover {
-  border-color: var(--ui-primary);
-}
-
-@media (min-width: 1024px) {
-  .home-hero__scroll {
-    display: block;
-  }
 }
 
 /* 首屏天空不在页面边缘戛然而止：hero 先淡入与天色相接的余晖，
    正文区从同一颜色开始，再慢慢回到页面底色。 */
 .home-page {
   --home-page-top: var(--ylf-atmo-page-bleed);
-}
-
-.ylf-home-hero.is-paused .home-hero__pulse::after,
-.ylf-home-hero.is-paused .home-hero__scroll span {
-  animation-play-state: paused;
 }
 
 .home-page__body {
@@ -364,24 +250,6 @@ onBeforeUnmount(() => {
   background: linear-gradient(to bottom, transparent, var(--home-page-top));
 }
 
-@keyframes home-char-jelly {
-  20% {
-    transform: scale(1.25, 0.8) translateY(0.06em);
-  }
-  45% {
-    transform: scale(0.85, 1.2) translateY(-0.2em) rotate(-6deg);
-  }
-  70% {
-    transform: scale(1.06, 0.95) rotate(3deg);
-  }
-}
-
-@keyframes home-underline {
-  from {
-    transform: scaleX(0);
-  }
-}
-
 @keyframes home-rise {
   from {
     opacity: 0;
@@ -389,43 +257,9 @@ onBeforeUnmount(() => {
   }
 }
 
-@keyframes home-pulse {
-  from {
-    opacity: 0.7;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(3);
-  }
-}
-
-@keyframes home-scroll-cue {
-  0% {
-    opacity: 0;
-    transform: translateY(-2px);
-  }
-  30% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .home-progress,
-  .ylf-home-hero__accent::after,
-  .home-hero__accent-char,
-  .home-hero__badge,
-  .home-hero__pulse::after,
-  .home-hero__scroll span {
+  .home-hero__badge {
     animation: none !important;
-  }
-
-  .home-progress {
-    display: none;
   }
 }
 </style>

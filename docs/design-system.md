@@ -4,11 +4,20 @@
 >
 > 主站已接入正式发布的共享样式与 Vue 组件。迁移顺序遵循[应用迁移](https://github.com/YunLeFun/design/blob/main/packages/guide/migration.md)；下方历史视觉记录仅供业务品牌模块对照，不再作为跨应用设计规范。
 
-## 当前接入（2026-10-02）
+## 纸艺剧场 × 晴空光影（2026-12-06）
 
-- `@yunlefun/ui@0.0.6` 是主题值的来源；`main.css` 先加载共享 CSS，再加载 `design-tokens.css` 的单向兼容映射。
+主站视觉收敛为 **「纸艺剧场 × 晴空光影」**：保留晴空蓝与高饱和六色点缀，同时将全站天空、云景、列车、卡片与页脚统一进四层材质体系：
+
+1. **天空（剧场灯光）**：`CloudJourneySky`、`SkyScene`、`illustration/Frame.vue`、`MemberPass` 与 `pricing.vue` 统一派生自四相 `--cloud-*` 令牌（`app/assets/css/cloud-scene.css`），叠入 64×64 平铺纸纹（`public/textures/paper-grain.png`，1.79KB，零额外合成层）。
+2. **布景（纸雕立体书）**：统一**右上光源 → 左下彩色落影**。浅色靠 `--ylf-paper-shadow-color` 偏移剪影与落影分层，深色与夜间靠暖色逆光切边（`--ylf-paper-rim`）及车窗暖光（`--ylf-paper-window-glow` / `--ylf-paper-window-bloom`）分层。全站仅首页主云保留表情（单吉祥物云原则），其余装饰云、云海列车与纸飞机均采用利落平涂剪纸造型。
+3. **舞台界面（实色卡纸）**：`HomeAppCard`、`AppDiscoveryCard`、`HomeJourney`、`.ylf-card` 与 `pricing.vue` 方案/权益卡统一使用 `--ylf-radius-lg`、`--ylf-paper-card-shadow` 与 `translateY(-3px)` 轻抬悬停，移除 3D 全息光斑与卡片内的 `backdrop-filter` 泛滥。
+4. **悬浮控件（克制玻璃）**：磨砂玻璃仅用于浮在天空上的页头、时辰拨盘、Hero 次级按钮与认证返回按钮。
+
+## 当前接入（已升级至 `@yunlefun/ui@0.2.0` / `@yunlefun/vue@0.9.0`）
+
+- `@yunlefun/ui@0.2.0` 是主题值的来源；`main.css` 先加载共享 CSS，再加载 `design-tokens.css` 的单向兼容映射，并在 `atmosphere-tokens.css` 维护 `--ylf-paper-*` 纸艺令牌。
 - Nuxt UI 的 `--ui-*`、本地控件的 `--background / --primary / --card / --popover`，以及正文、产品标题、圆角均读取共享 token。映射在 `.dark` 和局部主题边界重新解析，避免弹层或嵌套主题使用旧值。
-- `AppBadge` 和 `AppSeparator` 显式导入 `@yunlefun/vue@0.4.2` 的 SFC，构建依赖 Sass；分隔线支持 `spectrum`，徽标保留状态文字与辅助图形。
+- `AppBadge` 和 `AppSeparator` 显式导入 `@yunlefun/vue@0.9.0` 的 SFC，构建依赖 Sass；分隔线支持 `spectrum`，徽标保留状态文字与辅助图形。
 - `AppButton`、卡片、选择器和开关保留现有行为封装，通过同一套主题和 `tone` 约定接入；颜色类型从共享 Vue 包导入。
 - 本地 Reka 抽屉、Dialog、确认弹窗、滚动弹窗、通知、下拉菜单、Popover、Select 和两种导航浮层通过 `app/components/ui/surface.ts` 共用 Design 面板与遮罩样式。面板边框使用 `--ylf-c-border`，输入边框保留 `--ylf-c-border-strong`；基础层为未指定颜色的边框提供默认值，避免 Tailwind 的 `currentColor` 变成文字色描边。业务页面无需重复补边框色。
 - 主操作采用共享纯色和配套前景，装饰色收敛到六色板。旧 `--ylf-dopa-violet` 名称暂作珊瑚橙文字色别名，避免继续维护独立的紫色主题。

@@ -331,31 +331,48 @@ function leaveFocus(event: FocusEvent) {
 .cloud-train__fg-deep {
   fill: color-mix(in srgb, var(--cloud-deep) 88%, var(--cloud-sky-horizon));
 }
+/* 车厢铭牌做成带齿孔的纸质车票牌，与纸雕车厢及会员通行证呼应。 */
 .cloud-train__plate {
   position: absolute;
   z-index: 2;
-  inset-inline: 5%;
-  top: 66%;
+  inset-inline: 10%;
+  top: 68%;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.22em;
+  gap: 0.25em;
+  padding: 0.14rem 0.45rem;
+  border: 1px solid color-mix(in srgb, #8c6e46 38%, transparent);
+  border-radius: 0.25rem;
   transform: translateY(-50%);
-  color: #fff6da;
+  background: #fbf4e2;
+  color: #1d3548;
   font-family: var(--ylf-font-body);
-  font-size: 0.8125rem;
-  font-weight: 550;
-  line-height: 1.1;
-  text-shadow:
-    0 1px 2px #203e4d,
-    0 0 3px #203e4d;
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.15;
+  transition:
+    background-color var(--ylf-duration-fast) var(--ylf-ease-standard),
+    transform var(--ylf-duration-fast) var(--ylf-ease-standard);
+  -webkit-mask-image:
+    radial-gradient(circle at 0 50%, transparent 2.5px, #000 3px),
+    radial-gradient(circle at 100% 50%, transparent 2.5px, #000 3px);
+  mask-image:
+    radial-gradient(circle at 0 50%, transparent 2.5px, #000 3px),
+    radial-gradient(circle at 100% 50%, transparent 2.5px, #000 3px);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+.dark .cloud-train__plate,
+:root[data-sky-phase='night'] .cloud-train__plate {
+  background: #e8dec6;
 }
 .cloud-train__plate .cloud-train__badge {
-  --app-icon-size: 1em;
+  --app-icon-size: 1.05em;
   font-size: inherit;
   box-shadow: none;
   border-radius: 2px;
-  background: #eee4cf;
+  background: transparent;
   text-shadow: none;
 }
 .cloud-train__plate .cloud-train__badge::after {
@@ -367,10 +384,12 @@ function leaveFocus(event: FocusEvent) {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.cloud-train__carriage:is(:hover, :focus-visible) .cloud-train__plate {
+  background: #ffffff;
+  transform: translateY(calc(-50% - 1.5px));
+}
 .cloud-train__carriage:is(:hover, :focus-visible) .cloud-train__name {
-  color: white;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  color: #0b4a7a;
 }
 .cloud-train :is(button, a):focus-visible {
   outline: 2px solid currentColor;

@@ -273,7 +273,7 @@ onBeforeUnmount(() => {
       <span class="home-cta__cloud-target" aria-hidden="true" />
       <YlfCloud
         :shape="cloud.shape"
-        face
+        :face="false"
         class="home-cta__cloud-art"
         :class="{ 'ylf-squish': squished === cloud.name, 'is-squished': squished === cloud.name }"
         @animationend="squished = null"
@@ -470,11 +470,11 @@ onBeforeUnmount(() => {
 
 .home-cta__cloud-art {
   transform-origin: 50% 85%;
-  filter: drop-shadow(0 10px 12px rgb(30 80 150 / 22%));
+  filter: drop-shadow(-3px 6px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 28%, transparent));
 }
 
 .dark .home-cta__cloud-art {
-  filter: drop-shadow(0 10px 12px rgb(30 15 60 / 40%));
+  filter: drop-shadow(-3px 6px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 48%, transparent));
 }
 
 .home-cta__cloud-art :deep(.ylf-cloud__eye) {

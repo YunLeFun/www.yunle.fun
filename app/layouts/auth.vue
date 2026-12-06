@@ -80,18 +80,24 @@ function trackFocus(event: FocusEvent) {
 
 <style scoped>
 .ylf-auth-shell {
-  background:
+  background-image:
+    var(--ylf-paper-grain),
     radial-gradient(
       ellipse 42rem 28rem at 75% 0%,
-      color-mix(in srgb, var(--ylf-c-brand) 9%, transparent),
+      color-mix(in srgb, var(--cloud-sky-horizon) 28%, transparent),
       transparent 70%
-    ),
-    var(--ylf-c-bg-soft);
+    );
+  background-color: var(--ylf-c-bg-soft);
+  background-repeat: repeat, no-repeat;
+  background-size:
+    64px 64px,
+    100% 100%;
 }
 
 .ylf-auth-cloud {
   position: absolute;
-  opacity: 0.55;
+  opacity: 0.6;
+  filter: drop-shadow(-3px 5px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 20%, transparent));
 }
 
 .ylf-auth-cloud--near {
@@ -104,13 +110,13 @@ function trackFocus(event: FocusEvent) {
   right: calc(50% - 31rem);
   bottom: 10%;
   width: 17rem;
-  opacity: 0.35;
+  opacity: 0.42;
 }
 
 .ylf-auth-mascot {
   width: 3rem;
   flex: none;
-  filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--ylf-c-brand) 16%, transparent));
+  filter: drop-shadow(-2px 3px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 24%, transparent));
 }
 
 .ylf-auth-back {
@@ -124,7 +130,7 @@ function trackFocus(event: FocusEvent) {
 }
 
 .ylf-auth-card {
-  box-shadow: 0 18px 48px -32px color-mix(in srgb, var(--ylf-c-brand) 30%, transparent);
+  box-shadow: var(--ylf-paper-card-shadow);
   overflow-anchor: none;
 }
 

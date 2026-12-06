@@ -30,8 +30,16 @@ defineProps<{
   min-height: 12.75rem;
   overflow: hidden;
   padding: 1.875rem;
+  border: 1px solid var(--ui-border-muted);
   border-radius: var(--ylf-radius-xl);
-  background: var(--ylf-c-sky);
+  background-image:
+    var(--ylf-paper-grain),
+    linear-gradient(155deg, color-mix(in srgb, var(--cloud-sky-horizon) 18%, var(--ylf-c-sky)), var(--ylf-c-sky));
+  background-repeat: repeat, no-repeat;
+  background-size:
+    64px 64px,
+    100% 100%;
+  box-shadow: var(--ylf-paper-card-shadow);
 }
 .settings-header__copy {
   position: relative;

@@ -43,7 +43,7 @@ function toggle() {
         </span>
       </div>
 
-      <YlfCuteCloud shape="round" face :mood="lit ? 'happy' : 'calm'" class="studio__cloud studio__cloud--front" />
+      <YlfCuteCloud shape="round" :face="false" class="studio__cloud studio__cloud--front" />
       <span class="studio__sparkle" />
     </div>
   </IllustrationFrame>

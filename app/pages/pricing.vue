@@ -301,11 +301,11 @@ onBeforeUnmount(() => {
             class="ylf-plan ylf-press relative flex flex-col"
             :class="{ 'ylf-plan--best': plan.highlight }"
           >
-            <!-- 晴空小窗：月付是清晨薄云，年付是正午晴空 -->
+            <!-- 晴空小窗：月付是晨光薄云，年付是晴空正午 -->
             <div class="ylf-plan__sky" :class="plan.highlight ? 'ylf-plan__sky--noon' : 'ylf-plan__sky--dawn'" aria-hidden="true">
               <span v-if="plan.highlight" class="ylf-plan__sun" />
-              <YlfCuteCloud shape="long" class="ylf-plan__cloud ylf-plan__cloud--a" />
-              <YlfCuteCloud :shape="plan.highlight ? 'round' : 'small'" :face="plan.highlight" class="ylf-plan__cloud ylf-plan__cloud--b" />
+              <YlfCuteCloud shape="long" :face="false" class="ylf-plan__cloud ylf-plan__cloud--a" />
+              <YlfCuteCloud :shape="plan.highlight ? 'round' : 'small'" :face="false" class="ylf-plan__cloud ylf-plan__cloud--b" />
             </div>
 
             <span
@@ -545,58 +545,60 @@ onBeforeUnmount(() => {
   scroll-margin-top: 5.5rem;
 }
 
-/* ---------------- 方案卡 ---------------- */
+/* ---------------- 方案卡：统一卡纸材质 ---------------- */
 .ylf-plan {
   overflow: hidden;
-  border-radius: var(--ylf-radius-xl);
+  border-radius: var(--ylf-radius-lg);
   background: var(--ylf-surface);
   border: 1px solid var(--ui-border-muted);
-  box-shadow: 0 18px 40px -28px color-mix(in srgb, #0b82c4 50%, transparent);
+  box-shadow: var(--ylf-paper-card-shadow);
   transition:
     translate 360ms var(--ylf-ease-spring),
     box-shadow 240ms ease,
+    border-color 240ms ease,
     scale var(--ylf-duration-slow) var(--ylf-ease-spring);
 }
 
 .ylf-plan:hover {
-  translate: 0 -4px;
-  box-shadow: 0 28px 52px -28px color-mix(in srgb, #0b82c4 60%, transparent);
+  translate: 0 -3px;
+  box-shadow: var(--ylf-paper-card-shadow-hover);
 }
 
-/* 推荐方案：品牌渐变描边 */
+/* 推荐方案：晴空主色描边 */
 .ylf-plan--best {
   border: 1.5px solid transparent;
   background:
     linear-gradient(var(--ylf-surface), var(--ylf-surface)) padding-box,
     var(--ylf-gradient-brand) border-box;
-  box-shadow: 0 26px 54px -26px color-mix(in srgb, #0b82c4 62%, transparent);
+  box-shadow: var(--ylf-paper-card-shadow-hover);
 }
 
 .ylf-plan__sky {
   position: relative;
   height: 6.5rem;
   overflow: hidden;
+  background-repeat: repeat, no-repeat;
+  background-size:
+    64px 64px,
+    100% 100%;
 }
 
 .ylf-plan__sky--dawn {
-  background: linear-gradient(
-    180deg,
-    #cfe6ff 0%,
-    #f3e8ff 70%,
-    color-mix(in srgb, #ffe4e6 70%, var(--ylf-surface)) 100%
-  );
+  background-image:
+    var(--ylf-paper-grain),
+    linear-gradient(180deg, #cfe7fb 0%, #eef7ff 68%, color-mix(in srgb, #fff3e0 72%, var(--ylf-surface)) 100%);
 }
 
 .ylf-plan__sky--noon {
-  background: linear-gradient(180deg, #3b9cf0 0%, #6ec3f7 55%, #bfe6ff 100%);
+  background-image: var(--ylf-paper-grain), linear-gradient(180deg, #2f82e0 0%, #7cc5f8 68%, #dff1fe 100%);
 }
 
 .dark .ylf-plan__sky--dawn {
-  background: linear-gradient(180deg, #27325f 0%, #4b3a74 70%, #5b3b66 100%);
+  background-image: var(--ylf-paper-grain), linear-gradient(180deg, #2a3c66 0%, #4a5d8a 68%, #7a7d9e 100%);
 }
 
 .dark .ylf-plan__sky--noon {
-  background: linear-gradient(180deg, #1e3a8a 0%, #4f46e5 60%, #c26a9a 100%);
+  background-image: var(--ylf-paper-grain), linear-gradient(180deg, #1e4a8a 0%, #2d75b8 68%, #68a8d8 100%);
 }
 
 /* 底部淡出到卡面，图标贴片压在交界处 */
@@ -624,6 +626,7 @@ onBeforeUnmount(() => {
 
 .ylf-plan__cloud {
   position: absolute;
+  filter: drop-shadow(-2px 4px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 28%, transparent));
   transition: translate 900ms var(--ylf-ease-spring);
 }
 
@@ -663,7 +666,7 @@ onBeforeUnmount(() => {
 }
 
 .ylf-plan__icon {
-  box-shadow: 0 10px 24px -14px color-mix(in srgb, #0b82c4 70%, transparent);
+  box-shadow: var(--ylf-paper-card-shadow);
 }
 
 .ylf-plan__icon.ylf-icon-tile {
@@ -703,7 +706,7 @@ onBeforeUnmount(() => {
 .ylf-benefit {
   background: var(--ylf-surface);
   border: 1px solid var(--ui-border-muted);
-  box-shadow: 0 16px 36px -30px color-mix(in srgb, #386ebe 80%, transparent);
+  box-shadow: var(--ylf-paper-card-shadow);
   transition:
     translate 320ms var(--ylf-ease-spring),
     box-shadow 220ms ease,
@@ -723,8 +726,8 @@ onBeforeUnmount(() => {
 
 .ylf-benefit:hover {
   translate: 0 -3px;
-  border-color: color-mix(in srgb, var(--tile) 32%, var(--ui-border-muted));
-  box-shadow: 0 22px 44px -26px color-mix(in srgb, var(--tile) 50%, transparent);
+  border-color: color-mix(in srgb, var(--tile) 36%, var(--ui-border-muted));
+  box-shadow: var(--ylf-paper-card-shadow-hover);
 }
 
 .ylf-benefit:hover::before,
@@ -789,16 +792,16 @@ onBeforeUnmount(() => {
 }
 
 .ylf-coin-card {
-  background: color-mix(in srgb, var(--ylf-surface) 86%, transparent);
-  border: 1px solid color-mix(in srgb, var(--ui-border-muted) 80%, transparent);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: var(--ylf-surface);
+  border: 1px solid var(--ui-border-muted);
+  box-shadow: var(--ylf-paper-card-shadow);
 }
 
 .ylf-coin-plus {
   color: var(--ui-text-muted);
   background: var(--ylf-surface);
-  box-shadow: 0 6px 16px -10px color-mix(in srgb, #0b82c4 60%, transparent);
+  border: 1px solid var(--ui-border-muted);
+  box-shadow: var(--ylf-paper-card-shadow);
 }
 
 @media (prefers-reduced-motion: reduce) {

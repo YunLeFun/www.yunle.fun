@@ -201,7 +201,7 @@ function poke(cloud: HeroCloud, event: MouseEvent) {
         <YlfCuteCloud
           v-else
           :shape="cloud.shape"
-          :face="cloud.face"
+          :face="false"
           :mood="squished === cloud.name || hovered === cloud.name ? 'happy' : 'calm'"
           class="ylf-sky-hero__art"
           :class="{ 'ylf-squish': squished === cloud.name }"
@@ -248,7 +248,7 @@ function poke(cloud: HeroCloud, event: MouseEvent) {
 
 <style scoped>
 .ylf-sky-hero {
-  box-shadow: 0 28px 60px -30px color-mix(in srgb, #0b82c4 60%, transparent);
+  box-shadow: var(--ylf-paper-card-shadow);
   container-type: inline-size;
 }
 
@@ -327,7 +327,7 @@ function poke(cloud: HeroCloud, event: MouseEvent) {
 
 .ylf-sky-hero__art {
   transform-origin: 50% 85%;
-  filter: drop-shadow(0 8px 10px rgb(30 80 150 / 20%));
+  filter: drop-shadow(-3px 5px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 32%, transparent));
   transition: translate var(--ylf-duration-slow) var(--ylf-ease-spring);
 }
 
@@ -339,7 +339,7 @@ function poke(cloud: HeroCloud, event: MouseEvent) {
 }
 
 .dark .ylf-sky-hero__art {
-  filter: drop-shadow(0 8px 10px rgb(30 15 60 / 36%));
+  filter: drop-shadow(-3px 5px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 52%, transparent));
 }
 
 .ylf-sky-hero__drift:has(.ylf-sky-hero__target:hover) .ylf-sky-hero__art {
