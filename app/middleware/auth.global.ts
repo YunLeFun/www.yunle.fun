@@ -33,11 +33,15 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   if (restorationState() === 'pending') {
     // 预渲染公开页由 nuxt-auth-utils 在 app:suspense:resolve 后统一拉取一次 /api/_auth/session，
-    // 再由 HeaderAuthArea 接管会话恢复，避免阻断首屏水合及重复请求。
-    if (isPublicAuthRoute(to.path) && Boolean(nuxtApp.payload.prerenderedAt))
+    // 再由 HeaderAuthArea 接管会话恢复；预渲染受保护页（如 /wallet）首次水合由 session.client 异步恢复，
+    // 均不阻断首屏水合。
+    if (Boolean(nuxtApp.payload.prerenderedAt) && (isPublicAuthRoute(to.path) || nuxtApp.isHydrating))
       return
     await serverSession?.fetch()
   }
+
+  if (Boolean(nuxtApp.payload.prerenderedAt) && nuxtApp.isHydrating && !isPublicAuthRoute(to.path))
+    return
 
   const hasRestorableSession = restorationState() === 'restorable'
 

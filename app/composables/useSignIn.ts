@@ -1,6 +1,42 @@
 import { isTestAccountFeatureRestriction } from '~/utils/account-feature-restriction'
 import { FinanceHttpError } from '~/utils/yunle-finance-http'
 
+const CST_OFFSET_MS = 8 * 60 * 60 * 1000
+const SIGNIN_DATE_STORAGE_PREFIX = 'ylf:signin:date:'
+
+function todayCstDateKey(): string {
+  return new Date(Date.now() + CST_OFFSET_MS).toISOString().slice(0, 10)
+}
+
+function readSignInDateMemo(uid: string): string | null {
+  if (typeof localStorage === 'undefined')
+    return null
+  try {
+    return localStorage.getItem(`${SIGNIN_DATE_STORAGE_PREFIX}${uid}`)
+  }
+  catch {
+    return null
+  }
+}
+
+function writeSignInDateMemo(uid: string, dateKey: string): void {
+  if (typeof localStorage === 'undefined')
+    return
+  try {
+    localStorage.setItem(`${SIGNIN_DATE_STORAGE_PREFIX}${uid}`, dateKey)
+  }
+  catch {}
+}
+
+function clearSignInDateMemo(uid: string): void {
+  if (typeof localStorage === 'undefined')
+    return
+  try {
+    localStorage.removeItem(`${SIGNIN_DATE_STORAGE_PREFIX}${uid}`)
+  }
+  catch {}
+}
+
 function isSyntheticRestrictionError(err: unknown): boolean {
   return err instanceof FinanceHttpError
     && (err.code === 'synthetic_action_forbidden' || isTestAccountFeatureRestriction(err.data))
@@ -107,10 +143,20 @@ export function useSignIn() {
   const milestoneReward = computed(() => status.value?.milestoneReward ?? 10)
 
   /** 拉取今日签到态（只读） */
-  async function fetchStatus(): Promise<SignInStatus | null> {
-    const uid = user.value?.id
-    if (!uid || import.meta.server || restricted.value) {
+  async function fetchStatus(userId?: string): Promise<SignInStatus | null> {
+    const uid = userId ?? user.value?.id
+    if (!uid || import.meta.server || restrictedFor.value === uid) {
       return null
+    }
+    if (stateUserId.value !== uid) {
+      if (stateUserId.value !== null) {
+        status.value = null
+        history.value = []
+        historyVersion.value = 0
+        restrictedFor.value = null
+        autoClaimedFor.value = null
+      }
+      stateUserId.value = uid
     }
     const inflight = nuxtApp._signInStatusInflight as { userId: string, promise: Promise<SignInStatus | null> } | undefined
     if (inflight?.userId === uid)
@@ -123,16 +169,18 @@ export function useSignIn() {
           '/v1/account/signin/status',
           { method: 'GET', query: { restrictionResponse: 'v1' }, requiresAuth: true },
         )
-        if (user.value?.id !== uid || acceptRestriction(raw, uid))
+        if ((user.value?.id && user.value.id !== uid) || acceptRestriction(raw, uid))
           return null
         const result = raw as SignInStatus
         if (typeof result?.signedToday !== 'boolean')
           throw new Error('签到状态响应无效')
         status.value = result
+        if (result.signedToday && result.dateKey === todayCstDateKey())
+          writeSignInDateMemo(uid, result.dateKey)
         return status.value
       }
       catch (err) {
-        if (user.value?.id === uid && isSyntheticRestrictionError(err)) {
+        if ((!user.value?.id || user.value.id === uid) && isSyntheticRestrictionError(err)) {
           acceptRestriction({ ok: false, code: 'synthetic_action_forbidden' }, uid)
           return null
         }
@@ -156,10 +204,20 @@ export function useSignIn() {
   }
 
   /** 拉取签到历史（近一年，只读），供热力图日历 */
-  async function fetchHistory(): Promise<SignInDay[]> {
-    const uid = user.value?.id
-    if (!uid || import.meta.server || restricted.value) {
+  async function fetchHistory(userId?: string): Promise<SignInDay[]> {
+    const uid = userId ?? user.value?.id
+    if (!uid || import.meta.server || restrictedFor.value === uid) {
       return []
+    }
+    if (stateUserId.value !== uid) {
+      if (stateUserId.value !== null) {
+        status.value = null
+        history.value = []
+        historyVersion.value = 0
+        restrictedFor.value = null
+        autoClaimedFor.value = null
+      }
+      stateUserId.value = uid
     }
     const inflight = nuxtApp._signInHistoryInflight as { userId: string, promise: Promise<SignInDay[]> } | undefined
     if (inflight?.userId === uid)
@@ -172,7 +230,7 @@ export function useSignIn() {
           '/v1/account/signin/history',
           { method: 'GET', query: { restrictionResponse: 'v1' }, requiresAuth: true },
         )
-        if (user.value?.id !== uid || acceptRestriction(raw, uid))
+        if ((user.value?.id && user.value.id !== uid) || acceptRestriction(raw, uid))
           return []
         const result = raw as { days?: SignInDay[] }
         if (!Array.isArray(result?.days))
@@ -181,7 +239,7 @@ export function useSignIn() {
         return history.value
       }
       catch (err) {
-        if (user.value?.id === uid && isSyntheticRestrictionError(err)) {
+        if ((!user.value?.id || user.value.id === uid) && isSyntheticRestrictionError(err)) {
           acceptRestriction({ ok: false, code: 'synthetic_action_forbidden' }, uid)
           return []
         }
@@ -217,8 +275,10 @@ export function useSignIn() {
         '/v1/account/signin',
         { method: 'POST', query: { restrictionResponse: 'v1' }, requiresAuth: true },
       )
-      if (user.value?.id !== uid || acceptRestriction(raw, uid))
+      if (user.value?.id !== uid || acceptRestriction(raw, uid)) {
+        clearSignInDateMemo(uid)
         return null
+      }
       const result = raw as SignInResult
       if (typeof result?.alreadySigned !== 'boolean' || !Number.isSafeInteger(result.reward))
         throw new Error('签到响应无效')
@@ -233,6 +293,8 @@ export function useSignIn() {
         weekLen: result.weekLen,
         milestoneReward: result.milestoneReward,
       }
+      if (result.dateKey)
+        writeSignInDateMemo(uid, result.dateKey)
       if (!result.alreadySigned) {
         historyVersion.value += 1
         await coin.refresh({ force: true })
@@ -240,6 +302,7 @@ export function useSignIn() {
       return result
     }
     catch (err) {
+      clearSignInDateMemo(uid)
       if (user.value?.id === uid && isSyntheticRestrictionError(err)) {
         acceptRestriction({ ok: false, code: 'synthetic_action_forbidden' }, uid)
         return null
@@ -268,6 +331,25 @@ export function useSignIn() {
       return null
     if (autoClaimedFor.value === uid)
       return null
+    const todayKey = todayCstDateKey()
+    if (status.value?.signedToday && (!status.value.dateKey || status.value.dateKey === todayKey)) {
+      autoClaimedFor.value = uid
+      return null
+    }
+    if (readSignInDateMemo(uid) === todayKey) {
+      autoClaimedFor.value = uid
+      return null
+    }
+    const inflightStatus = nuxtApp._signInStatusInflight as { userId: string, promise: Promise<SignInStatus | null> } | undefined
+    if (inflightStatus?.userId === uid) {
+      await inflightStatus.promise.catch(() => null)
+      if (user.value?.id !== uid)
+        return null
+      if (status.value?.signedToday && (!status.value.dateKey || status.value.dateKey === todayKey)) {
+        autoClaimedFor.value = uid
+        return null
+      }
+    }
     autoClaimedFor.value = uid // 先占位，避免并发重复领取
     try {
       return await signIn()

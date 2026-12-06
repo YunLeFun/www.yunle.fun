@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { OrderSummary, RewardHistoryItem } from '~/composables/useCoin'
 import type { CoinPackId, CoinTransaction } from '~/types/payment'
 import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 import { Button } from '@/components/ui/button'
@@ -14,9 +13,28 @@ useSeoMeta({
 })
 
 const { user } = useTcbAuth()
+const authReady = useState<boolean>('auth_ready', () => false)
+const isAuthPending = computed(() => !user.value && !authReady.value)
 const route = useRoute()
 const coin = useCoin()
 const recharge = useCoinRecharge()
+const {
+  transactions,
+  txLoading,
+  hasMore,
+  loadTransactions,
+  rewards,
+  rewardLoading,
+  rewardRestricted,
+  rewardError,
+  rewardHasMore,
+  loadRewards,
+  orders,
+  orderLoading,
+  orderHasMore,
+  loadOrders,
+  loadInitialWallet,
+} = useWalletData()
 
 type WalletAsset = 'coin' | 'ai-points'
 const activeAsset = computed<WalletAsset>({
@@ -84,12 +102,6 @@ function handleCustomRecharge() {
   showModal.value = true
 }
 
-// 流水
-const transactions = ref<CoinTransaction[]>([])
-const txLoading = ref(false)
-const nextSkip = ref<number | null>(0)
-const hasMore = computed(() => nextSkip.value !== null)
-
 function transactionTitle(tx: CoinTransaction): string {
   const source = tx.meta?.source
   if (source === 'ai_point_exchange')
@@ -100,95 +112,6 @@ function transactionTitle(tx: CoinTransaction): string {
   if (source === 'admin_reward_correction' && rewardName)
     return `${rewardName}纠正`
   return COIN_TX_TYPE_NAMES[tx.type]
-}
-
-async function loadTransactions(reset = false) {
-  if (txLoading.value)
-    return
-  if (reset) {
-    transactions.value = []
-    nextSkip.value = 0
-  }
-  if (nextSkip.value === null)
-    return
-  txLoading.value = true
-  try {
-    const { items, nextSkip: ns } = await coin.listTransactions({ skip: nextSkip.value, limit: 20 })
-    transactions.value.push(...items)
-    nextSkip.value = ns
-  }
-  finally {
-    txLoading.value = false
-  }
-}
-
-// 奖励历史（云币 + 会员统一来源）
-const rewards = ref<RewardHistoryItem[]>([])
-const rewardLoading = ref(false)
-const rewardRestricted = shallowRef(false)
-const rewardError = shallowRef('')
-const rewardNextSkip = ref<number | null>(0)
-const rewardHasMore = computed(() => rewardNextSkip.value !== null)
-
-async function loadRewards(reset = false) {
-  if (rewardLoading.value)
-    return
-  if (reset) {
-    rewards.value = []
-    rewardNextSkip.value = 0
-    rewardRestricted.value = false
-  }
-  if (rewardNextSkip.value === null)
-    return
-  rewardLoading.value = true
-  rewardError.value = ''
-  const requestedUserId = user.value?.id
-  try {
-    const { items, nextSkip, restricted } = await coin.listRewardHistory({ skip: rewardNextSkip.value, limit: 20 })
-    if (user.value?.id !== requestedUserId)
-      return
-    rewardRestricted.value = restricted === true
-    rewards.value.push(...items)
-    rewardNextSkip.value = nextSkip
-  }
-  catch {
-    if (user.value?.id === requestedUserId)
-      rewardError.value = '奖励历史暂时无法加载，请稍后重试。'
-  }
-  finally {
-    rewardLoading.value = false
-  }
-}
-
-// 订单历史
-const orders = ref<OrderSummary[]>([])
-const orderLoading = ref(false)
-const orderNextSkip = ref<number | null>(0)
-const orderHasMore = computed(() => orderNextSkip.value !== null)
-
-async function loadOrders(reset = false) {
-  if (orderLoading.value)
-    return
-  if (reset) {
-    orders.value = []
-    orderNextSkip.value = 0
-  }
-  if (orderNextSkip.value === null)
-    return
-  orderLoading.value = true
-  try {
-    const { items, nextSkip } = await coin.listOrders({ skip: orderNextSkip.value, limit: 10 })
-    orders.value.push(...items)
-    orderNextSkip.value = nextSkip
-  }
-  catch (err) {
-    // 后端 listOrders 暂不可用时优雅降级为空，不拖垮整页
-    console.warn('[wallet] listOrders failed:', err)
-    orderNextSkip.value = null
-  }
-  finally {
-    orderLoading.value = false
-  }
 }
 
 const ORDER_STATUS: Record<string, { label: string, color: 'warning' | 'success' | 'neutral' | 'error' }> = {
@@ -274,33 +197,27 @@ const memberMeter = computed(() => {
 const memberExpiringSoon = computed(() => memberDaysLeft.value != null && memberDaysLeft.value <= 7)
 
 let isMounted = true
+let stopUserWatch: (() => void) | undefined
 onBeforeUnmount(() => {
   isMounted = false
+  stopUserWatch?.()
 })
 
-onMounted(async () => {
-  const requestedUserId = user.value?.id
-  if (requestedUserId) {
-    // 并行发起对账与首屏读取，避免对账接口阻塞余额和明细首屏渲染；
-    // 若对账确有补发入账，等待首屏批次结束后回刷余额、流水和订单。
-    const initialLoad = Promise.all([
-      coin.refresh(),
-      loadTransactions(true),
-      loadOrders(true),
-      loadRewards(true),
-    ])
-    void coin.reconcileOrders()
-      .then(async ({ paid }) => {
-        if (paid > 0 && isMounted && user.value?.id === requestedUserId) {
-          useAppToast().add({ title: '已为你补发到账', description: `${paid} 笔支付已确认入账`, color: 'success' })
-          await initialLoad
-          if (isMounted && user.value?.id === requestedUserId)
-            await Promise.all([coin.refresh({ force: true }), loadTransactions(true), loadOrders(true)])
-        }
+onMounted(() => {
+  stopUserWatch = watch(
+    () => user.value?.id,
+    (uid) => {
+      if (!uid)
+        return
+      void loadInitialWallet(uid, {
+        onPaidReconcile: (paid) => {
+          if (isMounted && user.value?.id === uid)
+            useAppToast().add({ title: '已为你补发到账', description: `${paid} 笔支付已确认入账`, color: 'success' })
+        },
       })
-      .catch(() => {})
-    await initialLoad
-  }
+    },
+    { immediate: true },
+  )
   // H5 跳转回来后恢复充值结果
   const resumed = recharge.resumePending()
   if (resumed)
@@ -312,7 +229,7 @@ onMounted(async () => {
   <AppContainer class="py-8 sm:py-10 space-y-8">
     <SubpageHero
       title="我的钱包"
-      :description="activeAsset === 'coin' ? '管理你的云币余额、充值与消费记录' : '管理 AI 点数，用云币为创作补充能量'"
+      :description="!isAuthPending && activeAsset === 'ai-points' ? '管理 AI 点数，用云币为创作补充能量' : '管理你的云币余额、充值与消费记录'"
     />
 
     <ToggleGroup
@@ -333,9 +250,19 @@ onMounted(async () => {
       </ToggleGroupItem>
     </ToggleGroup>
 
+    <!-- 认证恢复中的骨架壳（与预渲染静态 HTML 对齐，零闪屏、零布局偏移） -->
+    <div v-if="isAuthPending" class="space-y-8" aria-busy="true" aria-label="正在加载钱包" data-testid="wallet-auth-skeleton">
+      <div class="ylf-shimmer h-11 w-full max-w-sm rounded-xl" />
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="ylf-shimmer h-40 rounded-2xl" />
+        <div class="ylf-shimmer h-40 rounded-2xl" />
+      </div>
+      <div class="ylf-shimmer h-48 rounded-2xl" />
+    </div>
+
     <!-- 未登录 -->
     <div
-      v-if="!user"
+      v-else-if="!user"
       class="ylf-empty-state ylf-rise rounded-2xl px-6 py-12 text-center space-y-4"
       style="--i: 1"
     >

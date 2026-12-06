@@ -12,12 +12,13 @@ const STATIC_PRECONNECT_LINKS = [
   ...(PRECONNECT_API_ORIGIN.startsWith('https://') ? [{ key: 'preconnect-api', rel: 'preconnect' as const, href: PRECONNECT_API_ORIGIN, crossorigin: '' as const }] : []),
   ...(PRECONNECT_AUTH_ORIGIN.startsWith('https://') ? [{ key: 'preconnect-auth', rel: 'preconnect' as const, href: PRECONNECT_AUTH_ORIGIN, crossorigin: '' as const }] : []),
 ]
+const COOKIE_SESSION_ENABLED = process.env.NUXT_PUBLIC_COOKIE_SESSION !== 'false'
+const PROTECTED_BOOTSTRAP_SCRIPT = `(()=>{try{var p=location.pathname.replace(/\\/+$/,'')||'/';if(['/wallet','/profile','/clouds','/settings','/account-status','/feed','/apps','/apps/new'].some(function(r){return p===r||(r!=='/apps'&&p.indexOf(r+'/')===0)})){window.__YLF_BOOTSTRAP_PROMISE__=fetch('/api/session/bootstrap',{method:'POST',credentials:'same-origin'}).then(function(r){return r.status===200?r.json():null}).catch(function(){return null})}}catch(e){}})()`
 const DEFAULT_CLOUDBASE_STORAGE_PUBLIC_ORIGIN
   = 'https://7975-yunlefun-8g7ybcxc7345c490-1325586649.tcb.qcloud.la'
 const EDGEONE_ACCOUNT_CLIENT_SHELL_ROUTES = [
   '/profile',
   '/clouds',
-  '/wallet',
   '/settings',
   '/account-status',
   '/feed',
@@ -68,6 +69,7 @@ export default defineNuxtConfig({
   app: {
     head: {
       link: STATIC_PRECONNECT_LINKS,
+      script: COOKIE_SESSION_ENABLED ? [{ innerHTML: PROTECTED_BOOTSTRAP_SCRIPT }] : [],
     },
   },
 
@@ -133,7 +135,7 @@ export default defineNuxtConfig({
       cloudbaseRegion: process.env.NUXT_PUBLIC_CLOUDBASE_REGION || 'ap-shanghai',
       cloudbaseAccessKey: process.env.NUXT_PUBLIC_CLOUDBASE_ACCESS_KEY || '',
       // 双层会话总开关：默认 true，将刷新令牌封进 httpOnly cookie（SSR/重刷恢复会话）。
-      cookieSession: process.env.NUXT_PUBLIC_COOKIE_SESSION !== 'false',
+      cookieSession: COOKIE_SESSION_ENABLED,
       cookieSessionMemory: process.env.NUXT_PUBLIC_COOKIE_SESSION_MEMORY === 'true',
       enableWechatCheckoutRouting: process.env.NUXT_PUBLIC_ENABLE_WECHAT_CHECKOUT_ROUTING === 'true',
       enableH5Pay: process.env.NUXT_PUBLIC_ENABLE_H5_PAY === 'true',
@@ -200,6 +202,8 @@ export default defineNuxtConfig({
     // 固定账号 / 数据页：预渲染 client-only 壳，确保 EdgeOne 输出客户端入口脚本。
     // CloudBase 登录态只在客户端恢复；静态壳不包含用户数据，可以安全复用。
     ...EDGEONE_ACCOUNT_CLIENT_SHELL_RULES,
+    // 钱包页预渲染完整静态壳（不含用户数据），首帧零等待呈现页头与骨架，会话在挂载后恢复。
+    '/wallet': { prerender: true },
     // 固定预渲染壳使用 URL fragment 携带领取 token：静态托管可直接服务，
     // 且 fragment 不会进入服务器访问日志或 Referer。
     '/claim': {
@@ -282,7 +286,7 @@ export default defineNuxtConfig({
     prerender: {
       // 显式列出内容页 + 关 crawlLinks（不爬 /apps、/wallet 等重的账号页），配合 build 脚本调高的 Node 堆避免预渲染 OOM。
       crawlLinks: false,
-      routes: ['/', '/pricing', '/blog', '/blog/yunle-fun', '/changelog', '/developer', '/explore', '/download', '/docs/getting-started', '/docs/getting-started/account', '/docs/getting-started/usage', '/docs/privacy-policy', '/docs/terms-of-service', '/docs/contact', '/docs/sitemap', '/login', '/signup', '/link', '/claim', '/auth/sso', '/auth/app', '/auth/cook-account', '/auth/github', '/auth/callback', ...EDGEONE_ACCOUNT_CLIENT_SHELL_ROUTES],
+      routes: ['/', '/pricing', '/blog', '/blog/yunle-fun', '/changelog', '/developer', '/explore', '/download', '/docs/getting-started', '/docs/getting-started/account', '/docs/getting-started/usage', '/docs/privacy-policy', '/docs/terms-of-service', '/docs/contact', '/docs/sitemap', '/login', '/signup', '/link', '/claim', '/auth/sso', '/auth/app', '/auth/cook-account', '/auth/github', '/auth/callback', '/wallet', ...EDGEONE_ACCOUNT_CLIENT_SHELL_ROUTES],
       failOnError: false,
     },
   },
@@ -335,6 +339,26 @@ export default defineNuxtConfig({
             name: 'app-common',
             tags: ['$initial'] as ['$initial'],
             priority: 20,
+          },
+          {
+            name: 'reka-ui',
+            test: /node_modules\/reka-ui\//,
+            priority: 15,
+          },
+          {
+            name: 'lucide-icons',
+            test: /node_modules\/@lucide\/vue\//,
+            priority: 14,
+          },
+          {
+            name: 'yunlefun-kit',
+            test: /node_modules\/@yunlefun\//,
+            priority: 13,
+          },
+          {
+            name: 'ui-primitives',
+            test: /\/app\/components\/ui\//,
+            priority: 12,
           },
         ],
       }

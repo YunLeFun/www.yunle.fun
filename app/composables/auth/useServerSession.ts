@@ -12,6 +12,13 @@ const SESSION_SYNC_TIMEOUT_MS = 5_000
 // 须高于 bootstrap 服务端 4s 上游刷新超时，避免上游已轮换 refreshToken 但客户端提前 abort 丢掉新 Set-Cookie。
 const SESSION_BOOTSTRAP_TIMEOUT_MS = 8_000
 
+interface BootstrapPayload {
+  accessToken?: string
+  expiresAt?: number
+  user?: { uid?: string, name?: string }
+  loggedInAt?: number
+}
+
 function withSessionTimeout<T>(
   label: string,
   request: (options: { signal: AbortSignal, timeout: number }) => Promise<T>,
@@ -126,13 +133,29 @@ export function useServerSession() {
     const run = (async () => {
       const startEpoch = getSessionEpoch()
       try {
-        const res = await withSessionTimeout('/api/session/bootstrap', opts =>
-          $fetch<{
-            accessToken?: string
-            expiresAt?: number
-            user?: { uid?: string, name?: string }
-            loggedInAt?: number
-          }>('/api/session/bootstrap', { method: 'POST', ...opts }), SESSION_BOOTSTRAP_TIMEOUT_MS)
+        const win = typeof window !== 'undefined'
+          ? window as Window & { __YLF_BOOTSTRAP_PROMISE__?: Promise<BootstrapPayload | null> }
+          : undefined
+        const earlyPromise = win?.__YLF_BOOTSTRAP_PROMISE__
+        if (earlyPromise && win)
+          delete win.__YLF_BOOTSTRAP_PROMISE__
+
+        let earlyTimer: ReturnType<typeof setTimeout> | undefined
+        const res = earlyPromise
+          ? await Promise.race([
+              earlyPromise,
+              new Promise<never>((_, reject) => {
+                earlyTimer = setTimeout(
+                  () => reject(new Error(`[session] /api/session/bootstrap timed out after ${SESSION_BOOTSTRAP_TIMEOUT_MS}ms`)),
+                  SESSION_BOOTSTRAP_TIMEOUT_MS,
+                )
+              }),
+            ]).finally(() => {
+              if (earlyTimer !== undefined)
+                clearTimeout(earlyTimer)
+            })
+          : await withSessionTimeout('/api/session/bootstrap', opts =>
+              $fetch<BootstrapPayload>('/api/session/bootstrap', { method: 'POST', ...opts }), SESSION_BOOTSTRAP_TIMEOUT_MS)
         if (getSessionEpoch() !== startEpoch || !res?.accessToken)
           return false
         auth.setSession({

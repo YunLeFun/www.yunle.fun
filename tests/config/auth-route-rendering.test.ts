@@ -11,7 +11,6 @@ describe('edgeOne client route rendering', () => {
     const expectedRoutes = [
       '/profile',
       '/clouds',
-      '/wallet',
       '/settings',
       '/account-status',
       '/feed',
@@ -62,6 +61,15 @@ describe('edgeOne client route rendering', () => {
     expect(config.routeRules?.['/login']?.prerender).toBe(true)
     expect(config.routeRules?.['/login']?.ssr).not.toBe(false)
     expect(config.nitro?.prerender?.routes).toContain('/login')
+  })
+
+  it('serves the wallet shell as prerendered HTML', async () => {
+    const config = await loadNuxtConfig({ cwd: rootDir })
+
+    expect(config.ssr).toBe(true)
+    expect(config.routeRules?.['/wallet']?.prerender).toBe(true)
+    expect(config.routeRules?.['/wallet']?.ssr).not.toBe(false)
+    expect(config.nitro?.prerender?.routes).toContain('/wallet')
   })
 
   it('prerenders the fixed reward claim shell without exposing it to caches or crawlers', async () => {

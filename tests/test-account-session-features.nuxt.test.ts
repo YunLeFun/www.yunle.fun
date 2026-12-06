@@ -45,6 +45,8 @@ describe('test-account session feature restrictions', () => {
   beforeEach(() => {
     clearNuxtState()
     clearPublicProfileClientCache()
+    if (typeof localStorage !== 'undefined')
+      localStorage.clear()
     user.value = regularUser('user-1')
     h.callFunction.mockReset()
     h.refreshCoin.mockReset()
@@ -304,6 +306,20 @@ describe('test-account session feature restrictions', () => {
     expect(calendarStatusCalls).toHaveLength(1)
     expect(calendarHistoryCalls).toHaveLength(1)
     calendar.unmount()
+    wrapper.unmount()
+  })
+
+  it('skips POST /v1/account/signin in autoClaim when status.signedToday is already true for today', async () => {
+    const wrapper = await mountSuspended(Harness)
+    const todayKey = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    h.callFunction.mockResolvedValueOnce({
+      result: { ...signed, dateKey: todayKey, signedToday: true },
+    })
+
+    await signIn.fetchStatus()
+    expect(await signIn.autoClaim()).toBeNull()
+    const postCalls = h.callFunction.mock.calls.filter(([arg]) => arg.url?.endsWith('/v1/account/signin'))
+    expect(postCalls).toHaveLength(0)
     wrapper.unmount()
   })
 })

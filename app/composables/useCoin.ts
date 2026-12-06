@@ -63,6 +63,7 @@ export function useCoin() {
   const { user } = useTcbAuth()
 
   const account = useState<AccountSnapshot | null>('coin_account', () => null)
+  const accountOwner = useState<string | null>('coin_account_uid', () => null)
   const loading = ref(false)
   const error = ref<string | null>(null)
 
@@ -71,12 +72,13 @@ export function useCoin() {
   const isMember = computed(() => !!account.value?.membership.isActive)
 
   /** 拉取账户全貌（余额 + 会员） */
-  async function refresh(options: { throwOnError?: boolean, force?: boolean } = {}): Promise<AccountSnapshot | null> {
-    if (!user.value || import.meta.server) {
+  async function refresh(options: { throwOnError?: boolean, force?: boolean, userId?: string } = {}): Promise<AccountSnapshot | null> {
+    const requestedUserId = options.userId ?? user.value?.id
+    if (!requestedUserId || import.meta.server) {
       account.value = null
+      accountOwner.value = null
       return null
     }
-    const requestedUserId = user.value.id
     const inflight = nuxtApp._coinRefreshInflight as { userId: string, promise: Promise<AccountSnapshot | null> } | undefined
     if (!options.force && !options.throwOnError && inflight?.userId === requestedUserId)
       return inflight.promise
@@ -86,9 +88,10 @@ export function useCoin() {
       error.value = null
       try {
         const result = await callRest<AccountSnapshot>('/v1/account/me', { method: 'GET', requiresAuth: true })
-        if (user.value?.id !== requestedUserId)
+        if (user.value?.id && user.value.id !== requestedUserId)
           return null
         account.value = result
+        accountOwner.value = requestedUserId
         return account.value
       }
       catch (err) {
@@ -204,15 +207,22 @@ export function useCoin() {
     return result
   }
 
-  // 用户变化时自动刷新
+  // 用户变化时自动刷新（若已由同账号预取填充则跳过重复请求）
   watch(
     () => user.value?.id,
     (newId, oldId) => {
       if (newId !== oldId) {
-        if (newId)
-          refresh()
-        else
+        if (newId) {
+          if (accountOwner.value !== newId) {
+            account.value = null
+            accountOwner.value = null
+            refresh()
+          }
+        }
+        else {
           account.value = null
+          accountOwner.value = null
+        }
       }
     },
     { immediate: false },

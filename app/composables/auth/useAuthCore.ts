@@ -11,6 +11,7 @@ import {
   isTemporaryUsername,
   normalizeUsername,
 } from '~/utils/username'
+import { clearWalletCache } from '~/utils/wallet-cache'
 import { fetchOidcUserInfo, isPlaceholderAuthEmail } from '~/utils/yunle-oidc'
 import { getErrorMessage } from './types'
 import { useAuthAcquisition } from './useAcquisition'
@@ -62,6 +63,7 @@ export function useTcbAuthCore() {
     user.value = null
     error.value = null
     clearAccountAccess()
+    clearWalletCache()
   }
 
   const fetchUser = async () => {

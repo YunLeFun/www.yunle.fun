@@ -1,17 +1,16 @@
 <script setup lang="ts">
-import type { SignInStatus } from '~/composables/useSignIn'
 import type { CloudAchievementEvent } from '~/types/cloud-achievements'
 
 const { refresh, record, restricted } = useCloudAchievements()
-const signin = useState<SignInStatus | null>('signin_status', () => null)
+const historyVersion = useState<number>('signin_history_version', () => 0)
 const user = useState<{ id?: string } | null>('auth_user', () => null)
 onUserSession(() => refresh())
 watch(() => user.value?.id, (id, previous) => {
   if (id && previous)
     void refresh()
 })
-watch(() => signin.value?.signedToday ? signin.value.dateKey : null, (date) => {
-  if (date)
+watch(historyVersion, (version, previous) => {
+  if (version > previous)
     void refresh()
 })
 

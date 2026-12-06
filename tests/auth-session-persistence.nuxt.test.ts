@@ -572,4 +572,27 @@ describe('auth session persistence & dual-layer synchronization', () => {
     expect(h.upsertMyProfile).not.toHaveBeenCalled()
     expect(core.needsOnboarding.value).toBe(false)
   })
+
+  it('consumes and deletes window.__YLF_BOOTSTRAP_PROMISE__ without a duplicate /api/session/bootstrap fetch', async () => {
+    const win = window as Window & { __YLF_BOOTSTRAP_PROMISE__?: Promise<Record<string, unknown> | null> }
+    win.__YLF_BOOTSTRAP_PROMISE__ = Promise.resolve({
+      accessToken: 'access-early',
+      expiresAt: Date.now() + 3600_000,
+      user: { uid: 'uid-early', name: 'Early' },
+      loggedInAt: 1700000000000,
+    })
+
+    const { bootstrapFromCookie } = useServerSession()
+    const ok = await bootstrapFromCookie()
+
+    expect(ok).toBe(true)
+    expect(h.onBootstrap).not.toHaveBeenCalled()
+    expect(win.__YLF_BOOTSTRAP_PROMISE__).toBeUndefined()
+    expect(h.auth.setSession).toHaveBeenCalledWith(expect.objectContaining({
+      accessToken: 'access-early',
+      refreshToken: '',
+      userId: 'uid-early',
+    }))
+    expect(sessionState.value?.user).toEqual({ uid: 'uid-early', name: 'Early' })
+  })
 })

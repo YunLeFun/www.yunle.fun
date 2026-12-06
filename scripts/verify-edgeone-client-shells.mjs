@@ -23,7 +23,7 @@ const clientShellRoutes = Object.entries(routeRules)
 if (clientShellRoutes.length === 0)
   throw new Error('No prerendered client-only routes were found in Nuxt routeRules')
 
-const verifiedRoutes = ['/login', ...clientShellRoutes]
+const verifiedRoutes = ['/login', '/wallet', ...clientShellRoutes]
 let selectedOutputRoot = ''
 
 for (const outputRoot of outputRoots) {
@@ -54,6 +54,8 @@ for (const route of verifiedRoutes) {
       failures.push(`${route}: missing /_nuxt/ module entry in ${outputPath}`)
     if (route === '/login' && !/data-testid=["']oidc-login-entry["']/i.test(html))
       failures.push(`${route}: missing prerendered OIDC login entry in ${outputPath}`)
+    if (route === '/wallet' && !html.includes('我的钱包'))
+      failures.push(`${route}: missing prerendered wallet heading in ${outputPath}`)
   }
   catch (error) {
     failures.push(`${route}: ${error instanceof Error ? error.message : String(error)}`)

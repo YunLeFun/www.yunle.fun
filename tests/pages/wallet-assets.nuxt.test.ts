@@ -3,6 +3,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
+import { clearNuxtState, useNuxtApp, useState } from '#app'
 import WalletPage from '../../app/pages/wallet.vue'
 
 const h = vi.hoisted(() => ({
@@ -15,8 +16,10 @@ const h = vi.hoisted(() => ({
   toastAdd: vi.fn(),
 }))
 
+const authUser = ref<{ id: string } | null>({ id: 'user-1' })
+
 mockNuxtImport('navigateTo', () => h.navigateTo)
-mockNuxtImport('useTcbAuth', () => () => ({ user: ref({ id: 'user-1' }) }))
+mockNuxtImport('useTcbAuth', () => () => ({ user: authUser }))
 mockNuxtImport('useAppToast', () => () => ({ add: h.toastAdd }))
 mockNuxtImport('useCoin', () => () => ({
   balance: ref(0),
@@ -44,6 +47,20 @@ mockNuxtImport('useCoinRecharge', () => () => ({
 
 describe('wallet asset navigation', () => {
   beforeEach(() => {
+    clearNuxtState()
+    useState<unknown[]>('wallet_transactions', () => []).value = []
+    useState<unknown[]>('wallet_orders', () => []).value = []
+    useState<unknown[]>('wallet_rewards', () => []).value = []
+    useState<unknown[]>('signin_history', () => []).value = []
+    useState<number>('signin_history_version', () => 0).value = 0
+    useState<string | null>('wallet_owner_uid', () => null).value = null
+    useState<string | null>('wallet_prev_auth_uid', () => null).value = null
+    useState<string | null>('wallet_loaded_uid', () => null).value = null
+    useState<boolean>('auth_ready', () => false).value = false
+    if (typeof sessionStorage !== 'undefined')
+      sessionStorage.clear()
+    ;(useNuxtApp() as Record<string, unknown>)._walletInitialLoadInflight = undefined
+    authUser.value = { id: 'user-1' }
     h.navigateTo.mockReset()
     h.rewardHistory.mockReset().mockResolvedValue({ items: [], nextSkip: null })
     h.listOrders.mockReset().mockResolvedValue({ items: [], nextSkip: null })
@@ -122,6 +139,7 @@ describe('wallet asset navigation', () => {
     await wrapper.get('[data-testid="wallet-asset-coin"]').trigger('click')
     await flushPromises()
     expect(h.navigateTo).toHaveBeenCalledWith({ path: '/wallet', query: {} }, { replace: true })
+    wrapper.unmount()
   })
 
   it('gives the custom coin input stable id, name, and label associations', async () => {
@@ -158,6 +176,26 @@ describe('wallet asset navigation', () => {
     expect(h.listTransactions).toHaveBeenCalledTimes(2)
     expect(h.listOrders).toHaveBeenCalledTimes(2)
     expect(h.rewardHistory).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('shows the wallet skeleton while auth is pending and loads wallet data once user arrives', async () => {
+    authUser.value = null
+    useState<boolean>('auth_ready').value = false
+
+    const wrapper = await mountSuspended(WalletPage, { route: '/wallet' })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="wallet-auth-skeleton"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('去登录')
+    expect(h.refreshCoin).not.toHaveBeenCalled()
+
+    authUser.value = { id: 'user-1' }
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="wallet-auth-skeleton"]').exists()).toBe(false)
+    expect(h.refreshCoin).toHaveBeenCalledTimes(1)
+    expect(h.listTransactions).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 })
