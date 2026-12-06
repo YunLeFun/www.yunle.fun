@@ -11,7 +11,7 @@ const requestLanes = new WeakMap<object, { tail: Promise<unknown> }>()
  */
 export function useCloudAchievements() {
   const nuxtApp = useNuxtApp()
-  const callFinance = useYunleFinance()
+  const callRest = useYunleRest()
   const toast = useAppToast()
   const user = useState<User | null>('auth_user', () => null)
   const ownerId = useState<string | null>('cloud-achievements-owner', () => null)
@@ -51,10 +51,25 @@ export function useCloudAchievements() {
       loading.value = !collection.value
       saving.value = isSave
       try {
-        const raw = await callFinance<unknown>(
-          { action, ...payload, restrictionResponse: 'v1' },
-          { requiresAuth: true },
-        )
+        const raw = action === 'getMyCloudAchievements'
+          ? await callRest<unknown>('/v1/account/achievements', {
+              method: 'GET',
+              query: { restrictionResponse: 'v1' },
+              requiresAuth: true,
+            })
+          : action === 'equipCloudAchievement'
+            ? await callRest<unknown>('/v1/account/achievements/equipped', {
+                method: 'PUT',
+                query: { restrictionResponse: 'v1' },
+                body: payload,
+                requiresAuth: true,
+              })
+            : await callRest<unknown>('/v1/account/achievements/events', {
+                method: 'POST',
+                query: { restrictionResponse: 'v1' },
+                body: payload,
+                requiresAuth: true,
+              })
         if (!current())
           return false
         if (isTestAccountFeatureRestriction(raw)) {

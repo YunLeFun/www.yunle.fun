@@ -29,9 +29,8 @@ describe('authentication acquisition recording', () => {
     captureAcquisitionEntry(new URL('https://www.yunle.fun/?utm_source=zhihu'), '', {})
     const httpFetch = vi.fn().mockResolvedValue({ ok: true, status: 200, _data: { ok: true, status: 'recorded' } })
     await useAuthAcquisition(authenticated(), { financeOrigin: 'https://api.yunle.fun', httpFetch }).recordAfterAuthentication('phone_otp', userId)
-    expect(httpFetch).toHaveBeenCalledWith('https://api.yunle.fun/account-api', expect.objectContaining({
+    expect(httpFetch).toHaveBeenCalledWith('https://api.yunle.fun/v1/account/acquisitions', expect.objectContaining({
       body: {
-        action: 'recordUserAcquisition',
         expectedUserId: userId,
         authMethod: 'phone_otp',
         context: expect.objectContaining({ version: 1, registerTouch: expect.objectContaining({ utmSource: 'zhihu' }) }),
@@ -125,8 +124,8 @@ describe('authentication acquisition recording', () => {
     vi.clearAllTimers()
     await vi.advanceTimersByTimeAsync(2000)
     await recovered.resumeAfterSessionRecovery(userId, 'online')
-    expect(secondFetch).toHaveBeenCalledWith('https://api.yunle.fun/account-api', expect.objectContaining({
-      body: { action: 'recordUserAcquisition', expectedUserId: userId, authMethod: 'github', context: originalPending?.context },
+    expect(secondFetch).toHaveBeenCalledWith('https://api.yunle.fun/v1/account/acquisitions', expect.objectContaining({
+      body: { expectedUserId: userId, authMethod: 'github', context: originalPending?.context },
     }))
     expect(readPendingAcquisition()).toBeNull()
   })
@@ -154,7 +153,7 @@ describe('authentication acquisition recording', () => {
     expect(callback).toEqual(expected)
     const httpFetch = vi.fn().mockResolvedValue({ ok: true, status: 200, _data: { ok: true, status: 'recorded' } })
     await useAuthAcquisition(authenticated(), { financeOrigin: 'https://api.yunle.fun', httpFetch }).recordAfterOAuthAuthentication('github', userId, 'prd-github-original123')
-    expect(httpFetch).toHaveBeenCalledWith('https://api.yunle.fun/account-api', expect.objectContaining({
+    expect(httpFetch).toHaveBeenCalledWith('https://api.yunle.fun/v1/account/acquisitions', expect.objectContaining({
       body: expect.objectContaining({ authMethod: 'github', context: expected?.context }),
     }))
   })
@@ -181,9 +180,9 @@ describe('authentication acquisition recording', () => {
     expect(output).toHaveBeenCalledWith('[acquisition]', expect.objectContaining({ outcome: 'retryable_failure', statusCode: 503 }))
     await vi.advanceTimersByTimeAsync(11_000)
     expect(output).toHaveBeenCalledWith('[acquisition]', expect.objectContaining({ outcome: 'recorded' }))
-    expect(httpFetch).toHaveBeenCalledWith('https://api.yunle.fun/account-api', expect.objectContaining({
+    expect(httpFetch).toHaveBeenCalledWith('https://api.yunle.fun/v1/account/acquisitions', expect.objectContaining({
       headers: { 'content-type': 'application/json', 'authorization': 'Bearer acq-jwt' },
-      body: expect.objectContaining({ action: 'recordUserAcquisition', expectedUserId: userId, authMethod: 'github' }),
+      body: expect.objectContaining({ expectedUserId: userId, authMethod: 'github' }),
     }))
 
     captureAcquisitionEntry(new URL('https://www.yunle.fun/?utm_source=mismatch'), '', {})

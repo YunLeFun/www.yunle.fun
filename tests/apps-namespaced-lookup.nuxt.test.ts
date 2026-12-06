@@ -25,7 +25,7 @@ function app(ownerLogin: string, isPublic = true): AppRecord {
   }
 }
 
-describe('namespaced application lookup', () => {
+describe('namespaced application lookup and direct api.yunle.fun calls', () => {
   beforeEach(() => {
     requestFetch.mockReset()
     currentUser.value = null
@@ -34,7 +34,10 @@ describe('namespaced application lookup', () => {
   it('resolves the same slug within the requested owner, including historical casing', async () => {
     requestFetch.mockResolvedValue({ items: [app('Bob'), app('Alice')] })
     await expect(useApps().getAppBySlug('sponsors', 'alice')).resolves.toEqual(app('Alice'))
-    expect(requestFetch).toHaveBeenCalledWith('/api/apps-platform/personal', { query: { login: 'alice' } })
+    expect(requestFetch).toHaveBeenCalledWith('https://api.yunle.fun/v1/markets/personal/alice', {
+      timeout: 5_000,
+      retry: 1,
+    })
   })
 
   it('never falls back to another owner or exposes a private app', async () => {
@@ -50,16 +53,57 @@ describe('namespaced application lookup', () => {
     await expect(useApps().getAppBySlug('sponsors', 'alice')).rejects.toMatchObject({ statusCode: 503 })
   })
 
-  it('reads private metadata only through the authenticated owner API', async () => {
+  it('reads private metadata directly from api.yunle.fun using the authenticated owner token', async () => {
     currentUser.value = { id: 'alice-id', login: 'Alice' }
     requestFetch.mockResolvedValue({ items: [app('Alice', false)] })
     await expect(useApps().getAppBySlug('sponsors', 'alice')).resolves.toEqual(app('Alice', false))
-    expect(requestFetch).toHaveBeenCalledWith('/api/apps-platform/mine', { headers: { Authorization: 'Bearer test-owner-token' } })
+    expect(requestFetch).toHaveBeenCalledWith('https://api.yunle.fun/v1/apps/mine', {
+      headers: { Authorization: 'Bearer test-owner-token' },
+      timeout: 10_000,
+      retry: 0,
+    })
   })
 
-  it('keeps old slug references resolvable for canonical redirects', async () => {
+  it('keeps old slug references resolvable via direct public lookup', async () => {
     requestFetch.mockResolvedValue({ app: app('Alice') })
     await expect(useApps().getAppBySlug('sponsors')).resolves.toEqual(app('Alice'))
-    expect(requestFetch).toHaveBeenCalledWith('/api/apps-platform/public/sponsors')
+    expect(requestFetch).toHaveBeenCalledWith('https://api.yunle.fun/v1/apps/public/sponsors', {
+      timeout: 5_000,
+      retry: 1,
+    })
+  })
+
+  it('fetches workshops overview and deletes apps directly against api.yunle.fun', async () => {
+    currentUser.value = { id: 'alice-id', login: 'Alice' }
+    const ownedWorkshop = { _id: '7KM2QX', ownerUid: 'alice-id', ownerName: 'Alice', name: 'Owned', joinPolicy: 'approval', status: 'active' }
+    const joinedWorkshop = { _id: '8NP3RY', ownerName: 'Bob', name: 'Joined', joinPolicy: 'open', status: 'active' }
+
+    requestFetch.mockImplementation((url: string) => {
+      if (url === 'https://api.yunle.fun/v1/workshops/mine')
+        return { management: { workshop: ownedWorkshop, pending: [{}], guests: [{}, {}], blocked: [] } }
+      if (url === 'https://api.yunle.fun/v1/workshops/joined')
+        return { items: [joinedWorkshop] }
+      if (url === 'https://api.yunle.fun/v1/workshops/7KM2QX')
+        return { surface: 'workshop', access: 'owner', workshop: ownedWorkshop, apps: [app('Alice')] }
+      if (url === 'https://api.yunle.fun/v1/workshops/8NP3RY')
+        return { surface: 'workshop', access: 'active', workshop: joinedWorkshop, apps: [app('Bob', false)] }
+      if (url === 'https://api.yunle.fun/v1/apps/mine')
+        return { items: [{ ...app('Alice'), _id: 'app-1', writeVersion: 'v9' }] }
+      if (url === 'https://api.yunle.fun/v1/apps/app-1')
+        return {}
+      throw new Error(`unexpected url: ${url}`)
+    })
+
+    const overview = await useApps().getMyWorkshops()
+    expect(overview.owned).toMatchObject({ access: 'owner', guestCount: 2, pendingCount: 1 })
+    expect(overview.joined).toHaveLength(1)
+
+    await useApps().deleteApp('app-1')
+    expect(requestFetch).toHaveBeenLastCalledWith('https://api.yunle.fun/v1/apps/app-1', {
+      method: 'DELETE',
+      headers: { 'Authorization': 'Bearer test-owner-token', 'If-Match': '"v9"' },
+      timeout: 10_000,
+      retry: 0,
+    })
   })
 })

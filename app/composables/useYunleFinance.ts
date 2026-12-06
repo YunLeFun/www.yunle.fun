@@ -1,18 +1,18 @@
-import type { FinanceCallOptions } from '~/utils/yunle-finance-http'
-import { callYunleFinanceTransport, resolveFinanceOrigin } from '~/utils/yunle-finance-http'
+import type { FinanceRestOptions } from '~/utils/yunle-finance-http'
+import { callYunleRestTransport, resolveFinanceOrigin } from '~/utils/yunle-finance-http'
 
 /**
- * 统一调用广州 finance-api（HTTP/Bearer 直连）。
+ * 统一调用广州 api.yunle.fun 规范 REST v1 端点（HTTP/Bearer 直连）。
  */
-export function useYunleFinance() {
+export function useYunleRest() {
   const auth = useYunleAuthClient()
   const config = useRuntimeConfig()
   const origin = resolveFinanceOrigin(config.public.financeOrigin)
 
-  return async function callFinance<T = unknown>(
-    data: Record<string, unknown>,
-    options: FinanceCallOptions = {},
+  return async function callRest<T = unknown>(
+    path: string,
+    options: FinanceRestOptions = {},
   ): Promise<T> {
-    return callYunleFinanceTransport<T>(data, { origin, auth }, options)
+    return callYunleRestTransport<T>(path, { origin, auth }, options)
   }
 }

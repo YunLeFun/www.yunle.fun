@@ -1,6 +1,7 @@
 import type { H3Event } from 'h3'
 import type { ContentKind, PublishedContent } from '~~/shared/public-content'
 import { defaultDownloads, parseKind, validatePublished } from '~~/shared/public-content'
+import { fetchPublicContentCached } from '../../utils/public-content-cache'
 
 function isUpstreamNotFound(error: unknown): boolean {
   if (!error || typeof error !== 'object')
@@ -44,13 +45,21 @@ export default defineEventHandler(async (event) => {
   const base = useRuntimeConfig(event).publicContentApiUrl.replace(/\/$/, '')
   if (!base)
     throw createError({ statusCode: 503, message: '公共内容服务尚未配置' })
+  const upstreamUrl = `${base}/${kind}`
   try {
-    const result = validatePublished(await $fetch(`${base}/${kind}`, { timeout: 2500, retry: 0, redirect: 'manual' }), kind)
+    const result = await fetchPublicContentCached(event, upstreamUrl, async () => {
+      try {
+        return validatePublished(await $fetch(upstreamUrl, { timeout: 2500, retry: 0, redirect: 'manual' }), kind)
+      }
+      catch (error) {
+        if (isUpstreamNotFound(error))
+          return createUnpublishedContent(kind)
+        throw error
+      }
+    })
     return respondPublished(event, result)
   }
-  catch (error) {
-    if (isUpstreamNotFound(error))
-      return respondPublished(event, createUnpublishedContent(kind))
+  catch {
     const query = typeof getQuery === 'function' ? getQuery(event) : undefined
     if (kind === 'announcements' && query?.optional === '1') {
       setResponseStatus(event, 204)

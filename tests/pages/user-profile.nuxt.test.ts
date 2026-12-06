@@ -9,7 +9,7 @@ import { clearNuxtState, useState } from '#app'
 import UserProfilePage from '../../app/pages/u/[login].vue'
 
 const h = vi.hoisted(() => ({
-  useFetch: vi.fn(),
+  useAsyncData: vi.fn(),
   getProfile: vi.fn(),
   getRelation: vi.fn(),
   getUserApps: vi.fn(),
@@ -22,7 +22,7 @@ const h = vi.hoisted(() => ({
 }))
 
 mockNuxtImport('useRoute', () => () => h.route)
-mockNuxtImport('useFetch', () => (...args: unknown[]) => h.useFetch(...args))
+mockNuxtImport('useAsyncData', () => (...args: unknown[]) => h.useAsyncData(...args))
 mockNuxtImport('useTcbAuth', () => () => ({ user: h.user }))
 mockNuxtImport('useUserProfile', () => () => ({ getProfile: h.getProfile }))
 mockNuxtImport('useFollow', () => () => ({ getRelation: h.getRelation }))
@@ -72,7 +72,7 @@ function mountPage() {
 describe('public user profile page', () => {
   beforeEach(() => {
     clearNuxtState()
-    h.useFetch.mockReset()
+    h.useAsyncData.mockReset()
     h.getProfile.mockReset().mockResolvedValue(null)
     h.getRelation.mockReset().mockResolvedValue(null)
     h.getUserApps.mockReset().mockResolvedValue([])
@@ -81,7 +81,7 @@ describe('public user profile page', () => {
     h.fetchData = ref(null)
     h.fetchStatus = ref('error')
     h.fetchError = ref({ statusCode: 502 })
-    h.useFetch.mockReturnValue({
+    h.useAsyncData.mockReturnValue({
       data: h.fetchData,
       status: h.fetchStatus,
       error: h.fetchError,
@@ -144,8 +144,8 @@ describe('public user profile page', () => {
 
     expect(wrapper.text()).toContain('raincither')
     expect(h.getProfile).not.toHaveBeenCalled()
-    const [, options] = h.useFetch.mock.calls[0] as [string, { query: { identifier: Ref<string> } }]
-    expect(options.query.identifier.value).toBe(profile.userId)
+    const [keyGetter] = h.useAsyncData.mock.calls[0] as [() => string]
+    expect(keyGetter()).toBe(`public-profile:${profile.userId}`)
   })
 
   it('passes the public membership marker to the profile avatar', async () => {

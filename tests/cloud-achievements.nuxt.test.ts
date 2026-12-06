@@ -44,8 +44,8 @@ describe('cloud collection client', () => {
     clearNuxtState()
     h.callFunction.mockReset().mockResolvedValue({ result: structuredClone(first) })
     h.toast.mockReset()
-    vi.spyOn($fetch, 'raw').mockImplementation((async (_url: string, init: { body: Record<string, unknown> }) => {
-      const res = await h.callFunction({ name: 'account-api', data: init.body })
+    vi.spyOn($fetch, 'raw').mockImplementation((async (_url: string, init: { body?: Record<string, unknown>, query?: Record<string, unknown> }) => {
+      const res = await h.callFunction({ name: 'account-api', data: init.body ?? init.query ?? {} })
       return { ok: true, status: 200, _data: res?.result }
     }) as never)
     vi.spyOn(console, 'warn').mockImplementation(() => {})

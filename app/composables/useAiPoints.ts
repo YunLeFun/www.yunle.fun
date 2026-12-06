@@ -11,7 +11,7 @@ function errorMessage(error: unknown): string {
 }
 
 export function useAiPoints() {
-  const callFinance = useYunleFinance()
+  const callRest = useYunleRest()
   const { user } = useTcbAuth()
   const account = shallowRef<AiPointAccount | null>(null)
   const transactions = shallowRef<AiPointTransaction[]>([])
@@ -46,8 +46,8 @@ export function useAiPoints() {
     error.value = null
     try {
       const [accountResponse, transactionPage] = await Promise.all([
-        callFinance<AiPointAccountResponse>({ action: 'getMyAiPointAccount' }, { requiresAuth: true }),
-        callFinance<AiPointTransactionPage>({ action: 'listMyAiPointTransactions', limit: 20 }, { requiresAuth: true }),
+        callRest<AiPointAccountResponse>('/v1/billing/ai-points/account', { method: 'GET', requiresAuth: true }),
+        callRest<AiPointTransactionPage>('/v1/billing/ai-points/transactions', { method: 'GET', query: { limit: 20 }, requiresAuth: true }),
       ])
       if (epoch !== requestEpoch || user.value?.id !== requestedUserId)
         return
@@ -74,9 +74,9 @@ export function useAiPoints() {
     loadingMore.value = true
     error.value = null
     try {
-      const page = await callFinance<AiPointTransactionPage>(
-        { action: 'listMyAiPointTransactions', cursor, limit: 20 },
-        { requiresAuth: true },
+      const page = await callRest<AiPointTransactionPage>(
+        '/v1/billing/ai-points/transactions',
+        { method: 'GET', query: { cursor, limit: 20 }, requiresAuth: true },
       )
       if (epoch !== requestEpoch || user.value?.id !== requestedUserId)
         return

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultDownloads } from '../../shared/public-content'
 
 const h = vi.hoisted(() => ({
@@ -24,6 +24,7 @@ vi.stubGlobal('setResponseHeader', h.setResponseHeader)
 vi.stubGlobal('setResponseStatus', h.setResponseStatus)
 
 const { default: handler } = await import('../../server/api/public-content/[kind].get')
+const { clearPublicContentCacheForTest } = await import('../../server/utils/public-content-cache')
 
 const published = {
   schemaVersion: 1,
@@ -35,9 +36,16 @@ const published = {
 
 describe('public content response caching', () => {
   beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-06T00:00:00Z'))
+    clearPublicContentCacheForTest()
     h.fetch.mockReset().mockResolvedValue(published)
     h.setResponseHeader.mockClear()
     h.setResponseStatus.mockClear()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('allows a validated release to be cached briefly at the edge', async () => {
@@ -102,5 +110,45 @@ describe('public content response caching', () => {
     h.fetch.mockRejectedValueOnce(new Error('network error'))
     await expect(handler(event as never)).rejects.toMatchObject({ statusCode: 503 })
     expect(h.setResponseHeader).toHaveBeenCalledExactlyOnceWith(event, 'Cache-Control', 'no-store')
+  })
+
+  it('serves fresh in-process SWR hits, deduplicates concurrent misses, and refreshes stale entries via waitUntil', async () => {
+    let resolveFirst!: (value: typeof published) => void
+    h.fetch
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        resolveFirst = resolve
+      }))
+      .mockResolvedValueOnce({ ...published, releaseId: 'announcement-release-v2' })
+
+    const waitUntilPromises: Promise<unknown>[] = []
+    const event = {
+      kind: 'announcements',
+      waitUntil: vi.fn((promise: Promise<unknown>) => {
+        waitUntilPromises.push(promise)
+      }),
+    }
+
+    const p1 = handler(event as never)
+    const p2 = handler(event as never)
+    expect(h.fetch).toHaveBeenCalledTimes(1)
+    resolveFirst(published)
+    await expect(Promise.all([p1, p2])).resolves.toEqual([published, published])
+
+    // Fresh hit within 30s does not re-fetch upstream
+    await expect(handler(event as never)).resolves.toEqual(published)
+    expect(h.fetch).toHaveBeenCalledTimes(1)
+
+    // Stale window (35s > 30s, < 150s): serves cached immediately and refreshes in background
+    vi.advanceTimersByTime(35_000)
+    await expect(handler(event as never)).resolves.toEqual(published)
+    expect(event.waitUntil).toHaveBeenCalledTimes(1)
+    expect(h.fetch).toHaveBeenCalledTimes(2)
+
+    await Promise.all(waitUntilPromises)
+    await expect(handler(event as never)).resolves.toEqual({
+      ...published,
+      releaseId: 'announcement-release-v2',
+    })
+    expect(h.fetch).toHaveBeenCalledTimes(2)
   })
 })

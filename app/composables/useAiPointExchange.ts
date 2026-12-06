@@ -10,7 +10,7 @@ interface ExchangeIntent {
 }
 
 export function useAiPointExchange() {
-  const callFinance = useYunleFinance()
+  const callRest = useYunleRest()
   const { user } = useTcbAuth()
   const coin = useCoin()
   const policy = shallowRef<AiPointExchangePolicy | null>(null)
@@ -34,7 +34,7 @@ export function useAiPointExchange() {
     error.value = ''
     restricted.value = false
     try {
-      const raw = await callFinance<unknown>({ action: 'getAiPointExchangePolicy' }, { requiresAuth: true })
+      const raw = await callRest<unknown>('/v1/billing/ai-points/exchange-policy', { method: 'GET', requiresAuth: true })
       if (requestEpoch !== epoch || user.value?.id !== userId)
         return
       if (isTestAccountFeatureRestriction(raw)) {
@@ -70,9 +70,9 @@ export function useAiPointExchange() {
     submitting.value = true
     error.value = ''
     try {
-      const result = await callFinance<AiPointExchangeResult | { rejected: true, message: string }>(
-        { action: 'exchangeCoinForAiPoints', coinAmount: intent.coinAmount, pointsPerCoin: intent.pointsPerCoin, idempotencyKey: intent.idempotencyKey },
-        { requiresAuth: true },
+      const result = await callRest<AiPointExchangeResult | { rejected: true, message: string }>(
+        '/v1/billing/ai-points/exchanges',
+        { method: 'POST', body: { coinAmount: intent.coinAmount, pointsPerCoin: intent.pointsPerCoin, idempotencyKey: intent.idempotencyKey }, requiresAuth: true },
       )
       if (user.value?.id !== userId)
         return null

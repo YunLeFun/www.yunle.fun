@@ -1,9 +1,11 @@
 import { isAnonymousSession } from '@yunlefun/sso'
 
-export type FinanceFunctionName = 'account-api' | 'wxpay-order'
+export type FinanceRestMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-export interface FinanceCallOptions {
-  functionName?: FinanceFunctionName
+export interface FinanceRestOptions {
+  method?: FinanceRestMethod
+  query?: Record<string, string | number | boolean | undefined>
+  body?: Record<string, unknown>
   requiresAuth?: boolean
 }
 
@@ -34,9 +36,10 @@ export function resolveFinanceOrigin(configuredOrigin?: unknown): string {
 export type FinanceHttpFetch = (
   url: string,
   init: {
-    method: 'POST'
+    method: FinanceRestMethod
     headers: Record<string, string>
-    body: Record<string, unknown>
+    query?: Record<string, string | number | boolean>
+    body?: Record<string, unknown>
     ignoreResponseError: true
     timeout: number
     retry: 0
@@ -50,7 +53,6 @@ export interface FinanceSessionResult {
 
 export interface FinanceTransportDeps {
   origin?: string
-  app?: { callFunction: (opts: { name: string, data: Record<string, unknown> }) => Promise<{ result?: unknown }> } | null
   auth?: { getSession?: () => Promise<FinanceSessionResult | null> } | null
   httpFetch?: FinanceHttpFetch
 }
@@ -60,13 +62,11 @@ function normalizeOrigin(origin?: string): string {
   return clean.replace(/\/+$/, '')
 }
 
-export async function callYunleFinanceTransport<T = unknown>(
-  data: Record<string, unknown>,
+export async function callYunleRestTransport<T = unknown>(
+  path: string,
   deps: FinanceTransportDeps,
-  options: FinanceCallOptions = {},
+  options: FinanceRestOptions = {},
 ): Promise<T> {
-  const fnName: FinanceFunctionName = options.functionName ?? 'account-api'
-  const requiresAuth = options.requiresAuth === true
   const origin = normalizeOrigin(deps.origin)
 
   if (!origin || typeof deps.auth?.getSession !== 'function') {
@@ -97,19 +97,29 @@ export async function callYunleFinanceTransport<T = unknown>(
     ? session.access_token.trim()
     : ''
 
-  if (requiresAuth && !token)
+  if (options.requiresAuth === true && !token)
     throw new FinanceHttpError('请先登录', 401, 'unauthorized')
+
+  const method: FinanceRestMethod = options.method ?? 'GET'
+  const cleanPath = path.startsWith('/') ? path : `/${path}`
+  const filteredQuery: Record<string, string | number | boolean> = {}
+  if (options.query) {
+    for (const [k, v] of Object.entries(options.query)) {
+      if (v !== undefined)
+        filteredQuery[k] = v
+    }
+  }
 
   const requester: FinanceHttpFetch = deps.httpFetch
     ?? ((url, init) => ($fetch.raw as unknown as FinanceHttpFetch)(url, init))
-  const headers: Record<string, string> = {
-    'content-type': 'application/json',
-    ...(token ? { authorization: `Bearer ${token}` } : {}),
-  }
-  const response = await requester(`${origin}/${fnName}`, {
-    method: 'POST',
-    headers,
-    body: data,
+  const response = await requester(`${origin}${cleanPath}`, {
+    method,
+    headers: {
+      ...(method !== 'GET' && options.body !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    ...(Object.keys(filteredQuery).length ? { query: filteredQuery } : {}),
+    ...(method !== 'GET' && options.body !== undefined ? { body: options.body } : {}),
     ignoreResponseError: true,
     timeout: DEFAULT_HTTP_TIMEOUT_MS,
     retry: 0,

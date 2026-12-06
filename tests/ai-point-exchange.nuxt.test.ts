@@ -35,8 +35,8 @@ describe('aI exchange request lifecycle', () => {
     h.state.user = ref({ id: 'user-1' })
     h.state.callFunction = vi.fn()
     h.state.refreshCoin = vi.fn()
-    vi.spyOn($fetch, 'raw').mockImplementation((async (_url: string, init: { body: Record<string, unknown> }) => {
-      const res = await h.state.callFunction({ name: 'account-api', data: init.body })
+    vi.spyOn($fetch, 'raw').mockImplementation((async (_url: string, init: { body?: Record<string, unknown>, query?: Record<string, unknown> }) => {
+      const res = await h.state.callFunction({ name: 'account-api', data: init.body ?? init.query ?? {} })
       return { ok: true, status: 200, _data: res?.result }
     }) as never)
   })

@@ -48,7 +48,7 @@ export function normalizeAccountAccessResponse(response: unknown): AccountAccess
 }
 
 export function useAccountAccess() {
-  const callFinance = useYunleFinance()
+  const callRest = useYunleRest()
   const access = useState<AccountAccessStatus>('account_access', () => ({ ...ACTIVE_ACCESS }))
   const loading = useState<boolean>('account_access_loading', () => false)
   const loadedFor = useState<string | null>('account_access_loaded_for', () => null)
@@ -68,9 +68,9 @@ export function useAccountAccess() {
 
     loading.value = true
     try {
-      const response = await callFinance<unknown>(
-        { action: 'getAccountAccessStatus' },
-        { requiresAuth: true },
+      const response = await callRest<unknown>(
+        '/v1/account/access',
+        { method: 'GET', requiresAuth: true },
       )
       access.value = normalizeAccountAccessResponse(response)
       loadedFor.value = userId || loadedFor.value
@@ -92,9 +92,9 @@ export function useAccountAccess() {
       throw new Error('账号服务暂不可用')
     loading.value = true
     try {
-      await callFinance(
-        { action: 'cancelAccountDeletion' },
-        { requiresAuth: true },
+      await callRest(
+        '/v1/account/deletion',
+        { method: 'DELETE', requiresAuth: true },
       )
       access.value = { ...ACTIVE_ACCESS }
       loadedAt.value = Date.now()

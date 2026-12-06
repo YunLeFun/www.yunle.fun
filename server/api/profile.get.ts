@@ -1,12 +1,21 @@
 import type { PublicProfileLookup } from '../utils/public-profile'
 import type { UserProfile } from '~/types/social'
 import { resolvePublicProfile } from '../utils/public-profile'
+import { fetchPublicProfileCached } from '../utils/public-profile-cache'
 
 const UPSTREAM_TIMEOUT_MS = 5_000
 
 function firstQueryString(value: unknown): string {
   const candidate = Array.isArray(value) ? value[0] : value
   return typeof candidate === 'string' ? candidate.trim() : ''
+}
+
+function buildCacheKey(backend: 'shanghai' | 'guangzhou', upstreamBase: string, lookup: PublicProfileLookup): string {
+  if ('identifier' in lookup)
+    return `${backend}:${upstreamBase}:identifier:${lookup.identifier}`
+  if ('userId' in lookup)
+    return `${backend}:${upstreamBase}:userId:${lookup.userId}`
+  return `${backend}:${upstreamBase}:login:${lookup.login.toLowerCase()}`
 }
 
 /**
@@ -44,30 +53,34 @@ export default defineEventHandler(async (event): Promise<UserProfile> => {
   if (backend === 'shanghai' && !config.accountApiHttpUrl)
     throw createError({ statusCode: 503, message: '公开用户资料服务未配置' })
 
+  const upstreamBase = backend === 'shanghai' ? config.accountApiHttpUrl : 'https://api.yunle.fun/v1/account/profiles'
+  const cacheKey = buildCacheKey(backend, upstreamBase, lookup)
+
   let profile: UserProfile | null
   try {
-    profile = await resolvePublicProfile(lookup, async (profileQuery) => {
-      if (backend === 'shanghai') {
-        return $fetch<UserProfile | null>(config.accountApiHttpUrl, {
-          method: 'POST',
-          body: { action: 'getProfile', ...profileQuery },
+    profile = await fetchPublicProfileCached(event, cacheKey, () =>
+      resolvePublicProfile(lookup, async (profileQuery) => {
+        if (backend === 'shanghai') {
+          return $fetch<UserProfile | null>(config.accountApiHttpUrl, {
+            method: 'POST',
+            body: { action: 'getProfile', ...profileQuery },
+            timeout: UPSTREAM_TIMEOUT_MS,
+            retry: 1,
+          })
+        }
+        const response = await $fetch.raw<UserProfile>('https://api.yunle.fun/v1/account/profiles', {
+          query: profileQuery,
+          redirect: 'error',
+          retry: 0,
           timeout: UPSTREAM_TIMEOUT_MS,
-          retry: 1,
+          ignoreResponseError: true,
         })
-      }
-      const response = await $fetch.raw<UserProfile>('https://api.yunle.fun/v1/account/public-profile', {
-        query: profileQuery,
-        redirect: 'error',
-        retry: 0,
-        timeout: UPSTREAM_TIMEOUT_MS,
-        ignoreResponseError: true,
-      })
-      if (response.status === 404)
-        return null
-      if (response.status !== 200 || !response._data || typeof response._data.userId !== 'string')
-        throw new Error('Invalid Guangzhou public profile response')
-      return response._data
-    })
+        if (response.status === 404)
+          return null
+        if (response.status !== 200 || !response._data || typeof response._data.userId !== 'string')
+          throw new Error('Invalid Guangzhou public profile response')
+        return response._data
+      }))
   }
   catch (error) {
     console.error('[profile-api] public profile request failed', backend)
@@ -85,5 +98,6 @@ export default defineEventHandler(async (event): Promise<UserProfile> => {
     })
   }
 
+  setResponseHeader(event, 'cache-control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=120')
   return profile
 })

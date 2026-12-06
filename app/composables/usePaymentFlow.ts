@@ -74,7 +74,7 @@ export interface UsePaymentFlowOptions {
  */
 export function usePaymentFlow(options: UsePaymentFlowOptions) {
   const auth = useYunleAuthClient()
-  const callFinance = useYunleFinance()
+  const callRest = useYunleRest()
   const routingEnabled = useRuntimeConfig().public.enableWechatCheckoutRouting === true
   let createEpoch = 0
   let activeIntent: Pick<CheckoutIntent, 'key' | 'requestId'> | null = null
@@ -174,9 +174,9 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
       if (!uid)
         throw new Error('无法确认当前支付账号，请重新登录')
       intent = await checkoutIntent(options.pendingKey, uid, orderData, payType, routingEnabled, async (requestId) => {
-        return await callFinance<{ writer?: unknown, outTradeNo?: unknown }>(
-          { ...orderData, action: 'selectOrderWriter', payType, requestId },
-          { functionName: 'wxpay-order', requiresAuth: true },
+        return await callRest<{ writer?: unknown, outTradeNo?: unknown }>(
+          '/v1/payments/wechat/writer-selection',
+          { method: 'POST', body: { ...orderData, payType, requestId }, requiresAuth: true },
         )
       })
       if (epoch !== createEpoch)
@@ -186,14 +186,22 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
       if (intent?.writer === 'guangzhou' && intent.outTradeNo) {
         writePending({ outTradeNo: intent.outTradeNo, payType, startedAt: Date.now(), meta, intent: { key: intent.key, requestId: intent.requestId }, awaitingPrepay: true })
       }
-      const result = await callFinance<CreateOrderResult & {
+      const result = await callRest<CreateOrderResult & {
         status?: string
         synthetic?: boolean
       }>(
-        { ...orderData, payType, ...(intent?.writer === 'guangzhou'
-          ? { action: 'createDelegatedOrder', requestId: intent.requestId, expectedOrder: intent.outTradeNo }
-          : { action: 'createOrder' }) },
-        { functionName: 'wxpay-order', requiresAuth: true },
+        '/v1/payments/wechat/orders',
+        {
+          method: 'POST',
+          body: {
+            ...orderData,
+            payType,
+            ...(intent?.writer === 'guangzhou'
+              ? { requestId: intent.requestId, expectedOrder: intent.outTradeNo }
+              : {}),
+          },
+          requiresAuth: true,
+        },
       )
 
       if (epoch !== createEpoch)
@@ -318,9 +326,9 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
       }
 
       try {
-        const result = await callFinance<QueryOrderResult>(
-          { action: 'queryOrder', outTradeNo },
-          { functionName: 'wxpay-order', requiresAuth: true },
+        const result = await callRest<QueryOrderResult>(
+          `/v1/payments/wechat/orders/${encodeURIComponent(outTradeNo)}`,
+          { method: 'GET', requiresAuth: true },
         )
         if (result.status === 'paid') {
           paidRefreshInFlight = true

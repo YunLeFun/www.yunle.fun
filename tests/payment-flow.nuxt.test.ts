@@ -52,8 +52,15 @@ describe('payment flow', () => {
       }),
     }
     h.onPaid = vi.fn()
-    vi.spyOn($fetch, 'raw').mockImplementation((async (_url: string, init: { body: Record<string, unknown> }) => {
-      const res = await h.app.callFunction({ name: 'wxpay-order', data: init.body })
+    vi.spyOn($fetch, 'raw').mockImplementation((async (url: string, init: { method?: string, body?: Record<string, unknown> }) => {
+      let data: Record<string, unknown> | undefined = init.body
+      if (url.endsWith('/v1/payments/wechat/writer-selection'))
+        data = { ...(init.body ?? {}), action: 'selectOrderWriter' }
+      else if (url.endsWith('/v1/payments/wechat/orders') && init.method === 'POST')
+        data = { ...(init.body ?? {}), action: init.body?.expectedOrder !== undefined ? 'createDelegatedOrder' : 'createOrder' }
+      else if (url.includes('/v1/payments/wechat/orders/') && init.method === 'GET')
+        data = { action: 'queryOrder', outTradeNo: decodeURIComponent(url.split('/v1/payments/wechat/orders/')[1]!) }
+      const res = await h.app.callFunction({ name: 'wxpay-order', data })
       return { ok: true, status: 200, _data: res?.result }
     }) as never)
   })
@@ -140,7 +147,7 @@ describe('payment flow', () => {
     }
   })
 
-  it('routes selectOrderWriter, createDelegatedOrder, and queryOrder directly to /wxpay-order over Bearer HTTP', async () => {
+  it('routes selectOrderWriter, createDelegatedOrder, and queryOrder directly to REST /v1/payments/wechat/* over Bearer HTTP', async () => {
     sessionStorage.clear()
     const pub = useRuntimeConfig().public
     pub.financeOrigin = 'https://api.yunle.fun'
@@ -152,14 +159,14 @@ describe('payment flow', () => {
       error: null,
     })
     const outTradeNo = `YGZ${'b'.repeat(29)}`
-    const rawFetch = vi.fn().mockImplementation(async (_url: string, init: { body: Record<string, unknown> }) => {
-      if (init.body.action === 'selectOrderWriter')
+    const rawFetch = vi.fn().mockImplementation(async (url: string, init: { method?: string, body?: Record<string, unknown> }) => {
+      if (url.endsWith('/v1/payments/wechat/writer-selection'))
         return { ok: true, status: 200, _data: { writer: 'guangzhou', outTradeNo } }
-      if (init.body.action === 'createDelegatedOrder')
+      if (url.endsWith('/v1/payments/wechat/orders') && init.method === 'POST')
         return { ok: true, status: 200, _data: { outTradeNo, payType: 'native', codeUrl: 'weixin://wxpay/bizpayurl?http' } }
-      if (init.body.action === 'queryOrder')
+      if (url.endsWith(`/v1/payments/wechat/orders/${outTradeNo}`) && init.method === 'GET')
         return { ok: true, status: 200, _data: { status: 'paid', transactionId: 'wx-http', paidAt: Date.now() } }
-      throw new Error(`Unexpected action: ${String(init.body.action)}`)
+      throw new Error(`Unexpected request: ${init.method} ${url}`)
     })
     vi.spyOn($fetch, 'raw').mockImplementation(rawFetch as never)
     try {
@@ -170,10 +177,10 @@ describe('payment flow', () => {
       await flushPromises()
       expect(wrapper.vm.phase).toBe('success')
       expect(h.app.callFunction).not.toHaveBeenCalled()
-      expect(rawFetch.mock.calls.map(([u, init]) => [u, init.headers.authorization, init.body.action])).toEqual([
-        ['https://api.yunle.fun/wxpay-order', 'Bearer pay-jwt', 'selectOrderWriter'],
-        ['https://api.yunle.fun/wxpay-order', 'Bearer pay-jwt', 'createDelegatedOrder'],
-        ['https://api.yunle.fun/wxpay-order', 'Bearer pay-jwt', 'queryOrder'],
+      expect(rawFetch.mock.calls.map(([u, init]) => [u, init.method, init.headers.authorization])).toEqual([
+        ['https://api.yunle.fun/v1/payments/wechat/writer-selection', 'POST', 'Bearer pay-jwt'],
+        ['https://api.yunle.fun/v1/payments/wechat/orders', 'POST', 'Bearer pay-jwt'],
+        [`https://api.yunle.fun/v1/payments/wechat/orders/${outTradeNo}`, 'GET', 'Bearer pay-jwt'],
       ])
       wrapper.unmount()
     }

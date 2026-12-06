@@ -23,7 +23,7 @@ export function useTcbAuthCore() {
   const config = useRuntimeConfig()
   const router = useRouter()
   const toast = useAppToast()
-  const callFinance = useYunleFinance()
+  const callRest = useYunleRest()
   const { getProfile, upsertMyProfile, syncRestricted } = useUserProfile()
   const { refresh: refreshAccountAccess, clear: clearAccountAccess } = useAccountAccess()
   const authOrigin = String(config.public.authOrigin || 'https://auth.yunle.fun').replace(/\/+$/, '')
@@ -264,9 +264,9 @@ export function useTcbAuthCore() {
       if (validationError)
         throw new Error(validationError)
 
-      await callFinance(
-        { action: 'upsertMyProfile', profile: { login: normalizedUsername }, restrictionResponse: 'v1' },
-        { requiresAuth: true },
+      await callRest(
+        '/v1/account/profiles/me',
+        { method: 'PATCH', query: { restrictionResponse: 'v1' }, body: { login: normalizedUsername }, requiresAuth: true },
       )
       await fetchUser()
       toast.add({

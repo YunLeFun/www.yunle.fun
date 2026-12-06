@@ -10,6 +10,7 @@ import PrivacyTab from '../app/components/settings/PrivacyTab.vue'
 import SignInCalendar from '../app/components/SignInCalendar.vue'
 import { useSignIn } from '../app/composables/useSignIn'
 import { useUserProfile } from '../app/composables/useUserProfile'
+import { clearPublicProfileClientCache } from '../app/utils/public-profile-client'
 
 const h = vi.hoisted(() => ({ callFunction: vi.fn(), refreshCoin: vi.fn(), toast: vi.fn() }))
 const publicRead = vi.fn()
@@ -43,11 +44,44 @@ const regularUser = (id: string): User => ({ id, role: 'USER', hasPassword: true
 describe('test-account session feature restrictions', () => {
   beforeEach(() => {
     clearNuxtState()
+    clearPublicProfileClientCache()
     user.value = regularUser('user-1')
     h.callFunction.mockReset()
     h.refreshCoin.mockReset()
     h.toast.mockReset()
-    vi.spyOn($fetch, 'raw').mockImplementation((async (_url: string, init: { body: Record<string, unknown> }) => {
+    publicRead.mockReset()
+    vi.spyOn($fetch, 'raw').mockImplementation((async (url: string, init: { method?: string, body?: Record<string, unknown>, query?: Record<string, unknown> }) => {
+      if (url.endsWith('/account-api') && init.body?.action === 'getProfile')
+        return { ok: true, status: 200, _data: publicRead({ userId: init.body.userId, login: init.body.login }) }
+      if (url.endsWith('/v1/account/profiles'))
+        return { ok: true, status: 200, _data: publicRead(init.query) }
+      if (url.endsWith('/v1/account/profiles/me')) {
+        const res = await h.callFunction({
+          name: 'account-api',
+          data: {
+            action: 'upsertMyProfile',
+            profile: init.body,
+            ...(init.query?.restrictionResponse ? { restrictionResponse: init.query.restrictionResponse } : {}),
+          },
+        })
+        return { ok: true, status: 200, _data: res?.result }
+      }
+      if (url.endsWith('/v1/account/signin/status')) {
+        const res = await h.callFunction({ url, method: init.method, query: init.query })
+        return { ok: true, status: 200, _data: res?.result }
+      }
+      if (url.endsWith('/v1/account/signin/history')) {
+        const res = await h.callFunction({ url, method: init.method, query: init.query })
+        return { ok: true, status: 200, _data: res?.result }
+      }
+      if (url.endsWith('/v1/account/signin')) {
+        const res = await h.callFunction({ url, method: init.method, query: init.query })
+        return { ok: true, status: 200, _data: res?.result }
+      }
+      if (url.endsWith('/v1/account/me')) {
+        const res = await h.callFunction({ url, method: init.method })
+        return { ok: true, status: 200, _data: res?.result }
+      }
       const res = await h.callFunction({ name: 'account-api', data: init.body })
       return { ok: true, status: 200, _data: res?.result }
     }) as never)
@@ -66,7 +100,11 @@ describe('test-account session feature restrictions', () => {
     await signIn.fetchHistory()
     expect(await signIn.signIn()).toBeNull()
     expect(h.callFunction).toHaveBeenCalledOnce()
-    expect(h.callFunction).toHaveBeenCalledWith({ name: 'account-api', data: { action: 'signIn', restrictionResponse: 'v1' } })
+    expect(h.callFunction).toHaveBeenCalledWith({
+      url: 'https://api.yunle.fun/v1/account/signin',
+      method: 'POST',
+      query: { restrictionResponse: 'v1' },
+    })
     expect(h.refreshCoin).not.toHaveBeenCalled()
     expect(console.warn).not.toHaveBeenCalled()
     const calendar = await mountSuspended(SignInCalendar)
@@ -82,7 +120,26 @@ describe('test-account session feature restrictions', () => {
     const wrapper = await mountSuspended(Harness)
     h.callFunction.mockResolvedValue(restricted)
     await signIn[method]()
-    expect(h.callFunction).toHaveBeenCalledWith({ name: 'account-api', data: { action: method === 'fetchStatus' ? 'getSignInStatus' : 'getSignInHistory', restrictionResponse: 'v1' } })
+    expect(h.callFunction).toHaveBeenCalledWith({
+      url: method === 'fetchStatus'
+        ? 'https://api.yunle.fun/v1/account/signin/status'
+        : 'https://api.yunle.fun/v1/account/signin/history',
+      method: 'GET',
+      query: { restrictionResponse: 'v1' },
+    })
+    expect(signIn.restricted.value).toBe(true)
+    expect(console.warn).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('also recognizes HTTP 403 synthetic_action_forbidden on sign-in REST routes without warning', async () => {
+    const wrapper = await mountSuspended(Harness)
+    vi.spyOn($fetch, 'raw').mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      _data: { error: '测试账号暂不支持此功能', code: 'synthetic_action_forbidden' },
+    } as never)
+    expect(await signIn.fetchStatus()).toBeNull()
     expect(signIn.restricted.value).toBe(true)
     expect(console.warn).not.toHaveBeenCalled()
     wrapper.unmount()
@@ -121,12 +178,12 @@ describe('test-account session feature restrictions', () => {
     wrapper.unmount()
   })
 
-  it('reads public profiles through the same web endpoint as the public page', async () => {
+  it('reads public profiles directly over anonymous HTTP without calling session auth', async () => {
     const wrapper = await mountSuspended(Harness)
     const result = { userId: 'fixture-reader', hideFollowing: true }
     publicRead.mockReturnValueOnce(result)
     expect(await profile.getProfile({ userId: result.userId })).toEqual(result)
-    expect(publicRead).toHaveBeenCalledWith({ userId: result.userId })
+    expect(publicRead).toHaveBeenCalledWith({ userId: result.userId, login: undefined })
     expect(h.callFunction).not.toHaveBeenCalled()
     wrapper.unmount()
   })

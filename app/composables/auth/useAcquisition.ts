@@ -4,7 +4,7 @@ import type { FinanceHttpFetch } from '~/utils/yunle-finance-http'
 import { clearPendingAcquisition, readPendingAcquisition, writePendingAcquisition } from '~/utils/acquisition-pending'
 import { createAcquisitionRetry } from '~/utils/acquisition-retry'
 import { clearAcquisitionAttempt, currentAcquisitionAttempt, oauthAcquisitionAttempt, setAcquisitionAuthMethod } from '~/utils/acquisition-storage'
-import { callYunleFinanceTransport, FinanceHttpError, resolveFinanceOrigin } from '~/utils/yunle-finance-http'
+import { callYunleRestTransport, FinanceHttpError, resolveFinanceOrigin } from '~/utils/yunle-finance-http'
 
 export { ACQUISITION_WRITE_TIMEOUT_MS } from '~/utils/acquisition-retry'
 type AcquisitionAuth = Pick<ReturnType<typeof useYunleAuthClient>, 'getSession'>
@@ -56,10 +56,14 @@ export function useAuthAcquisition(auth?: AcquisitionAuth, options?: UseAuthAcqu
         async send(pending) {
           const origin = configuredFinanceOrigin(options)
           try {
-            return await callYunleFinanceTransport(
-              { action: 'recordUserAcquisition', expectedUserId: pending.userId, context: pending.context, authMethod: pending.authMethod },
+            return await callYunleRestTransport(
+              '/v1/account/acquisitions',
               { origin, auth, httpFetch: options?.httpFetch },
-              { requiresAuth: true },
+              {
+                method: 'POST',
+                body: { expectedUserId: pending.userId, context: pending.context, authMethod: pending.authMethod },
+                requiresAuth: true,
+              },
             )
           }
           catch (err) {

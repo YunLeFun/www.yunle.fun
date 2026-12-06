@@ -1,16 +1,73 @@
-import type { AppRecord, MyWorkshopOverview } from '~/types/app'
+import type { AppRecord, MyWorkshopOverview, WorkshopAccess, WorkshopPublicInfo, WorkshopSurface } from '~/types/app'
 import { matchesAppOwner } from '~/utils/appRoutes'
+import { resolveFinanceOrigin } from '~/utils/yunle-finance-http'
 import { usePublicApps } from './usePublicApps'
+
+interface WorkshopManagement {
+  workshop: WorkshopPublicInfo & { ownerUid: string }
+  pending: unknown[]
+  guests: unknown[]
+  blocked: unknown[]
+}
+
+interface WorkshopView {
+  surface: 'workshop'
+  access: WorkshopAccess
+  workshop: WorkshopPublicInfo
+  apps: AppRecord[]
+}
+
+function buildWorkshopOverview(
+  mineResponse: { management: WorkshopManagement | null },
+  joinedResponse: { items: WorkshopPublicInfo[] },
+  views: WorkshopView[],
+): MyWorkshopOverview {
+  const ownedWorkshop = mineResponse.management?.workshop
+  const viewById = new Map(views.map(view => [view.workshop._id, view]))
+
+  const toSurface = (
+    workshop: WorkshopPublicInfo,
+    expectedAccess: 'active' | 'owner',
+  ): WorkshopSurface => {
+    const view = viewById.get(workshop._id)
+    return {
+      access: view?.access === 'owner' || view?.access === 'active'
+        ? view.access
+        : expectedAccess,
+      workshop: view?.workshop || workshop,
+      apps: view?.apps || [],
+    }
+  }
+
+  const owned = ownedWorkshop
+    ? {
+        ...toSurface(ownedWorkshop, 'owner'),
+        guestCount: mineResponse.management?.guests.length || 0,
+        pendingCount: mineResponse.management?.pending.length || 0,
+      }
+    : null
+
+  return {
+    owned,
+    joined: joinedResponse.items
+      .filter(workshop => workshop._id !== ownedWorkshop?._id)
+      .map(workshop => toSurface(workshop, 'active')),
+  }
+}
 
 /**
  * 应用数据管理 composable
- * 读取和下架统一走应用平台服务端；创建编辑由应用平台承载。
+ * 读取和下架统一走应用平台服务端；浏览器端直连 `https://api.yunle.fun/v1/*`，SSR 走同进程 `/api/apps-platform/*`。
  */
 export function useApps() {
   const auth = useYunleAuthClient()
   const { user } = useTcbAuth()
   const requestFetch = useRequestFetch()
+  const config = useRuntimeConfig()
+  const apiOrigin = resolveFinanceOrigin(config.public.financeOrigin).replace(/\/+$/, '')
+  const useDirect = import.meta.client && Boolean(apiOrigin)
   const { getOfficialApps } = usePublicApps()
+
   /**
    * 获取当前用户的所有应用
    */
@@ -18,7 +75,13 @@ export function useApps() {
     if (!user.value)
       return []
     const headers = await authorizationHeaders()
-    const response = await requestFetch<{ items: AppRecord[] }>('/api/apps-platform/mine', { headers })
+    const response = useDirect
+      ? await requestFetch<{ items: AppRecord[] }>(`${apiOrigin}/v1/apps/mine`, {
+          headers,
+          timeout: 10_000,
+          retry: 0,
+        })
+      : await requestFetch<{ items: AppRecord[] }>('/api/apps-platform/mine', { headers })
     return response.items
   }
 
@@ -27,9 +90,14 @@ export function useApps() {
    */
   async function getUserApps(ownerLogin: string): Promise<AppRecord[]> {
     try {
-      const response = await requestFetch<{ items: AppRecord[] }>('/api/apps-platform/personal', {
-        query: { login: ownerLogin },
-      })
+      const response = useDirect
+        ? await requestFetch<{ ownerLogin: string, items: AppRecord[] }>(
+            `${apiOrigin}/v1/markets/personal/${encodeURIComponent(ownerLogin)}`,
+            { timeout: 5_000, retry: 1 },
+          )
+        : await requestFetch<{ items: AppRecord[] }>('/api/apps-platform/personal', {
+            query: { login: ownerLogin },
+          })
       return response.items
     }
     catch (error) {
@@ -55,9 +123,14 @@ export function useApps() {
       return apps.find(app => app.isPublic && app.slug === slug && matchesAppOwner(app, ownerLogin)) || null
     }
     try {
-      const response = await requestFetch<{ app: AppRecord }>(
-        `/api/apps-platform/public/${encodeURIComponent(slug)}`,
-      )
+      const response = useDirect
+        ? await requestFetch<{ app: AppRecord }>(
+            `${apiOrigin}/v1/apps/public/${encodeURIComponent(slug)}`,
+            { timeout: 5_000, retry: 1 },
+          )
+        : await requestFetch<{ app: AppRecord }>(
+            `/api/apps-platform/public/${encodeURIComponent(slug)}`,
+          )
       return response.app
     }
     catch (error) {
@@ -95,7 +168,38 @@ export function useApps() {
     if (!user.value)
       return { owned: null, joined: [] }
     const headers = await authorizationHeaders()
-    return requestFetch<MyWorkshopOverview>('/api/apps-platform/workshops', { headers })
+    if (!useDirect)
+      return requestFetch<MyWorkshopOverview>('/api/apps-platform/workshops', { headers })
+
+    const [mineResponse, joinedResponse] = await Promise.all([
+      requestFetch<{ management: WorkshopManagement | null }>(`${apiOrigin}/v1/workshops/mine`, {
+        headers,
+        timeout: 10_000,
+        retry: 0,
+      }),
+      requestFetch<{ items: WorkshopPublicInfo[] }>(`${apiOrigin}/v1/workshops/joined`, {
+        headers,
+        timeout: 10_000,
+        retry: 0,
+      }),
+    ])
+    const ownedWorkshop = mineResponse.management?.workshop
+    const summaries = [
+      ...(ownedWorkshop ? [ownedWorkshop] : []),
+      ...joinedResponse.items,
+    ]
+    const uniqueSummaries = Array.from(
+      new Map(summaries.map(workshop => [workshop._id, workshop])).values(),
+    )
+    const views = await Promise.all(
+      uniqueSummaries.map(workshop =>
+        requestFetch<WorkshopView>(
+          `${apiOrigin}/v1/workshops/${encodeURIComponent(workshop._id)}`,
+          { headers, timeout: 10_000, retry: 0 },
+        ),
+      ),
+    )
+    return buildWorkshopOverview(mineResponse, joinedResponse, views)
   }
 
   async function authorizationHeaders(): Promise<Record<string, string>> {
@@ -112,7 +216,22 @@ export function useApps() {
       ...(await authorizationHeaders()),
       ...(writeVersion ? { 'If-Match': `"${writeVersion}"` } : {}),
     }
-    await requestFetch(`/api/apps-platform/${encodeURIComponent(id)}`, { method: 'DELETE', headers })
+    if (!useDirect) {
+      await requestFetch(`/api/apps-platform/${encodeURIComponent(id)}`, { method: 'DELETE', headers })
+      return
+    }
+
+    if (!headers['If-Match']) {
+      const owned = (await getMyApps()).find(app => app._id === id)
+      if (owned?.writeVersion)
+        headers['If-Match'] = `"${owned.writeVersion}"`
+    }
+    await requestFetch(`${apiOrigin}/v1/apps/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers,
+      timeout: 10_000,
+      retry: 0,
+    })
   }
 
   return {

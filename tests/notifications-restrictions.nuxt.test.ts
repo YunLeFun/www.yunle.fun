@@ -32,8 +32,16 @@ describe('notification capability restrictions', () => {
     clearNuxtState()
     user.value = { id: 'user-1' }
     h.callFunction.mockReset()
-    vi.spyOn($fetch, 'raw').mockImplementation((async (_url: string, init: { body: Record<string, unknown> }) => {
-      const res = await h.callFunction({ name: 'account-api', data: init.body })
+    vi.spyOn($fetch, 'raw').mockImplementation((async (url: string, init: { method?: string, body?: Record<string, unknown>, query?: Record<string, unknown> }) => {
+      const action = url.endsWith('/v1/social/notifications/unread-count')
+        ? 'getUnreadCount'
+        : url.endsWith('/v1/social/notifications/read')
+          ? 'markNotificationsRead'
+          : 'listNotifications'
+      const res = await h.callFunction({
+        name: 'account-api',
+        data: { action, ...(init.query ?? {}), ...(init.body ?? {}) },
+      })
       return { ok: true, status: 200, _data: res?.result }
     }) as never)
     vi.spyOn(console, 'warn').mockImplementation(() => {})

@@ -1,17 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
-import { callYunleFinanceTransport, FinanceHttpError, resolveFinanceOrigin } from '~/utils/yunle-finance-http'
+import { callYunleRestTransport, FinanceHttpError, resolveFinanceOrigin } from '~/utils/yunle-finance-http'
 
-describe('callYunleFinanceTransport', () => {
-  it('calls Guangzhou HTTP with Authorization Bearer token, timeout, retry=0, and preserves payloads', async () => {
+describe('callYunleRestTransport', () => {
+  it('calls Guangzhou REST HTTP with Authorization Bearer token, timeout, retry=0, and preserves payloads', async () => {
     const httpFetch = vi.fn()
-      .mockResolvedValueOnce({ ok: true, status: 200, _data: null })
+      .mockResolvedValueOnce({ ok: true, status: 200, _data: { userId: 'u1' } })
       .mockResolvedValueOnce({ ok: true, status: 200, _data: { ok: false, code: 'already_signed_in' } })
       .mockResolvedValueOnce({ ok: true, status: 200, _data: { rejected: true, reason: 'restricted' } })
-    const callFunction = vi.fn()
 
     const deps = {
       origin: 'https://api.yunle.fun/',
-      app: { callFunction },
       auth: {
         getSession: vi.fn().mockResolvedValue({
           data: {
@@ -25,24 +23,30 @@ describe('callYunleFinanceTransport', () => {
       httpFetch,
     }
 
-    await expect(callYunleFinanceTransport({ action: 'getProfile' }, deps)).resolves.toBeNull()
-    await expect(callYunleFinanceTransport({ action: 'claimSignIn' }, deps, { requiresAuth: true })).resolves.toEqual({
+    await expect(callYunleRestTransport('/v1/account/me', deps)).resolves.toEqual({ userId: 'u1' })
+    await expect(callYunleRestTransport('/v1/account/signin', deps, { method: 'POST', requiresAuth: true })).resolves.toEqual({
       ok: false,
       code: 'already_signed_in',
     })
-    await expect(callYunleFinanceTransport({ action: 'deleteAccount' }, deps, { requiresAuth: true })).resolves.toEqual({
+    await expect(callYunleRestTransport('/v1/account/deletion', deps, { method: 'POST', requiresAuth: true })).resolves.toEqual({
       rejected: true,
       reason: 'restricted',
     })
 
-    expect(callFunction).not.toHaveBeenCalled()
-    expect(httpFetch).toHaveBeenCalledWith('https://api.yunle.fun/account-api', {
+    expect(httpFetch).toHaveBeenNthCalledWith(1, 'https://api.yunle.fun/v1/account/me', {
+      method: 'GET',
+      headers: {
+        authorization: 'Bearer cb-jwt-token',
+      },
+      ignoreResponseError: true,
+      timeout: 15_000,
+      retry: 0,
+    })
+    expect(httpFetch).toHaveBeenNthCalledWith(2, 'https://api.yunle.fun/v1/account/signin', {
       method: 'POST',
       headers: {
-        'content-type': 'application/json',
-        'authorization': 'Bearer cb-jwt-token',
+        authorization: 'Bearer cb-jwt-token',
       },
-      body: { action: 'getProfile' },
       ignoreResponseError: true,
       timeout: 15_000,
       retry: 0,
@@ -51,13 +55,11 @@ describe('callYunleFinanceTransport', () => {
 
   it('omits Authorization header for anonymous sessions on public reads', async () => {
     const httpFetch = vi.fn().mockResolvedValue({ ok: true, status: 200, _data: { leaders: [] } })
-    const callFunction = vi.fn()
 
-    const result = await callYunleFinanceTransport(
-      { action: 'getTipLeaderboard' },
+    const result = await callYunleRestTransport(
+      '/v1/billing/tips/leaderboard',
       {
         origin: 'https://api.yunle.fun',
-        app: { callFunction },
         auth: {
           getSession: vi.fn().mockResolvedValue({
             data: {
@@ -73,13 +75,9 @@ describe('callYunleFinanceTransport', () => {
     )
 
     expect(result).toEqual({ leaders: [] })
-    expect(callFunction).not.toHaveBeenCalled()
-    expect(httpFetch).toHaveBeenCalledWith('https://api.yunle.fun/account-api', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-      },
-      body: { action: 'getTipLeaderboard' },
+    expect(httpFetch).toHaveBeenCalledWith('https://api.yunle.fun/v1/billing/tips/leaderboard', {
+      method: 'GET',
+      headers: {},
       ignoreResponseError: true,
       timeout: 15_000,
       retry: 0,
@@ -88,15 +86,13 @@ describe('callYunleFinanceTransport', () => {
 
   it('rejects unauthenticated or anonymous sessions on requiresAuth HTTP calls', async () => {
     const httpFetch = vi.fn()
-    const callFunction = vi.fn()
 
     let caught: unknown
     try {
-      await callYunleFinanceTransport(
-        { action: 'deductCoin' },
+      await callYunleRestTransport(
+        '/v1/billing/coins/deductions',
         {
           origin: 'https://api.yunle.fun',
-          app: { callFunction },
           auth: {
             getSession: vi.fn().mockResolvedValue({
               data: {
@@ -109,7 +105,7 @@ describe('callYunleFinanceTransport', () => {
           },
           httpFetch,
         },
-        { requiresAuth: true },
+        { method: 'POST', requiresAuth: true },
       )
     }
     catch (err) {
@@ -124,52 +120,50 @@ describe('callYunleFinanceTransport', () => {
       code: 'unauthorized',
     })
     expect(httpFetch).not.toHaveBeenCalled()
-    expect(callFunction).not.toHaveBeenCalled()
   })
 
-  it('throws FinanceHttpError on non-2xx HTTP responses', async () => {
-    const httpFetch = vi.fn().mockResolvedValue({
-      ok: false,
-      status: 401,
-      _data: { error: '请先登录', code: 'unauthorized' },
-    })
-    const callFunction = vi.fn()
+  it('throws FinanceHttpError on non-2xx HTTP responses and exposes payload data', async () => {
+    const httpFetch = vi.fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        _data: { error: '请先登录', code: 'unauthorized' },
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        _data: { ok: false, code: 'acquisition_account_changed', error: '登录账号已变化', statusCode: 409, retryable: false },
+      })
 
-    let caught: unknown
-    try {
-      await callYunleFinanceTransport(
-        { action: 'listOrders' },
-        {
-          origin: 'https://api.yunle.fun',
-          app: { callFunction },
-          auth: {
-            getSession: vi.fn().mockResolvedValue({
-              data: { session: { access_token: 'expired-jwt' } },
-            }),
-          },
-          httpFetch,
-        },
-        { requiresAuth: true },
-      )
-    }
-    catch (err) {
-      caught = err
+    const deps = {
+      origin: 'https://api.yunle.fun',
+      auth: {
+        getSession: vi.fn().mockResolvedValue({
+          data: { session: { access_token: 'expired-jwt' } },
+        }),
+      },
+      httpFetch,
     }
 
-    expect(caught).toBeInstanceOf(FinanceHttpError)
-    expect(caught).toMatchObject({
+    await expect(callYunleRestTransport('/v1/billing/orders', deps, { requiresAuth: true })).rejects.toMatchObject({
       name: 'FinanceHttpError',
       message: '请先登录',
       httpStatus: 401,
       code: 'unauthorized',
     })
-    expect(callFunction).not.toHaveBeenCalled()
+
+    await expect(callYunleRestTransport('/v1/account/acquisitions', deps, { method: 'POST', requiresAuth: true })).rejects.toMatchObject({
+      name: 'FinanceHttpError',
+      httpStatus: 409,
+      code: 'acquisition_account_changed',
+      data: { ok: false, code: 'acquisition_account_changed', error: '登录账号已变化', statusCode: 409, retryable: false },
+    })
   })
 
   it('throws 503 FinanceHttpError when auth.getSession is unavailable', async () => {
-    await expect(callYunleFinanceTransport(
-      { action: 'getWallet' },
-      { origin: 'https://api.yunle.fun', app: null, auth: null },
+    await expect(callYunleRestTransport(
+      '/v1/account/me',
+      { origin: 'https://api.yunle.fun', auth: null },
     )).rejects.toMatchObject({
       name: 'FinanceHttpError',
       httpStatus: 503,
@@ -180,11 +174,10 @@ describe('callYunleFinanceTransport', () => {
   it('propagates transient getSession errors instead of treating them as signed-out', async () => {
     const httpFetch = vi.fn()
 
-    await expect(callYunleFinanceTransport(
-      { action: 'getAppSupport', appId: 'ai-sfc' },
+    await expect(callYunleRestTransport(
+      '/v1/billing/tips/apps/ai-sfc',
       {
         origin: 'https://api.yunle.fun',
-        app: null,
         auth: {
           getSession: vi.fn().mockResolvedValue({
             data: { session: null },
@@ -206,11 +199,10 @@ describe('callYunleFinanceTransport', () => {
   it('treats explicit signed-out error cleanly for public reads', async () => {
     const httpFetch = vi.fn().mockResolvedValue({ ok: true, status: 200, _data: { items: [] } })
 
-    await expect(callYunleFinanceTransport(
-      { action: 'getTipLeaderboard' },
+    await expect(callYunleRestTransport(
+      '/v1/billing/tips/leaderboard',
       {
         origin: 'https://api.yunle.fun',
-        app: null,
         auth: {
           getSession: vi.fn().mockResolvedValue({
             data: { session: null },
@@ -227,36 +219,60 @@ describe('callYunleFinanceTransport', () => {
     expect(resolveFinanceOrigin('https://staging-api.yunle.fun')).toBe('https://staging-api.yunle.fun')
   })
 
-  it('routes wxpay-order calls to /wxpay-order and exposes response payload on FinanceHttpError.data', async () => {
+  it('filters undefined query params and handles restrictionResponse=v1 errors', async () => {
     const httpFetch = vi.fn()
-      .mockResolvedValueOnce({ ok: true, status: 200, _data: { reconciled: 1, paid: 1 } })
-      .mockResolvedValueOnce({
-        ok: false,
-        status: 409,
-        _data: { ok: false, code: 'acquisition_account_changed', error: '登录账号已变化', statusCode: 409, retryable: false },
-      })
+      .mockResolvedValueOnce({ ok: true, status: 200, _data: { items: [], nextSkip: null } })
+      .mockResolvedValueOnce({ ok: true, status: 200, _data: { reward: 2 } })
+      .mockResolvedValueOnce({ ok: false, status: 403, _data: { error: '测试账号暂不支持此功能', code: 'synthetic_action_forbidden' } })
+
     const deps = {
-      origin: 'https://api.yunle.fun',
-      app: null,
+      origin: 'https://api.yunle.fun/',
       auth: {
         getSession: vi.fn().mockResolvedValue({
-          data: { session: { access_token: 'wx-jwt', user: { is_anonymous: false } } },
+          data: { session: { access_token: 'rest-jwt', user: { is_anonymous: false } } },
         }),
       },
       httpFetch,
     }
 
-    await expect(callYunleFinanceTransport({ action: 'reconcileOrders' }, deps, { functionName: 'wxpay-order', requiresAuth: true })).resolves.toEqual({ reconciled: 1, paid: 1 })
-    expect(httpFetch).toHaveBeenCalledWith('https://api.yunle.fun/wxpay-order', expect.objectContaining({
-      headers: { 'content-type': 'application/json', 'authorization': 'Bearer wx-jwt' },
-      body: { action: 'reconcileOrders' },
-    }))
+    await expect(callYunleRestTransport('/v1/billing/orders', deps, {
+      method: 'GET',
+      query: { skip: 0, limit: 10, cursor: undefined },
+      requiresAuth: true,
+    })).resolves.toEqual({ items: [], nextSkip: null })
+    expect(httpFetch).toHaveBeenNthCalledWith(1, 'https://api.yunle.fun/v1/billing/orders', {
+      method: 'GET',
+      headers: { authorization: 'Bearer rest-jwt' },
+      query: { skip: 0, limit: 10 },
+      ignoreResponseError: true,
+      timeout: 15_000,
+      retry: 0,
+    })
 
-    await expect(callYunleFinanceTransport({ action: 'recordUserAcquisition' }, deps, { requiresAuth: true })).rejects.toMatchObject({
+    await expect(callYunleRestTransport('/v1/account/signin', deps, {
+      method: 'POST',
+      query: { restrictionResponse: 'v1' },
+      body: { extra: 1 },
+      requiresAuth: true,
+    })).resolves.toEqual({ reward: 2 })
+    expect(httpFetch).toHaveBeenNthCalledWith(2, 'https://api.yunle.fun/v1/account/signin', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer rest-jwt' },
+      query: { restrictionResponse: 'v1' },
+      body: { extra: 1 },
+      ignoreResponseError: true,
+      timeout: 15_000,
+      retry: 0,
+    })
+
+    await expect(callYunleRestTransport('/v1/account/signin', deps, {
+      method: 'POST',
+      requiresAuth: true,
+    })).rejects.toMatchObject({
       name: 'FinanceHttpError',
-      httpStatus: 409,
-      code: 'acquisition_account_changed',
-      data: { ok: false, code: 'acquisition_account_changed', error: '登录账号已变化', statusCode: 409, retryable: false },
+      httpStatus: 403,
+      code: 'synthetic_action_forbidden',
+      data: { error: '测试账号暂不支持此功能', code: 'synthetic_action_forbidden' },
     })
   })
 })

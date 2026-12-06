@@ -20,7 +20,12 @@ it('shows the Play access date in the member view and keeps the paid date for re
   const paidRecord = { _id: 'alice', planId: 'basic', activeCycle: 'month', expireAt: paidExpireAt }
   h.callFunction.mockResolvedValueOnce({ result: { ...paidRecord, accessExpireAt } })
   h.callFunction.mockResolvedValueOnce({ result: paidRecord })
-  vi.spyOn($fetch, 'raw').mockImplementation((async (_url: string, init: { body: Record<string, unknown> }) => {
+  vi.spyOn($fetch, 'raw').mockImplementation((async (url: string, init: { method?: string, body?: Record<string, unknown> }) => {
+    if (url === 'https://api.yunle.fun/v1/account/membership') {
+      expect(init.method).toBe('GET')
+      const res = await h.callFunction({ name: 'account-api', data: { action: 'getMembership' } })
+      return { ok: true, status: 200, _data: res?.result }
+    }
     const res = await h.callFunction({ name: 'account-api', data: init.body })
     return { ok: true, status: 200, _data: res?.result }
   }) as never)

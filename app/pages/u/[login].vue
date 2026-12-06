@@ -7,31 +7,74 @@
  */
 import type { AppRecord } from '~/types/app'
 import type { FollowRelation, UserProfile } from '~/types/social'
+import type { PublicProfileBackend } from '~/utils/public-profile-client'
 import { Button } from '@/components/ui/button'
 import CloudAchievementCollection from '~/components/achievements/CloudAchievementCollection.vue'
 import AppSurfaceList from '~/components/apps/AppSurfaceList.vue'
 import { getEquippedCloud } from '~/utils/cloud-achievements'
 import { displayUserName } from '~/utils/mask'
+import { getCachedPublicProfileDirect } from '~/utils/public-profile-client'
+import { resolveFinanceOrigin } from '~/utils/yunle-finance-http'
 
 definePageMeta({ layout: 'default' })
 
 const route = useRoute()
+const config = useRuntimeConfig()
+const requestFetch = useRequestFetch()
 const { user } = useTcbAuth()
 const { getRelation } = useFollow()
 const { getUserApps } = useApps()
 
+const apiOrigin = resolveFinanceOrigin(config.public.financeOrigin).replace(/\/+$/, '')
+const backend: PublicProfileBackend = config.public.publicProfileBackend === 'shanghai'
+  ? 'shanghai'
+  : 'guangzhou'
+
 const loginParam = computed(() => String(route.params.login || ''))
 
-// 公开资料统一经同源 server route 读取：SSR、访客刷新与 SPA 跳转共用同一条无登录态依赖的链路。
-// identifier 在服务端按 login → uid 解析；只有明确的 404 才表示用户不存在。
+// SSR 走同源 /api/profile（带进程内 SWR 缓存与 SEO/OG）；
+// 客户端 SPA 跳转与重试直连 api.yunle.fun（含内存缓存与单飞去重），避免绕行 EdgeOne 云函数。
+let forceFreshNext = false
 const {
   data: profileData,
   status: profileStatus,
   error: profileError,
   refresh: refreshProfile,
-} = await useFetch<UserProfile>('/api/profile', {
-  query: { identifier: loginParam },
-})
+} = await useAsyncData<UserProfile>(
+  () => `public-profile:${loginParam.value}`,
+  async () => {
+    const bypassCache = forceFreshNext
+    forceFreshNext = false
+    const identifier = loginParam.value.trim()
+    if (!identifier)
+      throw createError({ statusCode: 400, message: '缺少用户标识' })
+
+    if (import.meta.client && apiOrigin) {
+      let result: UserProfile | null
+      try {
+        result = await getCachedPublicProfileDirect(
+          { identifier },
+          { apiOrigin, backend, bypassCache, useCache: true },
+        )
+      }
+      catch (err) {
+        throw createError({
+          statusCode: 502,
+          message: '公开用户资料服务暂时不可用',
+          cause: err,
+        })
+      }
+      if (!result)
+        throw createError({ statusCode: 404, message: '用户不存在' })
+      return result
+    }
+
+    return await requestFetch<UserProfile>('/api/profile', {
+      query: { identifier },
+    })
+  },
+  { watch: [loginParam] },
+)
 
 const profile = computed(() => profileData.value ?? null)
 const relation = ref<FollowRelation | null>(null)
@@ -50,6 +93,7 @@ const profileUnavailable = computed(() =>
 )
 
 async function retryProfile() {
+  forceFreshNext = true
   await refreshProfile()
 }
 

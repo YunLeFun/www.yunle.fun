@@ -1,4 +1,10 @@
 import { isTestAccountFeatureRestriction } from '~/utils/account-feature-restriction'
+import { FinanceHttpError } from '~/utils/yunle-finance-http'
+
+function isSyntheticRestrictionError(err: unknown): boolean {
+  return err instanceof FinanceHttpError
+    && (err.code === 'synthetic_action_forbidden' || isTestAccountFeatureRestriction(err.data))
+}
 
 /**
  * 每日签到 composable。
@@ -54,7 +60,7 @@ export interface SignInDay {
 }
 
 export function useSignIn() {
-  const callFinance = useYunleFinance()
+  const callRest = useYunleRest()
   const { user } = useTcbAuth()
   const coin = useCoin()
 
@@ -105,9 +111,9 @@ export function useSignIn() {
     }
     loading.value = true
     try {
-      const raw = await callFinance<unknown>(
-        { action: 'getSignInStatus', restrictionResponse: 'v1' },
-        { requiresAuth: true },
+      const raw = await callRest<unknown>(
+        '/v1/account/signin/status',
+        { method: 'GET', query: { restrictionResponse: 'v1' }, requiresAuth: true },
       )
       if (user.value?.id !== uid || acceptRestriction(raw, uid))
         return null
@@ -118,6 +124,10 @@ export function useSignIn() {
       return status.value
     }
     catch (err) {
+      if (user.value?.id === uid && isSyntheticRestrictionError(err)) {
+        acceptRestriction({ ok: false, code: 'synthetic_action_forbidden' }, uid)
+        return null
+      }
       console.warn('[useSignIn] fetchStatus failed:', err)
       return null
     }
@@ -134,9 +144,9 @@ export function useSignIn() {
     }
     historyLoading.value = true
     try {
-      const raw = await callFinance<unknown>(
-        { action: 'getSignInHistory', restrictionResponse: 'v1' },
-        { requiresAuth: true },
+      const raw = await callRest<unknown>(
+        '/v1/account/signin/history',
+        { method: 'GET', query: { restrictionResponse: 'v1' }, requiresAuth: true },
       )
       if (user.value?.id !== uid || acceptRestriction(raw, uid))
         return []
@@ -147,6 +157,10 @@ export function useSignIn() {
       return history.value
     }
     catch (err) {
+      if (user.value?.id === uid && isSyntheticRestrictionError(err)) {
+        acceptRestriction({ ok: false, code: 'synthetic_action_forbidden' }, uid)
+        return []
+      }
       console.warn('[useSignIn] fetchHistory failed:', err)
       return []
     }
@@ -164,9 +178,9 @@ export function useSignIn() {
       return null
     submitting.value = true
     try {
-      const raw = await callFinance<unknown>(
-        { action: 'signIn', restrictionResponse: 'v1' },
-        { requiresAuth: true },
+      const raw = await callRest<unknown>(
+        '/v1/account/signin',
+        { method: 'POST', query: { restrictionResponse: 'v1' }, requiresAuth: true },
       )
       if (user.value?.id !== uid || acceptRestriction(raw, uid))
         return null
@@ -186,6 +200,13 @@ export function useSignIn() {
       }
       await coin.refresh()
       return result
+    }
+    catch (err) {
+      if (user.value?.id === uid && isSyntheticRestrictionError(err)) {
+        acceptRestriction({ ok: false, code: 'synthetic_action_forbidden' }, uid)
+        return null
+      }
+      throw err
     }
     finally {
       submitting.value = false

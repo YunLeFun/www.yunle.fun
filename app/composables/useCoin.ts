@@ -58,7 +58,7 @@ export interface RewardHistoryPage {
  * - 与登录态联动：用户变化时自动刷新 / 清空
  */
 export function useCoin() {
-  const callFinance = useYunleFinance()
+  const callRest = useYunleRest()
   const { user } = useTcbAuth()
 
   const account = useState<AccountSnapshot | null>('coin_account', () => null)
@@ -79,7 +79,7 @@ export function useCoin() {
     error.value = null
     const requestedUserId = user.value.id
     try {
-      const result = await callFinance<AccountSnapshot>({ action: 'getAccount' }, { requiresAuth: true })
+      const result = await callRest<AccountSnapshot>('/v1/account/me', { method: 'GET', requiresAuth: true })
       if (user.value?.id !== requestedUserId)
         return null
       account.value = result
@@ -114,9 +114,9 @@ export function useCoin() {
   }): Promise<{ balance: number, deduped: boolean }> {
     if (import.meta.server)
       throw new Error('账户服务暂不可用')
-    const result = await callFinance<{ balance: number, deduped: boolean }>(
-      { action: 'deductCoin', ...params },
-      { requiresAuth: true },
+    const result = await callRest<{ balance: number, deduped: boolean }>(
+      '/v1/billing/coins/deductions',
+      { method: 'POST', body: params, requiresAuth: true },
     )
     // 同步本地余额
     if (account.value)
@@ -134,9 +134,9 @@ export function useCoin() {
     if (!user.value || import.meta.server)
       return { reconciled: 0, paid: 0 }
     try {
-      return await callFinance<{ reconciled: number, paid: number }>(
-        { action: 'reconcileOrders' },
-        { functionName: 'wxpay-order', requiresAuth: true },
+      return await callRest<{ reconciled: number, paid: number }>(
+        '/v1/payments/wechat/orders/reconcile',
+        { method: 'POST', body: {}, requiresAuth: true },
       )
     }
     catch (err) {
@@ -152,9 +152,9 @@ export function useCoin() {
   }> {
     if (import.meta.server)
       return { items: [], nextSkip: null }
-    return callFinance<{ items: CoinTransaction[], nextSkip: number | null }>(
-      { action: 'listTransactions', skip: params.skip ?? 0, limit: params.limit ?? 20 },
-      { requiresAuth: true },
+    return callRest<{ items: CoinTransaction[], nextSkip: number | null }>(
+      '/v1/billing/transactions',
+      { method: 'GET', query: { skip: params.skip ?? 0, limit: params.limit ?? 20 }, requiresAuth: true },
     )
   }
 
@@ -165,9 +165,9 @@ export function useCoin() {
   }> {
     if (import.meta.server)
       return { items: [], nextSkip: null }
-    return callFinance<{ items: OrderSummary[], nextSkip: number | null }>(
-      { action: 'listOrders', skip: params.skip ?? 0, limit: params.limit ?? 10 },
-      { requiresAuth: true },
+    return callRest<{ items: OrderSummary[], nextSkip: number | null }>(
+      '/v1/billing/orders',
+      { method: 'GET', query: { skip: params.skip ?? 0, limit: params.limit ?? 10 }, requiresAuth: true },
     )
   }
 
@@ -175,9 +175,9 @@ export function useCoin() {
   async function listRewardHistory(params: { skip?: number, limit?: number } = {}): Promise<RewardHistoryPage> {
     if (import.meta.server)
       return { items: [], nextSkip: null }
-    const raw = await callFinance<unknown>(
-      { action: 'listRewardHistory', skip: params.skip ?? 0, limit: params.limit ?? 20 },
-      { requiresAuth: true },
+    const raw = await callRest<unknown>(
+      '/v1/billing/rewards',
+      { method: 'GET', query: { skip: params.skip ?? 0, limit: params.limit ?? 20 }, requiresAuth: true },
     )
     if (isTestAccountFeatureRestriction(raw))
       return { items: [], nextSkip: null, restricted: true }

@@ -2,7 +2,6 @@ import type { Plugin } from 'vite'
 import process from 'node:process'
 import yaml from '@rollup/plugin-yaml'
 
-const DEFAULT_ACCOUNT_API_HTTP_URL = 'https://api.yunle.fun/account-api'
 const DEFAULT_CLOUDBASE_ENV_ID = 'yunlefun-8g7ybcxc7345c490'
 const CLOUDBASE_ENV_ID = process.env.NUXT_PUBLIC_CLOUDBASE_ENV_ID || DEFAULT_CLOUDBASE_ENV_ID
 const DEFAULT_APPS_PLATFORM_API_URL = 'https://api.yunle.fun'
@@ -84,10 +83,9 @@ export default defineNuxtConfig({
   runtimeConfig: {
     cookWebHandoffToken: '',
     publicContentApiUrl: process.env.NUXT_PUBLIC_CONTENT_API_URL || 'https://admin.yunle.fun/api/public-content',
-    // CloudBase account-api 的公开 HTTP 访问地址（server 端 SSR 代理 getProfile 用）。
-    // 官方生产域名是安全的只读默认值；本地/预发可用环境变量覆盖到对应环境。
-    publicProfileBackend: 'shanghai',
-    accountApiHttpUrl: process.env.NUXT_ACCOUNT_API_HTTP_URL || DEFAULT_ACCOUNT_API_HTTP_URL,
+    // 已在 Wave 4 默认切流至广州公开资料只读接口 `/v1/account/profiles`；仅显式配置旧环境变量时保留回归开关。
+    publicProfileBackend: process.env.NUXT_PUBLIC_PROFILE_BACKEND || 'guangzhou',
+    accountApiHttpUrl: process.env.NUXT_ACCOUNT_API_HTTP_URL || '',
     // apps.yunle.fun 的受控目录 API；官网不再直读已设为 ADMINONLY 的应用/工坊集合。
     appsPlatformApiUrl: process.env.NUXT_APPS_PLATFORM_API_URL || DEFAULT_APPS_PLATFORM_API_URL,
     // 领取页服务端只用它把可信来源 IP 签成短时匿名凭证；必须与 account-api 配置一致。
@@ -114,6 +112,7 @@ export default defineNuxtConfig({
       authOrigin: process.env.NUXT_PUBLIC_AUTH_ORIGIN || 'https://auth.yunle.fun',
       authClientId: process.env.NUXT_PUBLIC_AUTH_CLIENT_ID || 'www-web',
       financeOrigin: process.env.NUXT_PUBLIC_FINANCE_ORIGIN || 'https://api.yunle.fun',
+      publicProfileBackend: process.env.NUXT_PUBLIC_PUBLIC_PROFILE_BACKEND || process.env.NUXT_PUBLIC_PROFILE_BACKEND || 'guangzhou',
       githubClientId: process.env.NUXT_PUBLIC_GITHUB_CLIENT_ID || '',
       cloudbaseEnvId: CLOUDBASE_ENV_ID,
       cloudbaseStoragePublicOrigin: process.env.NUXT_PUBLIC_CLOUDBASE_STORAGE_PUBLIC_ORIGIN

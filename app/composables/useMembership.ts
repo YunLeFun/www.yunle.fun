@@ -26,7 +26,7 @@ function deriveState(record: MembershipRecord | null, now: number): MembershipSt
  * - 与 useTcbAuth 联动：用户登出时自动清空
  */
 export function useMembership() {
-  const callFinance = useYunleFinance()
+  const callRest = useYunleRest()
   const { user } = useTcbAuth()
 
   const record = useState<MembershipRecord | null>('membership_record', () => null)
@@ -49,7 +49,7 @@ export function useMembership() {
     error.value = null
     const requestedUserId = user.value.id
     try {
-      const value = await callFinance<unknown>({ action: 'getMembership' }, { requiresAuth: true })
+      const value = await callRest<unknown>('/v1/account/membership', { method: 'GET', requiresAuth: true })
       if (user.value?.id !== requestedUserId)
         return null
       record.value = value && typeof value === 'object' ? value as MembershipRecord : null

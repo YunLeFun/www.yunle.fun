@@ -6,7 +6,7 @@ import type { FeedResult } from '~/types/social'
  * 对接 account-api 的 `getFollowingFeed`：拉取「我关注的人」最近发布的公开应用。
  */
 export function useFeed() {
-  const callFinance = useYunleFinance()
+  const callRest = useYunleRest()
   const { user } = useTcbAuth()
 
   /** 关注动态分页（需登录），失败返回空 */
@@ -15,9 +15,9 @@ export function useFeed() {
     if (!user.value)
       return empty
     try {
-      const res = await callFinance<FeedResult>(
-        { action: 'getFollowingFeed', skip: params.skip ?? 0, limit: params.limit ?? 20 },
-        { requiresAuth: true },
+      const res = await callRest<FeedResult>(
+        '/v1/social/feed',
+        { method: 'GET', query: { skip: params.skip ?? 0, limit: params.limit ?? 20 }, requiresAuth: true },
       )
       return res ?? empty
     }

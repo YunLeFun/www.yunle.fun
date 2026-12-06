@@ -25,22 +25,23 @@ function isAvatarUploadResult(value: unknown): value is AvatarUploadResult {
 }
 
 export function useAvatarUpload() {
-  const callFinance = useYunleFinance()
+  const callRest = useYunleRest()
 
   async function uploadAvatar(file: File): Promise<AvatarUploadResult> {
     if (import.meta.server)
       throw new Error('头像上传服务不可用')
 
     const data = await readFileAsDataUrl(file)
-    const result = await callFinance<unknown>(
+    const result = await callRest<unknown>(
+      '/v1/avatars',
       {
-        action: 'uploadAvatar',
-        avatar: {
+        method: 'POST',
+        body: {
           contentType: file.type || 'image/jpeg',
           data,
         },
+        requiresAuth: true,
       },
-      { requiresAuth: true },
     )
     if (!isAvatarUploadResult(result))
       throw new Error('头像上传失败')

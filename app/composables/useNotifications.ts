@@ -8,7 +8,7 @@ import { isTestAccountFeatureRestriction } from '~/utils/account-feature-restric
  * - unread 用 useState 全局共享（铃铛红点与弹窗共用一份）
  */
 export function useNotifications() {
-  const callFinance = useYunleFinance()
+  const callRest = useYunleRest()
   const { user } = useTcbAuth()
 
   const unread = useState<number>('notif_unread', () => 0)
@@ -40,9 +40,9 @@ export function useNotifications() {
       return
     }
     try {
-      const rawResult = await callFinance<{ unread: number }>(
-        { action: 'getUnreadCount', restrictionResponse: 'v1' },
-        { requiresAuth: true },
+      const rawResult = await callRest<{ unread: number }>(
+        '/v1/social/notifications/unread-count',
+        { method: 'GET', query: { restrictionResponse: 'v1' }, requiresAuth: true },
       )
       if (userId.value !== uid || acceptRestriction(rawResult, uid))
         return
@@ -62,9 +62,9 @@ export function useNotifications() {
     if (!uid || import.meta.server || restricted.value)
       return empty
     try {
-      const rawResult = await callFinance<NotificationListResult>(
-        { action: 'listNotifications', skip: params.skip ?? 0, limit: params.limit ?? 20, restrictionResponse: 'v1' },
-        { requiresAuth: true },
+      const rawResult = await callRest<NotificationListResult>(
+        '/v1/social/notifications',
+        { method: 'GET', query: { skip: params.skip ?? 0, limit: params.limit ?? 20, restrictionResponse: 'v1' }, requiresAuth: true },
       )
       if (userId.value !== uid || acceptRestriction(rawResult, uid))
         return empty
@@ -84,9 +84,9 @@ export function useNotifications() {
     if (!uid || import.meta.server || restricted.value)
       return false
     try {
-      const rawResult = await callFinance<{ ok?: boolean }>(
-        { action: 'markNotificationsRead', ids, restrictionResponse: 'v1' },
-        { requiresAuth: true },
+      const rawResult = await callRest<{ ok?: boolean }>(
+        '/v1/social/notifications/read',
+        { method: 'POST', query: { restrictionResponse: 'v1' }, body: ids !== undefined ? { ids } : {}, requiresAuth: true },
       )
       if (userId.value !== uid || acceptRestriction(rawResult, uid))
         return false

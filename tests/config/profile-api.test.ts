@@ -9,10 +9,13 @@ describe('public profile API configuration', () => {
     vi.unstubAllEnvs()
   })
 
-  it('has a safe production default when EdgeOne omits the optional override', async () => {
+  it('defaults to guangzhou public profiles and omits legacy /account-api HTTP fallback', async () => {
+    vi.stubEnv('NUXT_PUBLIC_PROFILE_BACKEND', '')
     vi.stubEnv('NUXT_ACCOUNT_API_HTTP_URL', '')
     const config = await loadNuxtConfig({ cwd: rootDir })
 
-    expect(config.runtimeConfig?.accountApiHttpUrl).toBe('https://api.yunle.fun/account-api')
+    expect(config.runtimeConfig?.publicProfileBackend).toBe('guangzhou')
+    expect(config.runtimeConfig?.public?.publicProfileBackend).toBe('guangzhou')
+    expect(config.runtimeConfig?.accountApiHttpUrl).toBe('')
   })
 })

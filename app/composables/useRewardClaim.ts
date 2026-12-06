@@ -18,7 +18,7 @@ async function publicTokenDigest(token: string) {
 }
 
 export function useRewardClaim() {
-  const callFinance = useYunleFinance()
+  const callRest = useYunleRest()
   const coin = useCoin()
   const loading = ref(false)
   const claiming = ref(false)
@@ -28,9 +28,9 @@ export function useRewardClaim() {
       throw new Error('领取服务暂不可用')
     loading.value = true
     try {
-      return await callFinance<RewardClaimCampaignView>(
-        { action: 'getRewardClaimCampaign', token },
-        { requiresAuth: false },
+      return await callRest<RewardClaimCampaignView>(
+        '/v1/rewards/campaigns/inspect',
+        { method: 'POST', body: { token }, requiresAuth: false },
       )
     }
     finally {
@@ -48,9 +48,9 @@ export function useRewardClaim() {
         method: 'POST',
         body: { linkDigest },
       })
-      const result = await callFinance<RewardClaimResult>(
-        { action: 'claimRewardCampaign', token, rateTicket: ticket.rateTicket },
-        { requiresAuth: true },
+      const result = await callRest<RewardClaimResult>(
+        '/v1/rewards/campaigns/claim',
+        { method: 'POST', body: { token, rateTicket: ticket.rateTicket }, requiresAuth: true },
       )
       if (result.status === 'succeeded')
         await coin.refresh()

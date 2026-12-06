@@ -11,6 +11,7 @@ import { useFollow } from '../app/composables/useFollow'
 import { useNotifications } from '../app/composables/useNotifications'
 import { useUserProfile } from '../app/composables/useUserProfile'
 import { toPublicAvatarUrl } from '../app/utils/avatar'
+import { clearPublicProfileClientCache } from '../app/utils/public-profile-client'
 
 const h = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -47,6 +48,7 @@ const Harness = defineComponent({
 describe('account social & inbox HTTP transport path', () => {
   beforeEach(() => {
     clearNuxtState()
+    clearPublicProfileClientCache()
     const pub = useRuntimeConfig().public
     pub.financeOrigin = 'https://api.yunle.fun'
     pub.cloudbaseEnvId = 'test-tenant-env'
@@ -81,10 +83,9 @@ describe('account social & inbox HTTP transport path', () => {
       isFollowing: false,
       isFollowedBy: false,
     })
-    expect(h.rawFetch).toHaveBeenLastCalledWith('https://api.yunle.fun/account-api', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: { action: 'getRelation', targetId: 'target-1' },
+    expect(h.rawFetch).toHaveBeenLastCalledWith('https://api.yunle.fun/v1/social/relations/target-1', {
+      method: 'GET',
+      headers: {},
       ignoreResponseError: true,
       timeout: 15_000,
       retry: 0,
@@ -112,13 +113,11 @@ describe('account social & inbox HTTP transport path', () => {
       following: true,
       deduped: false,
     })
-    expect(h.rawFetch).toHaveBeenLastCalledWith('https://api.yunle.fun/account-api', {
-      method: 'POST',
+    expect(h.rawFetch).toHaveBeenLastCalledWith('https://api.yunle.fun/v1/social/following/target-1', {
+      method: 'PUT',
       headers: {
-        'content-type': 'application/json',
-        'authorization': 'Bearer user-jwt',
+        authorization: 'Bearer user-jwt',
       },
-      body: { action: 'followUser', targetId: 'target-1' },
       ignoreResponseError: true,
       timeout: 15_000,
       retry: 0,
@@ -153,13 +152,12 @@ describe('account social & inbox HTTP transport path', () => {
       _data: { ok: false, code: 'synthetic_action_forbidden', retryable: false },
     })
     await expect(notifFlow.list()).resolves.toEqual({ items: [], nextSkip: null })
-    expect(h.rawFetch).toHaveBeenLastCalledWith('https://api.yunle.fun/account-api', {
-      method: 'POST',
+    expect(h.rawFetch).toHaveBeenLastCalledWith('https://api.yunle.fun/v1/social/notifications', {
+      method: 'GET',
       headers: {
-        'content-type': 'application/json',
-        'authorization': 'Bearer user2-jwt',
+        authorization: 'Bearer user2-jwt',
       },
-      body: { action: 'listNotifications', skip: 0, limit: 20, restrictionResponse: 'v1' },
+      query: { skip: 0, limit: 20, restrictionResponse: 'v1' },
       ignoreResponseError: true,
       timeout: 15_000,
       retry: 0,
@@ -181,13 +179,14 @@ describe('account social & inbox HTTP transport path', () => {
 
     const pendingWrite = profileFlow.upsertMyProfile({ nickname: '测试昵称' })
     await vi.waitFor(() => expect(h.rawFetch).toHaveBeenCalledOnce())
-    expect(h.rawFetch).toHaveBeenLastCalledWith('https://api.yunle.fun/account-api', {
-      method: 'POST',
+    expect(h.rawFetch).toHaveBeenLastCalledWith('https://api.yunle.fun/v1/account/profiles/me', {
+      method: 'PATCH',
       headers: {
         'content-type': 'application/json',
         'authorization': 'Bearer user-jwt',
       },
-      body: { action: 'upsertMyProfile', profile: { nickname: '测试昵称' }, restrictionResponse: 'v1' },
+      query: { restrictionResponse: 'v1' },
+      body: { nickname: '测试昵称' },
       ignoreResponseError: true,
       timeout: 15_000,
       retry: 0,
@@ -218,13 +217,12 @@ describe('account social & inbox HTTP transport path', () => {
     })
     const feed = await feedFlow.getFollowingFeed({ skip: 0, limit: 10 })
     expect(feed.items).toHaveLength(1)
-    expect(h.rawFetch).toHaveBeenLastCalledWith('https://api.yunle.fun/account-api', {
-      method: 'POST',
+    expect(h.rawFetch).toHaveBeenLastCalledWith('https://api.yunle.fun/v1/social/feed', {
+      method: 'GET',
       headers: {
-        'content-type': 'application/json',
-        'authorization': 'Bearer user-jwt',
+        authorization: 'Bearer user-jwt',
       },
-      body: { action: 'getFollowingFeed', skip: 0, limit: 10 },
+      query: { skip: 0, limit: 10 },
       ignoreResponseError: true,
       timeout: 15_000,
       retry: 0,
@@ -243,13 +241,14 @@ describe('account social & inbox HTTP transport path', () => {
       },
     })
     await expect(achievementsFlow.record({ kind: 'explore', appId: 'app-1' })).resolves.toBe(true)
-    expect(h.rawFetch).toHaveBeenLastCalledWith('https://api.yunle.fun/account-api', {
+    expect(h.rawFetch).toHaveBeenLastCalledWith('https://api.yunle.fun/v1/account/achievements/events', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
         'authorization': 'Bearer user-jwt',
       },
-      body: { action: 'recordCloudAchievementEvent', kind: 'explore', appId: 'app-1', eventId: expect.any(String), restrictionResponse: 'v1' },
+      query: { restrictionResponse: 'v1' },
+      body: { kind: 'explore', appId: 'app-1', eventId: expect.any(String) },
       ignoreResponseError: true,
       timeout: 15_000,
       retry: 0,
@@ -280,18 +279,20 @@ describe('account social & inbox HTTP transport path', () => {
     const file = new File([new Uint8Array([0x89, 0x50, 0x4E, 0x47])], 'avatar.png', { type: 'image/png' })
     const uploaded = await avatarFlow.uploadAvatar(file)
     expect(uploaded.fileID).toBe('https://api.yunle.fun/v1/avatars/0123456789abcdef_1790000000000_12345678.png')
-    expect(h.rawFetch).toHaveBeenNthCalledWith(1, 'https://api.yunle.fun/account-api', expect.objectContaining({
+    expect(h.rawFetch).toHaveBeenNthCalledWith(1, 'https://api.yunle.fun/v1/avatars', expect.objectContaining({
+      method: 'POST',
       headers: { 'content-type': 'application/json', 'authorization': 'Bearer user-jwt' },
       body: expect.objectContaining({
-        action: 'uploadAvatar',
-        avatar: expect.objectContaining({ contentType: 'image/png', data: expect.stringMatching(/^data:image\/png;base64,/) }),
+        contentType: 'image/png',
+        data: expect.stringMatching(/^data:image\/png;base64,/),
       }),
     }))
 
     await expect(coinFlow.reconcileOrders()).resolves.toEqual({ reconciled: 2, paid: 1 })
-    expect(h.rawFetch).toHaveBeenNthCalledWith(2, 'https://api.yunle.fun/wxpay-order', expect.objectContaining({
+    expect(h.rawFetch).toHaveBeenNthCalledWith(2, 'https://api.yunle.fun/v1/payments/wechat/orders/reconcile', expect.objectContaining({
+      method: 'POST',
       headers: { 'content-type': 'application/json', 'authorization': 'Bearer user-jwt' },
-      body: { action: 'reconcileOrders' },
+      body: {},
     }))
 
     expect(toPublicAvatarUrl(uploaded.fileID, 'yunlefun-8g7ybcxc7345c490', 'https://7975-yunlefun-8g7ybcxc7345c490-1325586649.tcb.qcloud.la'))

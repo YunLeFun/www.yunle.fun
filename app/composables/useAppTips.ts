@@ -37,7 +37,7 @@ export interface LeaderboardItem {
 }
 
 export function useAppTips() {
-  const callFinance = useYunleFinance()
+  const callRest = useYunleRest()
   const { user } = useTcbAuth()
   const coin = useCoin()
 
@@ -46,9 +46,9 @@ export function useAppTips() {
     if (import.meta.server)
       return null
     try {
-      return await callFinance<AppSupport | null>(
-        { action: 'getAppSupport', appId },
-        { requiresAuth: false },
+      return await callRest<AppSupport | null>(
+        `/v1/billing/tips/apps/${encodeURIComponent(appId)}`,
+        { method: 'GET', requiresAuth: false },
       )
     }
     catch (err) {
@@ -61,9 +61,9 @@ export function useAppTips() {
   async function tip(appId: string): Promise<TipResult> {
     if (!user.value || import.meta.server)
       throw new Error('请先登录')
-    const result = await callFinance<TipResult>(
-      { action: 'tip', appId },
-      { requiresAuth: true },
+    const result = await callRest<TipResult>(
+      '/v1/billing/tips',
+      { method: 'POST', body: { appId }, requiresAuth: true },
     )
     await coin.refresh()
     return result
@@ -74,9 +74,9 @@ export function useAppTips() {
     if (import.meta.server)
       return []
     try {
-      const result = await callFinance<{ items: LeaderboardItem[] }>(
-        { action: 'getTipLeaderboard', limit },
-        { requiresAuth: false },
+      const result = await callRest<{ items: LeaderboardItem[] }>(
+        '/v1/billing/tips/leaderboard',
+        { method: 'GET', query: { limit }, requiresAuth: false },
       )
       return result.items
     }

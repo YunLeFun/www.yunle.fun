@@ -9,7 +9,7 @@ const EMPTY_RELATION: FollowRelation = { isFollowing: false, isFollowedBy: false
  * - 单向关注（微博 / B 站式），跨站平台级（uid 维度，与云币 / 会员一致）
  */
 export function useFollow() {
-  const callFinance = useYunleFinance()
+  const callRest = useYunleRest()
   const { user } = useTcbAuth()
 
   /** 读取我与某用户的关系（公开；未登录均为 false） */
@@ -17,9 +17,9 @@ export function useFollow() {
     if (import.meta.server || !targetId)
       return { ...EMPTY_RELATION }
     try {
-      const result = await callFinance<FollowRelation | null>(
-        { action: 'getRelation', targetId },
-        { requiresAuth: false },
+      const result = await callRest<FollowRelation | null>(
+        `/v1/social/relations/${encodeURIComponent(targetId)}`,
+        { method: 'GET', requiresAuth: false },
       )
       return result ?? { ...EMPTY_RELATION }
     }
@@ -33,9 +33,9 @@ export function useFollow() {
   async function follow(targetId: string): Promise<FollowResult> {
     if (!user.value || import.meta.server)
       throw new Error('请先登录')
-    return await callFinance<FollowResult>(
-      { action: 'followUser', targetId },
-      { requiresAuth: true },
+    return await callRest<FollowResult>(
+      `/v1/social/following/${encodeURIComponent(targetId)}`,
+      { method: 'PUT', requiresAuth: true },
     )
   }
 
@@ -43,9 +43,9 @@ export function useFollow() {
   async function unfollow(targetId: string): Promise<FollowResult> {
     if (!user.value || import.meta.server)
       throw new Error('请先登录')
-    return await callFinance<FollowResult>(
-      { action: 'unfollowUser', targetId },
-      { requiresAuth: true },
+    return await callRest<FollowResult>(
+      `/v1/social/following/${encodeURIComponent(targetId)}`,
+      { method: 'DELETE', requiresAuth: true },
     )
   }
 
@@ -58,10 +58,11 @@ export function useFollow() {
     const empty: FollowListResult = { items: [], nextSkip: null }
     if (import.meta.server || !userId)
       return empty
+    const pathSegment = action === 'listFollowing' ? 'following' : 'followers'
     try {
-      const result = await callFinance<FollowListResult | null>(
-        { action, userId, skip: params.skip ?? 0, limit: params.limit ?? 20 },
-        { requiresAuth: false },
+      const result = await callRest<FollowListResult | null>(
+        `/v1/social/users/${encodeURIComponent(userId)}/${pathSegment}`,
+        { method: 'GET', query: { skip: params.skip ?? 0, limit: params.limit ?? 20 }, requiresAuth: false },
       )
       return result ?? empty
     }
