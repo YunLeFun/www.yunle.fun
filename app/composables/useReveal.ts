@@ -1,8 +1,22 @@
 import type { Directive } from 'vue'
 
-const observers = new WeakMap<Element, IntersectionObserver>()
 const pending = new Map<HTMLElement, number>()
+let sharedObserver: IntersectionObserver | null = null
 let revealFrame = 0
+
+function getObserver() {
+  if (sharedObserver)
+    return sharedObserver
+  sharedObserver = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting)
+        continue
+      entry.target.classList.add('ylf-reveal--in')
+      sharedObserver?.unobserve(entry.target)
+    }
+  }, { rootMargin: '0px 0px -12% 0px' })
+  return sharedObserver
+}
 
 function flushRevealQueue() {
   revealFrame = 0
@@ -24,20 +38,14 @@ function flushRevealQueue() {
       toReveal.push({ el, delay })
   }
 
+  if (!toReveal.length)
+    return
+
+  const observer = getObserver()
   for (const { el, delay } of toReveal) {
     el.style.setProperty('--reveal-delay', `${delay}ms`)
     el.classList.add('ylf-reveal')
-
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry?.isIntersecting)
-        return
-      el.classList.add('ylf-reveal--in')
-      observer.disconnect()
-      observers.delete(el)
-    }, { rootMargin: '0px 0px -12% 0px' })
-
     observer.observe(el)
-    observers.set(el, observer)
   }
 }
 
@@ -61,7 +69,6 @@ export const vReveal: Directive<HTMLElement, number | undefined> = {
   },
   unmounted(el) {
     pending.delete(el)
-    observers.get(el)?.disconnect()
-    observers.delete(el)
+    sharedObserver?.unobserve(el)
   },
 }

@@ -3,6 +3,7 @@ import type { User } from '~/composables/auth/types'
 import { ChevronRightIcon } from '@lucide/vue'
 import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 import {
+  Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -25,6 +26,8 @@ const emit = defineEmits<{
   navigate: []
 }>()
 
+const open = defineModel<boolean>('open', { default: false })
+
 const { collect } = useCloudCollection()
 // 只读登录态展示账号卡片；登录恢复由全局中间件负责
 const user = useState<User | null>('auth_user', () => null)
@@ -32,81 +35,83 @@ const { equipped: equippedCloud } = useCloudAchievementDisplay()
 </script>
 
 <template>
-  <SheetContent class="ylf-nav-drawer w-[min(22rem,88vw)] gap-0 overflow-x-hidden p-0" side="right">
-    <!-- 晴空抬头：一朵小云在角落打招呼，戳一下会 Q 弹并记进云朵收藏 -->
-    <SheetHeader class="ylf-nav-drawer__sky">
-      <YlfCuteCloud shape="round" face mood="happy" class="ylf-nav-drawer__cloud" @click="collect($event.currentTarget)" />
-      <YlfCuteCloud shape="small" class="ylf-nav-drawer__cloud ylf-nav-drawer__cloud--far" />
-      <SheetTitle class="ylf-nav-drawer__title">
-        主导航
-      </SheetTitle>
-      <SheetDescription class="ylf-nav-drawer__description">
-        浏览云乐坊的主要页面和账号入口
-      </SheetDescription>
-    </SheetHeader>
+  <Sheet v-model:open="open">
+    <SheetContent class="ylf-nav-drawer w-[min(22rem,88vw)] gap-0 overflow-x-hidden p-0" side="right">
+      <!-- 晴空抬头：一朵小云在角落打招呼，戳一下会 Q 弹并记进云朵收藏 -->
+      <SheetHeader class="ylf-nav-drawer__sky">
+        <YlfCuteCloud shape="round" face mood="happy" class="ylf-nav-drawer__cloud" @click="collect($event.currentTarget)" />
+        <YlfCuteCloud shape="small" class="ylf-nav-drawer__cloud ylf-nav-drawer__cloud--far" />
+        <SheetTitle class="ylf-nav-drawer__title">
+          主导航
+        </SheetTitle>
+        <SheetDescription class="ylf-nav-drawer__description">
+          浏览云乐坊的主要页面和账号入口
+        </SheetDescription>
+      </SheetHeader>
 
-    <div class="flex flex-1 flex-col gap-4 px-4 pt-4 pb-6">
-      <NuxtLink
-        v-if="user"
-        to="/profile"
-        class="ylf-nav-drawer__account ylf-nav-drawer__item"
-        style="--i: 0"
-        @click="emit('navigate')"
-      >
-        <MemberAvatar
-          :src="user.avatar"
-          :alt="user.nickname || user.login || '我'"
-          size="lg"
-          :equipped-cloud="equippedCloud"
-        />
-        <span class="min-w-0 flex-1">
-          <span class="block truncate text-sm font-semibold text-foreground">{{ user.nickname || user.login || '我的账号' }}</span>
-          <span class="block truncate text-xs text-muted-foreground">个人中心 · 钱包 · 设置</span>
-        </span>
-        <ChevronRightIcon class="ylf-nav-drawer__chevron" aria-hidden="true" />
-      </NuxtLink>
-
-      <!-- 云端明信片：每个入口是一张带齿孔边的小明信片，小云驮着图标；当前页盖一枚邮戳 -->
-      <nav class="ylf-postcards" aria-label="移动端主导航">
+      <div class="flex flex-1 flex-col gap-4 px-4 pt-4 pb-6">
         <NuxtLink
-          v-for="(item, index) in items"
-          :key="item.to"
-          :to="item.to"
-          class="ylf-postcard ylf-nav-drawer__item"
-          :style="{ '--i': index + 1, '--sky': item.sky, '--ink': item.tone }"
-          :data-active="item.active ? '' : undefined"
-          :aria-current="item.active ? 'page' : undefined"
-          data-vt="page-header"
-          data-vt-link="page-header"
+          v-if="user"
+          to="/profile"
+          class="ylf-nav-drawer__account ylf-nav-drawer__item"
+          style="--i: 0"
           @click="emit('navigate')"
         >
-          <span class="ylf-postcard__no" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
-          <span class="ylf-postcard__label">{{ item.label }}</span>
-          <span class="ylf-postcard__hint">{{ item.hint }}</span>
-          <span class="ylf-postcard__rider" aria-hidden="true">
-            <YlfCuteCloud shape="round" face :mood="item.active ? 'happy' : 'calm'" class="ylf-postcard__cloud" />
-            <span class="ylf-postcard__icon">
-              <Icon :name="item.icon" class="size-3.5" />
-            </span>
+          <MemberAvatar
+            :src="user.avatar"
+            :alt="user.nickname || user.login || '我'"
+            size="lg"
+            :equipped-cloud="equippedCloud"
+          />
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm font-semibold text-foreground">{{ user.nickname || user.login || '我的账号' }}</span>
+            <span class="block truncate text-xs text-muted-foreground">个人中心 · 钱包 · 设置</span>
           </span>
-          <span v-if="item.active" class="ylf-postcard__stamp" aria-hidden="true">你在这里</span>
+          <ChevronRightIcon class="ylf-nav-drawer__chevron" aria-hidden="true" />
         </NuxtLink>
-      </nav>
 
-      <div class="ylf-nav-drawer__footer ylf-nav-drawer__item" :style="{ '--i': items.length + 1 }">
-        <span class="text-xs text-muted-foreground">{{ user ? '通知与账号' : '登录后同步你的晴空' }}</span>
-        <div class="flex items-center justify-end gap-1.5">
-          <ClientOnly>
-            <HeaderAuthArea guest-presentation="labeled" />
+        <!-- 云端明信片：每个入口是一张带齿孔边的小明信片，小云驮着图标；当前页盖一枚邮戳 -->
+        <nav class="ylf-postcards" aria-label="移动端主导航">
+          <NuxtLink
+            v-for="(item, index) in items"
+            :key="item.to"
+            :to="item.to"
+            class="ylf-postcard ylf-nav-drawer__item"
+            :style="{ '--i': index + 1, '--sky': item.sky, '--ink': item.tone }"
+            :data-active="item.active ? '' : undefined"
+            :aria-current="item.active ? 'page' : undefined"
+            data-vt="page-header"
+            data-vt-link="page-header"
+            @click="emit('navigate')"
+          >
+            <span class="ylf-postcard__no" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
+            <span class="ylf-postcard__label">{{ item.label }}</span>
+            <span class="ylf-postcard__hint">{{ item.hint }}</span>
+            <span class="ylf-postcard__rider" aria-hidden="true">
+              <YlfCuteCloud shape="round" face :mood="item.active ? 'happy' : 'calm'" class="ylf-postcard__cloud" />
+              <span class="ylf-postcard__icon">
+                <Icon :name="item.icon" class="size-3.5" />
+              </span>
+            </span>
+            <span v-if="item.active" class="ylf-postcard__stamp" aria-hidden="true">你在这里</span>
+          </NuxtLink>
+        </nav>
 
-            <template #fallback>
-              <HeaderAuthSkeleton />
-            </template>
-          </ClientOnly>
+        <div class="ylf-nav-drawer__footer ylf-nav-drawer__item" :style="{ '--i': items.length + 1 }">
+          <span class="text-xs text-muted-foreground">{{ user ? '通知与账号' : '登录后同步你的晴空' }}</span>
+          <div class="flex items-center justify-end gap-1.5">
+            <ClientOnly>
+              <HeaderAuthArea guest-presentation="labeled" />
+
+              <template #fallback>
+                <HeaderAuthSkeleton />
+              </template>
+            </ClientOnly>
+          </div>
         </div>
       </div>
-    </div>
-  </SheetContent>
+    </SheetContent>
+  </Sheet>
 </template>
 
 <!-- 抽屉通过 Portal 渲染到 body，其外框样式不受 scoped 约束，这里用不带作用域的类名维护。 -->

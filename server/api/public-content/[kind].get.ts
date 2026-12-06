@@ -45,12 +45,17 @@ export default defineEventHandler(async (event) => {
   if (!base)
     throw createError({ statusCode: 503, message: '公共内容服务尚未配置' })
   try {
-    const result = validatePublished(await $fetch(`${base}/${kind}`, { timeout: 5000, retry: 0 }), kind)
+    const result = validatePublished(await $fetch(`${base}/${kind}`, { timeout: 2500, retry: 0, redirect: 'manual' }), kind)
     return respondPublished(event, result)
   }
   catch (error) {
     if (isUpstreamNotFound(error))
       return respondPublished(event, createUnpublishedContent(kind))
+    const query = typeof getQuery === 'function' ? getQuery(event) : undefined
+    if (kind === 'announcements' && query?.optional === '1') {
+      setResponseStatus(event, 204)
+      return null
+    }
     throw createError({ statusCode: 503, message: '公共内容暂时不可用' })
   }
 })

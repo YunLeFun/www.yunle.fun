@@ -30,7 +30,9 @@ const emit = defineEmits<{
         alt=""
         width="24"
         height="24"
+        loading="lazy"
         decoding="async"
+        fetchpriority="low"
       >
     </span>
     <span class="home-hero-apps-strip__label">精选云端应用 · 向下探索</span>

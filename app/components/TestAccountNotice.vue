@@ -30,7 +30,7 @@ const notice = computed(() => notices[props.feature])
 
 <template>
   <div class="flex items-start gap-3 rounded-xl border border-default bg-muted/30 p-4" role="status" :data-testid="`test-account-${feature}`">
-    <Icon name="i-lucide-info" class="mt-0.5 size-5 shrink-0 text-muted" />
+    <Icon name="i-lucide-info" class="mt-0.5 size-5 shrink-0 text-muted" aria-hidden="true" role="presentation" />
     <div class="space-y-1">
       <p class="text-sm font-medium text-highlighted">
         {{ notice.title }}

@@ -7,10 +7,10 @@ export default defineEventHandler(async (event) => {
   if (!APP_KEY_PATTERN.test(key))
     throw createError({ statusCode: 400, message: '应用标识无效' })
 
-  const response = await fetchAppsPlatform<{ app: AppRecord }>(
+  const response = await fetchAppsPlatformCached<{ app: AppRecord }>(
     event,
     `/v1/apps/public/${encodeURIComponent(key)}`,
   )
-  setResponseHeader(event, 'cache-control', 'no-store')
+  setResponseHeader(event, 'cache-control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300')
   return response
 })

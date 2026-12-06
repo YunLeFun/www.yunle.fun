@@ -10,14 +10,62 @@ interface JourneyItem {
   linkLabel?: string
 }
 
-defineProps<{
-  journey: {
-    headline: string
-    title: string
-    description: string
-    items: JourneyItem[]
-  }
+interface JourneyConfig {
+  headline: string
+  title: string
+  description: string
+  items: JourneyItem[]
+}
+
+const props = defineProps<{
+  journey: JourneyConfig
 }>()
+
+const authReady = useState<boolean>('auth_ready', () => false)
+const user = useState<{ id?: string } | null>('auth_user', () => null)
+const clientMounted = ref(false)
+onMounted(() => {
+  clientMounted.value = true
+})
+
+const authStatus = computed<'pending' | 'authenticated' | 'guest'>(() =>
+  !clientMounted.value || !authReady.value ? 'pending' : user.value ? 'authenticated' : 'guest',
+)
+
+const resolvedJourney = computed<JourneyConfig>(() => {
+  if (authStatus.value === 'guest')
+    return props.journey
+
+  if (authStatus.value === 'authenticated') {
+    return {
+      ...props.journey,
+      title: '先逛应用，再用统一账号继续探索',
+      description: '浏览云乐坊的官方应用，或回到个人中心管理你的统一账号与平台权益。',
+      items: props.journey.items.map((item, index) => index === 2
+        ? {
+            ...item,
+            title: '管理你的账号',
+            description: '在个人中心查看资料、账号状态与已发布应用。',
+            to: '/profile',
+            linkLabel: '前往个人中心',
+          }
+        : item),
+    }
+  }
+
+  return {
+    ...props.journey,
+    title: '先逛应用，再决定下一步',
+    description: '浏览云乐坊的官方应用，找到感兴趣的作品后再继续。',
+    items: props.journey.items.map((item, index) => index === 2
+      ? {
+          title: '需要时使用统一账号',
+          description: '在需要保存状态或使用平台权益时，使用统一账号继续。',
+          icon: item.icon,
+        }
+      : item),
+  }
+})
 
 const accents = ['var(--ylf-dopa-blue)', 'var(--ylf-dopa-orange)', 'var(--ylf-dopa-green)']
 const artwork = ['browse', 'launch', 'account'] as const
@@ -27,11 +75,11 @@ const artwork = ['browse', 'launch', 'account'] as const
   <section class="home-journey" aria-labelledby="home-journey-title">
     <AppContainer>
       <header v-reveal class="home-journey__header">
-        <p>{{ journey.headline }}</p>
+        <p>{{ resolvedJourney.headline }}</p>
         <h2 id="home-journey-title">
-          {{ journey.title }}
+          {{ resolvedJourney.title }}
         </h2>
-        <span>{{ journey.description }}</span>
+        <span>{{ resolvedJourney.description }}</span>
       </header>
 
       <!-- 纸飞机沿着三站航线飞过一次，飞到哪站，哪站亮起。 -->
@@ -48,7 +96,7 @@ const artwork = ['browse', 'launch', 'account'] as const
 
       <ol class="home-journey__steps">
         <li
-          v-for="(item, index) in journey.items"
+          v-for="(item, index) in resolvedJourney.items"
           :key="item.title"
           v-reveal="index * 120"
           :style="{ '--step-accent': accents[index % accents.length] }"
@@ -342,10 +390,10 @@ const artwork = ['browse', 'launch', 'account'] as const
   left: 1.4rem;
   display: inline-block;
   width: 2ch;
-  color: var(--step-accent);
+  color: color-mix(in srgb, var(--step-accent) 72%, var(--ui-text-highlighted));
   font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   font-size: 1.5rem;
-  font-weight: 500;
+  font-weight: 600;
   font-variant-numeric: tabular-nums lining-nums;
   font-feature-settings:
     'tnum' 1,

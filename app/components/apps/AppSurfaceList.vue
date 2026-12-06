@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AppRecord } from '~/types/app'
+import { resolveAppIconSrc } from '~/config/app-icons'
 import { getAppDetailPath } from '~/utils/appRoutes'
 
 withDefaults(defineProps<{
@@ -48,8 +49,8 @@ function audienceIcon(app: AppRecord) {
         :style="{ '--app-color': item.themeColor || 'var(--ylf-dopa-blue)' }"
       >
         <img
-          v-if="item.icon || item.logo"
-          :src="item.icon || item.logo"
+          v-if="resolveAppIconSrc(item)"
+          :src="resolveAppIconSrc(item)"
           :alt="item.name"
           loading="lazy"
         >

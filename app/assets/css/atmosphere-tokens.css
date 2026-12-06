@@ -1,5 +1,5 @@
 /* Atmospheric, material, geometry, and motion-physics tokens for the sky homepage.
-   Derives from the 6-digit hex --cloud-* values in cloud-scene.css (consumed by WebGL)
+   Derives from the 6-digit hex --cloud-* values in cloud-scene.css (shared by the CSS/SVG sky)
    and @yunlefun/ui tokens without changing --cloud-* formats. */
 
 :root,

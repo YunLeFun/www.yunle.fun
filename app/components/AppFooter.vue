@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Separator } from '@/components/ui/separator'
 import YlfLogo from './ylf/Logo.vue'
 import YlfSocialIcons from './ylf/SocialIcons.global.vue'
 
@@ -73,43 +72,52 @@ const columns = [{
 </script>
 
 <template>
-  <div class="relative flex items-center justify-center" aria-hidden="true">
-    <Separator />
-    <span class="absolute inline-flex rounded-full border border-border bg-background px-3 py-1.5">
-      <YlfLogo class="h-4 w-auto" />
-    </span>
-  </div>
-
-  <footer>
-    <div class="border-b border-border">
-      <AppContainer class="grid gap-8 py-10 sm:grid-cols-3 sm:py-12">
-        <section v-for="column in columns" :key="column.label" class="flex flex-col gap-3">
-          <h2 class="text-sm font-semibold text-foreground">
-            {{ column.label }}
-          </h2>
-          <nav class="flex flex-col gap-2" :aria-label="column.label">
-            <NuxtLink
-              v-for="item in column.children"
-              :key="item.to"
-              :to="item.to"
-              :target="item.target"
-              :rel="item.target === '_blank' ? 'noopener noreferrer' : undefined"
-              class="w-fit text-sm text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {{ item.label }}
-            </NuxtLink>
-          </nav>
-        </section>
-      </AppContainer>
+  <div class="ylf-footer-shell">
+    <div class="relative flex items-center justify-center" aria-hidden="true">
+      <div class="h-px w-full shrink-0 bg-border" />
+      <span class="absolute inline-flex rounded-full border border-border bg-background px-3 py-1.5">
+        <YlfLogo class="h-4 w-auto" />
+      </span>
     </div>
 
-    <AppContainer class="flex flex-col gap-4 py-6 sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex flex-col gap-1 text-sm text-muted-foreground">
-        <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" class="w-fit hover:underline">苏ICP备2023020936号</a>
-        <p>© {{ new Date().getFullYear() }} 云乐坊信息技术工作室</p>
+    <footer>
+      <div class="border-b border-border">
+        <AppContainer class="grid gap-8 py-10 sm:grid-cols-3 sm:py-12">
+          <section v-for="column in columns" :key="column.label" class="flex flex-col gap-3">
+            <h2 class="text-sm font-semibold text-foreground">
+              {{ column.label }}
+            </h2>
+            <nav class="flex flex-col gap-2" :aria-label="column.label">
+              <NuxtLink
+                v-for="item in column.children"
+                :key="item.to"
+                :to="item.to"
+                :target="item.target"
+                :rel="item.target === '_blank' ? 'noopener noreferrer' : undefined"
+                class="w-fit text-sm text-muted-foreground transition-colors hover:text-foreground"
+              >
+                {{ item.label }}
+              </NuxtLink>
+            </nav>
+          </section>
+        </AppContainer>
       </div>
 
-      <YlfSocialIcons />
-    </AppContainer>
-  </footer>
+      <AppContainer class="flex flex-col gap-4 py-6 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-col gap-1 text-sm text-muted-foreground">
+          <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" class="w-fit hover:underline">苏ICP备2023020936号</a>
+          <p>© {{ new Date().getFullYear() }} 云乐坊信息技术工作室</p>
+        </div>
+
+        <YlfSocialIcons />
+      </AppContainer>
+    </footer>
+  </div>
 </template>
+
+<style scoped>
+.ylf-footer-shell {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 22rem;
+}
+</style>

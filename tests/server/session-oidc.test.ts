@@ -27,6 +27,7 @@ const state = {
 const fetchFn = Object.assign(vi.fn(), {
   raw: vi.fn(),
 })
+const getUserSessionMock = vi.fn(async () => state.session)
 
 vi.mock('#imports', () => ({ useRuntimeConfig: () => state.config }))
 vi.mock('#app/nuxt', () => ({ useRuntimeConfig: () => state.config }))
@@ -41,7 +42,7 @@ for (const [name, value] of Object.entries({
   assertSameOrigin: vi.fn(),
   rateLimit: vi.fn(),
   decodeServerJwtExpMs,
-  getUserSession: async () => state.session,
+  getUserSession: getUserSessionMock,
   setUserSession: async (_event: unknown, next: typeof state.session) => {
     state.session = next
   },
@@ -68,6 +69,7 @@ describe('oidc server session sealing & refresh endpoints', () => {
     state.session = {}
     fetchFn.mockReset()
     fetchFn.raw.mockReset()
+    getUserSessionMock.mockClear()
   })
 
   it('verifies accessToken via OIDC userinfo and seals tokens + expiresAt in login.post.ts', async () => {
@@ -110,6 +112,14 @@ describe('oidc server session sealing & refresh endpoints', () => {
     expect(invalid.status).toBe(401)
   })
 
+  it('returns 204 without touching getUserSession when no session cookie is present', async () => {
+    const res = await serve(new Request('https://www.yunle.fun/api/session/bootstrap', { method: 'POST' }))
+
+    expect(res.status).toBe(204)
+    expect(getUserSessionMock).not.toHaveBeenCalled()
+    expect(fetchFn.raw).not.toHaveBeenCalled()
+  })
+
   it('returns cached tokens without refreshing when accessToken is still fresh', async () => {
     const freshExp = Date.now() + 30 * 60_000
     state.session = {
@@ -118,15 +128,19 @@ describe('oidc server session sealing & refresh endpoints', () => {
       secure: { accessToken: 'fresh-at', refreshToken: 'fresh-rt', expiresAt: freshExp },
     }
 
-    const res = await serve(new Request('https://www.yunle.fun/api/session/bootstrap', { method: 'POST' }))
+    const res = await serve(new Request('https://www.yunle.fun/api/session/bootstrap', {
+      method: 'POST',
+      headers: { cookie: 'ylf_session=sealed' },
+    }))
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({
+    const freshJson = await res.json() as Record<string, unknown>
+    expect(freshJson).toEqual({
       accessToken: 'fresh-at',
-      refreshToken: 'fresh-rt',
       expiresAt: freshExp,
       user: { uid: 'uid-1', name: 'Tester' },
       loggedInAt: 1_700_000_000_000,
     })
+    expect(freshJson).not.toHaveProperty('refreshToken')
     expect(fetchFn.raw).not.toHaveBeenCalled()
   })
 
@@ -143,11 +157,14 @@ describe('oidc server session sealing & refresh endpoints', () => {
       _data: { access_token: nextAt, refresh_token: 'rotated-rt', expires_in: 3600 },
     })
 
-    const res = await serve(new Request('https://www.yunle.fun/api/session/bootstrap', { method: 'POST' }))
+    const res = await serve(new Request('https://www.yunle.fun/api/session/bootstrap', {
+      method: 'POST',
+      headers: { cookie: 'ylf_session=sealed' },
+    }))
     expect(res.status).toBe(200)
     const json = await res.json() as Record<string, unknown>
     expect(json.accessToken).toBe(nextAt)
-    expect(json.refreshToken).toBe('rotated-rt')
+    expect(json).not.toHaveProperty('refreshToken')
     expect(json.user).toEqual({ uid: 'uid-1', name: 'Tester' })
 
     const [, init] = fetchFn.raw.mock.calls[0]!
@@ -167,7 +184,10 @@ describe('oidc server session sealing & refresh endpoints', () => {
     }
     fetchFn.raw.mockResolvedValueOnce({ ok: false, status: 401, _data: { error: 'invalid_grant' } })
 
-    const res = await serve(new Request('https://www.yunle.fun/api/session/bootstrap', { method: 'POST' }))
+    const res = await serve(new Request('https://www.yunle.fun/api/session/bootstrap', {
+      method: 'POST',
+      headers: { cookie: 'ylf_session=sealed' },
+    }))
     expect(res.status).toBe(204)
     expect(state.session).toEqual({})
   })

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { Announcement, Announcements } from '~~/shared/public-content'
-import { announcementRevision, visibleAnnouncements } from '~~/shared/public-content'
+import type { Announcement, Announcements, PublishedContent } from '~~/shared/public-content'
+import { announcementRevision, validatePublished, visibleAnnouncements } from '~~/shared/public-content'
 
-const { data } = usePublicContent('announcements')
+const data = useState<PublishedContent | null>('public-content:announcements', () => null)
 const route = useRoute()
 const dismissed = ref<Record<string, string>>({})
 const ready = ref(false)
@@ -26,6 +26,23 @@ function dismiss(item: Announcement) {
   }
 }
 let timer: ReturnType<typeof setInterval> | undefined
+let idleHandle: number | ReturnType<typeof setTimeout> | undefined
+let idleUsesRic = false
+
+async function loadAnnouncements() {
+  try {
+    const raw = await $fetch<unknown>('/api/public-content/announcements', {
+      query: { optional: '1' },
+      retry: 0,
+    })
+    if (raw)
+      data.value = validatePublished(raw, 'announcements')
+  }
+  catch {
+    // Announcements are progressive; keep page clean if temporarily unavailable.
+  }
+}
+
 onMounted(() => {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(storageKey) || '{}')
@@ -40,8 +57,33 @@ onMounted(() => {
   timer = setInterval(() => {
     now.value = Date.now()
   }, 30_000)
+
+  if (!data.value) {
+    if (typeof requestIdleCallback === 'function') {
+      idleUsesRic = true
+      idleHandle = requestIdleCallback(() => {
+        idleHandle = undefined
+        void loadAnnouncements()
+      }, { timeout: 2500 })
+    }
+    else {
+      idleUsesRic = false
+      idleHandle = setTimeout(() => {
+        idleHandle = undefined
+        void loadAnnouncements()
+      }, 400)
+    }
+  }
 })
-onUnmounted(() => clearInterval(timer))
+onUnmounted(() => {
+  clearInterval(timer)
+  if (idleHandle !== undefined) {
+    if (idleUsesRic && typeof cancelIdleCallback === 'function')
+      cancelIdleCallback(idleHandle as number)
+    else
+      clearTimeout(idleHandle as ReturnType<typeof setTimeout>)
+  }
+})
 </script>
 
 <template>

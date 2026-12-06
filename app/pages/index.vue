@@ -1,11 +1,5 @@
 <script setup lang="ts">
-import HomeCta from '~/components/home/HomeCta.vue'
-import HomeHeroAppsStrip from '~/components/home/HomeHeroAppsStrip.vue'
-import HomeHeroBalloons from '~/components/home/HomeHeroBalloons.vue'
-import HomeHeroSky from '~/components/home/HomeHeroSky.vue'
-import HomeJourney from '~/components/home/HomeJourney.vue'
-import HomeSkyPhaseDial from '~/components/home/HomeSkyPhaseDial.vue'
-import { useSkyParallax } from '~/composables/useSkyParallax'
+import { effectScope } from 'vue'
 import { homePage as page } from '~/config/home'
 
 const title = page.seo.title || page.title
@@ -32,8 +26,34 @@ useHead({
 
 const hero = shallowRef<HTMLElement | null>(null)
 const parallaxScene = shallowRef<HTMLElement | null>(null)
-const heroVisible = useElementVisibility(hero)
-useSkyParallax(hero, parallaxScene)
+const heroVisible = shallowRef(true)
+
+let parallaxScope: ReturnType<typeof effectScope> | undefined
+let heroObserver: IntersectionObserver | undefined
+let stopHeroWake: (() => void) | undefined
+let disposed = false
+
+function activateHeroMotion() {
+  if (disposed || parallaxScope)
+    return
+  stopHeroWake?.()
+  stopHeroWake = undefined
+
+  if (hero.value && typeof IntersectionObserver !== 'undefined') {
+    heroObserver = new IntersectionObserver(([entry]) => {
+      if (entry)
+        heroVisible.value = entry.isIntersecting
+    })
+    heroObserver.observe(hero.value)
+  }
+
+  void import('~/composables/useSkyParallax').then(({ useSkyParallax }) => {
+    if (disposed)
+      return
+    parallaxScope = effectScope()
+    parallaxScope.run(() => useSkyParallax(hero, parallaxScene))
+  })
+}
 
 function scrollToApps() {
   const target = document.getElementById('home-apps')
@@ -44,7 +64,7 @@ function scrollToApps() {
   target.focus({ preventScroll: true })
 }
 
-const clientMounted = ref(false)
+const clientMounted = shallowRef(false)
 const renderedAuthStatus = computed(() => clientMounted.value ? authStatus.value : 'pending')
 
 const profileAction = {
@@ -52,8 +72,6 @@ const profileAction = {
   icon: 'i-lucide-circle-user-round',
   to: '/profile',
 }
-const exploreAction = page.cta.links[0]!
-
 const accountAction = computed(() => {
   if (renderedAuthStatus.value === 'authenticated')
     return profileAction
@@ -62,68 +80,38 @@ const accountAction = computed(() => {
   return null
 })
 
-const journey = computed(() => {
-  if (renderedAuthStatus.value === 'guest')
-    return page.journey
-
-  if (renderedAuthStatus.value === 'authenticated') {
-    return {
-      ...page.journey,
-      title: '先逛应用，再用统一账号继续探索',
-      description: '浏览云乐坊的官方应用，或回到个人中心管理你的统一账号与平台权益。',
-      items: page.journey.items.map((item, index) => index === 2
-        ? {
-            ...item,
-            title: '管理你的账号',
-            description: '在个人中心查看资料、账号状态与已发布应用。',
-            to: '/profile',
-            linkLabel: '前往个人中心',
-          }
-        : item),
-    }
-  }
-
-  return {
-    ...page.journey,
-    title: '先逛应用，再决定下一步',
-    description: '浏览云乐坊的官方应用，找到感兴趣的作品后再继续。',
-    items: page.journey.items.map((item, index) => index === 2
-      ? {
-          title: '需要时使用统一账号',
-          description: '在需要保存状态或使用平台权益时，使用统一账号继续。',
-          icon: item.icon,
-        }
-      : item),
-  }
-})
-
-const cta = computed(() => {
-  if (renderedAuthStatus.value === 'authenticated') {
-    return {
-      ...page.cta,
-      description: '继续浏览应用，或进入个人中心管理你的统一账号与平台权益。',
-      links: [
-        exploreAction,
-        {
-          ...profileAction,
-          variant: 'outline' as const,
-        },
-      ],
-    }
-  }
-
-  if (renderedAuthStatus.value === 'guest')
-    return page.cta
-
-  return {
-    ...page.cta,
-    description: '先看看目前有哪些应用，发现实用、好玩或充满想象力的云端体验。',
-    links: [exploreAction],
-  }
-})
-
 onMounted(() => {
-  clientMounted.value = true
+  if (authReady.value) {
+    clientMounted.value = true
+  }
+  else {
+    const stop = watch(authReady, (ready) => {
+      if (!ready)
+        return
+      clientMounted.value = true
+      stop()
+    })
+  }
+
+  if (window.scrollY > 0) {
+    activateHeroMotion()
+  }
+  else {
+    const onWake = () => activateHeroMotion()
+    window.addEventListener('scroll', onWake, { once: true, passive: true })
+    window.addEventListener('pointermove', onWake, { once: true, passive: true })
+    stopHeroWake = () => {
+      window.removeEventListener('scroll', onWake)
+      window.removeEventListener('pointermove', onWake)
+    }
+  }
+})
+
+onBeforeUnmount(() => {
+  disposed = true
+  stopHeroWake?.()
+  heroObserver?.disconnect()
+  parallaxScope?.stop()
 })
 </script>
 
@@ -133,15 +121,9 @@ onMounted(() => {
 
     <section
       ref="hero"
-      data-cloud-journey="/"
       class="ylf-home-hero relative isolate overflow-hidden"
       :class="{ 'is-paused': !heroVisible }"
     >
-      <div ref="parallaxScene" class="ylf-home-hero__scene">
-        <HomeHeroSky :paused="!heroVisible" />
-        <HomeHeroBalloons :balloons="page.hero.balloons" :paused="!heroVisible" />
-      </div>
-      <div class="ylf-home-hero__fade pointer-events-none absolute inset-x-0 bottom-0 z-[5]" aria-hidden="true" />
       <AppContainer class="ylf-home-hero__inner pointer-events-none relative z-[6] pt-20 pb-24 sm:py-28 lg:py-32">
         <div class="max-w-2xl">
           <span class="ylf-glass ylf-hero-shadow home-hero__badge inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-white">
@@ -161,43 +143,51 @@ onMounted(() => {
             {{ page.description }}
           </p>
           <div class="home-hero__actions pointer-events-auto mt-7 flex flex-wrap items-center gap-2.5 sm:mt-8">
-            <AppButton
+            <NuxtLink
               :to="page.hero.links[0]?.to"
-              :label="page.hero.links[0]?.label"
-              :icon="page.hero.links[0]?.icon"
-              :trailing="page.hero.links[0]?.trailing"
               data-cloud-link
-              :size="page.hero.links[0]?.size ?? 'xl'"
-              variant="hero"
-              class="rounded-[var(--ylf-radius)] font-semibold"
-            />
-            <AppButton
+              data-slot="button"
+              data-variant="hero"
+              data-size="xl"
+              class="ylf-hero-btn inline-flex h-14 shrink-0 items-center justify-center gap-2.5 rounded-[var(--ylf-radius)] border border-transparent bg-clip-padding px-7 text-base font-semibold whitespace-nowrap transition-all duration-150 outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 active:translate-y-px has-data-[icon=inline-end]:pr-6 has-data-[icon=inline-start]:pl-6 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-5"
+            >
+              <Icon v-if="page.hero.links[0]?.icon && !page.hero.links[0]?.trailing" :name="page.hero.links[0].icon" data-icon="inline-start" aria-hidden="true" />
+              {{ page.hero.links[0]?.label }}
+              <Icon v-if="page.hero.links[0]?.trailing && page.hero.links[0]?.icon" :name="page.hero.links[0].icon" data-icon="inline-end" aria-hidden="true" />
+            </NuxtLink>
+            <NuxtLink
               v-if="accountAction"
               :to="accountAction.to"
-              :label="accountAction.label"
-              :icon="accountAction.icon"
-              size="xl"
-              color="neutral"
-              variant="outline"
-              class="ylf-glass-btn rounded-[var(--ylf-radius)]"
-            />
+              data-slot="button"
+              data-variant="outline"
+              data-size="xl"
+              class="ylf-glass-btn inline-flex h-14 shrink-0 items-center justify-center gap-2.5 rounded-[var(--ylf-radius)] border border-input bg-background bg-clip-padding px-7 text-base font-medium whitespace-nowrap transition-all duration-150 outline-none select-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 active:translate-y-px has-data-[icon=inline-end]:pr-6 has-data-[icon=inline-start]:pl-6 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-5"
+            >
+              <Icon v-if="accountAction.icon" :name="accountAction.icon" data-icon="inline-start" aria-hidden="true" />
+              {{ accountAction.label }}
+            </NuxtLink>
           </div>
-          <HomeHeroAppsStrip class="pointer-events-auto" :apps="page.hero.balloons" @explore="scrollToApps" />
+          <LazyHomeHeroAppsStrip :hydrate-on-interaction="['pointerdown', 'click', 'focusin', 'touchstart']" class="pointer-events-auto" :apps="page.hero.balloons" @explore="scrollToApps" />
         </div>
       </AppContainer>
-      <HomeSkyPhaseDial />
+      <div ref="parallaxScene" class="ylf-home-hero__scene">
+        <LazyHomeHeroSky :hydrate-on-interaction="['pointerdown', 'pointerenter', 'click', 'focusin', 'touchstart']" :paused="!heroVisible" />
+        <LazyHomeHeroBalloons :hydrate-on-interaction="['pointerenter', 'focusin']" :balloons="page.hero.balloons" :paused="!heroVisible" />
+      </div>
+      <div class="ylf-home-hero__fade pointer-events-none absolute inset-x-0 bottom-0 z-[5]" aria-hidden="true" />
+      <LazyHomeSkyPhaseDial :hydrate-on-interaction="['pointerdown', 'pointerenter', 'click', 'focusin', 'touchstart']" />
       <a href="#home-apps" class="home-hero__scroll" aria-label="向下浏览应用" @click.prevent="scrollToApps">
         <span aria-hidden="true" />
       </a>
     </section>
 
     <div class="home-page__body">
-      <LazyHomeAppShowcase />
+      <LazyHomeAppShowcase :hydrate-on-visible="{ threshold: 0.35 }" />
 
-      <HomeJourney :journey="journey" />
+      <LazyHomeJourney hydrate-on-visible :journey="page.journey" />
 
       <AppContainer class="pb-16 sm:pb-24">
-        <HomeCta v-bind="cta" />
+        <LazyHomeCta hydrate-on-visible v-bind="page.cta" auth-aware />
       </AppContainer>
     </div>
   </div>

@@ -19,6 +19,7 @@
 @source "../../../content/**/*";
 @source not "../../components/ui/navigation-menu";
 @source not "../../../node_modules/@nuxt/ui/dist/runtime/components";
+@source not "../../pages/test";
 @source inline("in-[.ui-macos]:inline in-[.ui-macos]:hidden");
 
 /* Tailwind's bare border utilities otherwise inherit the text color.
@@ -944,30 +945,35 @@ body {
   transition-duration: var(--ylf-duration-press);
 }
 
-/* 晴空骨架：加载占位以一道淡蓝光带扫过，比闪烁更安静，明暗主题均可读。 */
+/* 晴空骨架：加载占位以一道淡蓝光带扫过，比闪烁更安静，明暗主题均可读。
+   通过 ::after + transform 在合成层运行，避免每帧触发布局与重绘。 */
 .ylf-shimmer {
-  background:
-    linear-gradient(
-        100deg,
-        transparent 20%,
-        color-mix(in srgb, var(--ui-primary) 10%, transparent) 50%,
-        transparent 80%
-      )
-      0 0 / 220% 100% no-repeat,
-    color-mix(in srgb, var(--ylf-surface-muted) 90%, var(--ui-border-muted));
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ylf-surface-muted) 90%, var(--ui-border-muted));
+}
+
+.ylf-shimmer::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    color-mix(in srgb, var(--ui-primary) 10%, transparent) 50%,
+    transparent 80%
+  );
+  content: '';
+  pointer-events: none;
+  will-change: transform;
   animation: ylf-shimmer 1.6s var(--ylf-ease-standard) infinite;
 }
 
 @keyframes ylf-shimmer {
   from {
-    background-position:
-      120% 0,
-      0 0;
+    transform: translateX(100%);
   }
   to {
-    background-position:
-      -120% 0,
-      0 0;
+    transform: translateX(-100%);
   }
 }
 
@@ -1034,12 +1040,13 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .ylf-rise,
-  .ylf-shimmer,
+  .ylf-shimmer::after,
   .ylf-shine::after,
   .ylf-bob {
     animation: none;
   }
 
+  .ylf-shimmer::after,
   .ylf-shine::after {
     display: none;
   }

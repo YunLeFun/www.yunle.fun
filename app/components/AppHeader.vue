@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import { MenuIcon } from '@lucide/vue'
-import { useMediaQuery, useMounted } from '@vueuse/core'
 import { defineAsyncComponent, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
-import { Button } from '@/components/ui/button'
-import { Sheet, SheetTrigger } from '@/components/ui/sheet'
 
 const props = withDefaults(defineProps<{
   transparentTop?: boolean
@@ -11,11 +8,14 @@ const props = withDefaults(defineProps<{
   transparentTop: false,
 })
 
-const mounted = useMounted()
+const ready = shallowRef(false)
 const scrolled = shallowRef(false)
 let stopScrollListener: (() => void) | undefined
+let stopDesktopListener: (() => void) | undefined
 
 function updateScrolled() {
+  if (!ready.value)
+    ready.value = true
   scrolled.value = props.transparentTop && window.scrollY > 24
 }
 
@@ -26,7 +26,8 @@ function syncScrollTracking(enabled: boolean) {
     scrolled.value = false
     return
   }
-  updateScrolled()
+  if (window.scrollY > 24)
+    updateScrolled()
   window.addEventListener('scroll', updateScrolled, { passive: true })
   stopScrollListener = () => {
     window.removeEventListener('scroll', updateScrolled)
@@ -34,7 +35,7 @@ function syncScrollTracking(enabled: boolean) {
 }
 
 watch(() => props.transparentTop, (enabled) => {
-  if (mounted.value)
+  if (import.meta.client)
     syncScrollTracking(enabled)
 }, { flush: 'post' })
 
@@ -44,9 +45,10 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stopScrollListener?.()
+  stopDesktopListener?.()
 })
 
-const isSkySurface = computed(() => props.transparentTop && (!mounted.value || !scrolled.value))
+const isSkySurface = computed(() => props.transparentTop && !scrolled.value)
 
 // 抽屉内容（遮罩、焦点陷阱、滚动锁）不进入每个页面的入口 chunk：首次打开时才挂载，之后常驻以保留收起动画
 const loadDrawer = () => import('./AppHeaderDrawer.vue')
@@ -56,19 +58,33 @@ const route = useRoute()
 const mobileOpen = shallowRef(false)
 const drawerRequested = shallowRef(false)
 watch(mobileOpen, (open) => {
-  if (open)
-    drawerRequested.value = true
-})
-
-// 抽屉只属于窄屏：窗口拉宽到桌面布局时自动收起，避免遮罩残留在 PC 页面上
-const isDesktop = useMediaQuery('(min-width: 768px)')
-watch(isDesktop, (desktop) => {
-  if (desktop)
-    mobileOpen.value = false
+  stopDesktopListener?.()
+  stopDesktopListener = undefined
+  if (!open)
+    return
+  drawerRequested.value = true
+  // 抽屉只属于窄屏：窗口拉宽到桌面布局时自动收起，避免遮罩残留在 PC 页面上
+  if (import.meta.client && typeof window.matchMedia === 'function') {
+    const mq = window.matchMedia('(min-width: 768px)')
+    if (mq.matches) {
+      mobileOpen.value = false
+      return
+    }
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches)
+        mobileOpen.value = false
+    }
+    mq.addEventListener('change', onChange)
+    stopDesktopListener = () => mq.removeEventListener('change', onChange)
+  }
 })
 function preloadDrawer() {
   // 按下或键盘聚焦时启动下载，避免窄屏首访就拉取抽屉内容。
   void loadDrawer().catch(() => {})
+}
+function openDrawer() {
+  drawerRequested.value = true
+  mobileOpen.value = true
 }
 
 const items = computed(() => [
@@ -114,6 +130,7 @@ const items = computed(() => [
 <template>
   <header
     class="ylf-header sticky top-0 z-40 border-b border-border/80 bg-[var(--ylf-glass-bg)] backdrop-filter-[var(--ylf-glass-blur)]"
+    :data-ready="ready ? '' : undefined"
     :data-surface="isSkySurface ? 'sky' : undefined"
   >
     <span data-testid="menu-title" class="sr-only">主导航</span>
@@ -124,7 +141,7 @@ const items = computed(() => [
         <NuxtLink to="/" class="ylf-header__brand inline-flex min-h-11 shrink-0 items-center" aria-label="云乐坊首页">
           <AppLogo class="h-6 w-auto shrink-0 sm:h-7 [&_svg]:h-full [&_svg]:w-auto" />
         </NuxtLink>
-        <YlfSiteMenu />
+        <LazyYlfSiteMenu :hydrate-on-interaction="['pointerdown', 'pointerenter', 'click', 'focusin', 'touchstart']" />
       </div>
 
       <nav class="hidden flex-none md:block" aria-label="主导航">
@@ -143,7 +160,7 @@ const items = computed(() => [
       </nav>
 
       <div class="ylf-header__actions ml-auto flex items-center gap-1.5">
-        <AppColorModeButton />
+        <LazyAppColorModeButton :hydrate-on-interaction="['pointerdown', 'click', 'focusin', 'touchstart']" />
         <!--
         首页保持可预渲染；认证区域在服务端与客户端均预留相同最小尺寸，
         内容变宽时自然扩展且不参与 flex 压缩，避免控件溢出或互相遮挡。
@@ -161,21 +178,29 @@ const items = computed(() => [
           </ClientOnly>
         </div>
 
-        <Sheet v-model:open="mobileOpen">
-          <SheetTrigger as-child>
-            <Button variant="ghost" size="icon-lg" class="md:hidden" aria-label="打开主导航" @pointerdown="preloadDrawer" @focus="preloadDrawer">
-              <MenuIcon class="size-5" />
-            </Button>
-          </SheetTrigger>
-          <AppHeaderDrawer v-if="drawerRequested" :items="items" @navigate="mobileOpen = false" />
-        </Sheet>
+        <button
+          type="button"
+          data-slot="button"
+          data-variant="ghost"
+          data-size="icon-lg"
+          class="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--ylf-radius)] border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-colors duration-150 outline-none select-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 md:hidden dark:hover:bg-muted/50"
+          aria-label="打开主导航"
+          :aria-expanded="mobileOpen"
+          aria-haspopup="dialog"
+          @pointerdown="preloadDrawer"
+          @focus="preloadDrawer"
+          @click="openDrawer"
+        >
+          <MenuIcon class="size-5" aria-hidden="true" />
+        </button>
+        <AppHeaderDrawer v-if="drawerRequested" v-model:open="mobileOpen" :items="items" @navigate="mobileOpen = false" />
       </div>
     </AppContainer>
   </header>
 </template>
 
 <style scoped>
-.ylf-header {
+.ylf-header[data-ready] {
   transition:
     background-color var(--ylf-duration-normal) var(--ylf-ease-standard),
     border-color var(--ylf-duration-normal) var(--ylf-ease-standard);

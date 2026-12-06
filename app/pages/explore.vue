@@ -1,22 +1,55 @@
 <script setup lang="ts">
 import type { AppRecord } from '~/types/app'
-import { computed, onMounted, shallowRef, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import AppDiscoveryGrid from '~/components/apps/AppDiscoveryGrid.vue'
 import AppDiscoveryToolbar from '~/components/apps/AppDiscoveryToolbar.vue'
 import AppExplorerHero from '~/components/apps/AppExplorerHero.vue'
 import { useAppExplorer } from '~/composables/useAppExplorer'
 import { usePublicApps } from '~/composables/usePublicApps'
+import { resolveFinanceOrigin } from '~/utils/yunle-finance-http'
 
-const apps = shallowRef<AppRecord[]>([])
-const loading = shallowRef(true)
-const error = shallowRef<string | null>(null)
 const gridSection = useTemplateRef<HTMLElement>('gridSection')
-
-const nuxtApp = useNuxtApp()
+const config = useRuntimeConfig()
+const apiOrigin = resolveFinanceOrigin(config.public.financeOrigin).replace(/\/+$/, '')
 const { getOfficialApps } = usePublicApps()
-// 全局中间件会先恢复会话（匿名访客直接标记就绪）；只有它尚未就绪时才按需加载认证 SDK，
-// 避免公开应用页把 CloudBase SDK 打进首屏 chunk。
-const authReady = useState<boolean>('auth_ready', () => false)
+
+if (apiOrigin) {
+  useHead({
+    link: [{ rel: 'preconnect', href: apiOrigin, crossorigin: '' }],
+  })
+}
+
+const appsAsync = useAsyncData<AppRecord[]>(
+  'explore:official-apps',
+  async () => {
+    try {
+      const result = await getOfficialApps()
+      return result.filter(app => app.isPublic)
+    }
+    catch (err) {
+      // 预渲染阶段上游偶发不可达时降级为空数组，客户端挂载后再自动重试，不阻塞构建。
+      if (import.meta.server)
+        return []
+      throw err
+    }
+  },
+  {
+    default: () => [],
+  },
+)
+if (import.meta.server)
+  await appsAsync
+
+const apps = computed(() => appsAsync.data.value ?? [])
+const hydratedWithApps = apps.value.length > 0
+const shouldAnimateCards = shallowRef(!hydratedWithApps)
+const loading = computed(() => appsAsync.status.value === 'pending' && !apps.value.length)
+const error = computed(() =>
+  !apps.value.length && appsAsync.error.value
+    ? '云端应用暂时走散了，请稍后重试。'
+    : null,
+)
+
 const {
   query,
   selectedCategory,
@@ -28,6 +61,10 @@ const {
 
 const hasFilters = computed(() => Boolean(query.value) || selectedCategory.value !== 'all')
 
+watch([query, selectedCategory], () => {
+  shouldAnimateCards.value = true
+})
+
 useSeoMeta({
   title: '浏览应用',
   description: '探索云乐坊的创作工具、小游戏和日常应用，按分类或关键词找到你想用的应用。',
@@ -36,24 +73,7 @@ useSeoMeta({
 })
 
 async function loadApps() {
-  loading.value = true
-  error.value = null
-
-  try {
-    if (!authReady.value) {
-      const { useTcbAuthSession } = await import('~/composables/auth/useAuthSession')
-      await nuxtApp.runWithContext(() => useTcbAuthSession().checkAuthStatus())
-    }
-
-    const result = await getOfficialApps()
-    apps.value = result.filter(app => app.isPublic)
-  }
-  catch {
-    error.value = '云端应用暂时走散了，请稍后重试。'
-  }
-  finally {
-    loading.value = false
-  }
+  await appsAsync.refresh()
 }
 
 function scrollToGrid() {
@@ -64,7 +84,32 @@ function scrollToGrid() {
   })
 }
 
-onMounted(loadApps)
+let idleHandle: number | undefined
+let fallbackTimer: number | undefined
+
+onMounted(() => {
+  if (!apps.value.length) {
+    if (!appsAsync.error.value && appsAsync.status.value !== 'pending')
+      void loadApps()
+    return
+  }
+
+  // 预渲染数据已在首帧呈现，空闲时静默刷新最新列表而不阻塞首屏与 LCP。
+  const runRevalidate = () => {
+    void appsAsync.refresh()
+  }
+  if (typeof window.requestIdleCallback === 'function')
+    idleHandle = window.requestIdleCallback(runRevalidate, { timeout: 4000 })
+  else
+    fallbackTimer = window.setTimeout(runRevalidate, 1500)
+})
+
+onBeforeUnmount(() => {
+  if (idleHandle !== undefined && typeof window.cancelIdleCallback === 'function')
+    window.cancelIdleCallback(idleHandle)
+  if (fallbackTimer !== undefined)
+    window.clearTimeout(fallbackTimer)
+})
 </script>
 
 <template>
@@ -97,6 +142,7 @@ onMounted(loadApps)
           :loading="loading"
           :error="error"
           :has-filters="hasFilters"
+          :animate-entrance="shouldAnimateCards"
           @retry="loadApps"
           @clear="clearFilters"
         />

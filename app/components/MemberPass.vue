@@ -281,12 +281,12 @@ function flip() {
       :is="interactive ? 'button' : 'div'"
       :type="interactive ? 'button' : undefined"
       class="ylf-pass-tilt group/pass"
-      :aria-label="interactive ? label : undefined"
       :aria-pressed="interactive && member ? flipped : undefined"
       @click="onActivate"
       @focus="focused = true"
       @blur="focused = false"
     >
+      <span v-if="interactive" class="sr-only">{{ label }}</span>
       <div class="ylf-pass-flipper" :class="{ 'is-flipped': flipped, 'is-flipping': flipping }">
         <!-- 正面 -->
         <div class="ylf-pass-face ylf-pass-front" :aria-hidden="flipped || undefined">
@@ -518,6 +518,7 @@ function flip() {
 }
 
 .ylf-pass-tilt {
+  position: relative;
   display: block;
   width: 100%;
   aspect-ratio: 1.6 / 1;

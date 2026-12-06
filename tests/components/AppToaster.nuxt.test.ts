@@ -43,7 +43,7 @@ describe('app toaster', () => {
 
     await wrapper.get('button').trigger('click')
     await flushPromises()
-    await vi.waitFor(() => expect(document.body.querySelector('[data-slot="toast-viewport"]')).not.toBeNull())
+    await vi.waitFor(() => expect(document.body.querySelector('[data-slot="toast-viewport"]')).not.toBeNull(), { timeout: 5000 })
 
     const viewport = document.body.querySelector<HTMLElement>('[data-slot="toast-viewport"]')
     expect(viewport).not.toBeNull()

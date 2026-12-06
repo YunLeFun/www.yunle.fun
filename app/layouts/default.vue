@@ -2,10 +2,11 @@
 import { getCloudJourneyPath } from '~/utils/cloud-journey'
 
 const route = useRoute()
-const hasSky = computed(() => getCloudJourneyPath(route.path) !== null)
-const isHome = computed(() => getCloudJourneyPath(route.path) === '/')
+const journeyPath = computed(() => getCloudJourneyPath(route.path))
+const hasSky = computed(() => journeyPath.value !== null)
+const isHome = computed(() => journeyPath.value === '/')
 const showSky = shallowRef(hasSky.value)
-// Keep the same canvas and animation clock once a journey has started.
+// Keep the same sky stage and animation clock once a journey has started.
 watch(hasSky, (visible) => {
   if (visible)
     showSky.value = true
@@ -22,16 +23,20 @@ watch(hasSky, (visible) => {
     </a>
 
     <AppHeader :transparent-top="isHome" />
-    <SiteAnnouncement />
+    <LazySiteAnnouncement :hydrate-after="5000" />
 
     <main id="main-content" :class="{ 'site-main--sky': hasSky, 'site-main--home-bleed': isHome }" tabindex="-1">
-      <LazyCloudsCloudJourneySky v-if="showSky" />
+      <LazyCloudsCloudJourneySky
+        v-if="showSky"
+        :journey="journeyPath"
+        :hydrate-on-interaction="['pointermove', 'pointerdown', 'scroll', 'touchstart', 'keydown']"
+      />
       <div class="site-main__content">
         <slot />
       </div>
     </main>
 
-    <AppFooter />
+    <LazyAppFooter hydrate-on-visible />
   </div>
 </template>
 

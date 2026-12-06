@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { AppRecord } from '~/types/app'
 import { isOfficialUser } from '~/config'
+import { resolveAppIconSrc } from '~/config/app-icons'
 
 definePageMeta({ layout: 'default' })
 useSeoMeta({ title: '我的应用 - YunLeFun', description: '管理您发布的应用' })
@@ -118,8 +119,8 @@ function appManagementHref(item: AppRecord) {
             <!-- 图标 -->
             <div class="ylf-icon-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-md">
               <img
-                v-if="item.icon || item.logo"
-                :src="item.icon || item.logo"
+                v-if="resolveAppIconSrc(item)"
+                :src="resolveAppIconSrc(item)"
                 :alt="item.name"
                 class="h-8 w-8 rounded"
               >

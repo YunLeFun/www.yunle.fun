@@ -23,7 +23,6 @@ async function setup(reducedMotion = false) {
       account: { status: 'guest', displayName: '云乐坊账号', to: '/login?redirect=%2Fexplore' },
       reducedMotion,
     },
-    global: { stubs: { CloudSeaCanvas: true } },
   })
   wrappers.push(wrapper)
   return wrapper
@@ -34,6 +33,16 @@ afterEach(() => {
 })
 
 describe('cloud train', () => {
+  it('renders pure CSS/SVG viaduct, steam, rail fog and foreground clouds without canvas', async () => {
+    const wrapper = await setup(false)
+    expect(wrapper.find('canvas').exists()).toBe(false)
+    expect(wrapper.get('.cloud-train__viaduct').attributes('aria-hidden')).toBe('true')
+    expect(wrapper.get('.cloud-train__engine').attributes('aria-hidden')).toBe('true')
+    expect(wrapper.findAll('.cloud-train__puff')).toHaveLength(5)
+    expect(wrapper.get('.cloud-train__fog').attributes('aria-hidden')).toBe('true')
+    expect(wrapper.get('.cloud-train__fg-wrap').attributes('aria-hidden')).toBe('true')
+  })
+
   it('makes every registered app reachable, wraps both ways and keeps ordinary external links', async () => {
     const wrapper = await setup(true)
     for (const app of ssoExplorerApps) {

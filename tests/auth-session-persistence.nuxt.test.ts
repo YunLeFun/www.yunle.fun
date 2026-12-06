@@ -56,7 +56,10 @@ mockNuxtImport('useUserSession', () => () => ({
   loggedIn: computed(() => Boolean(sessionState.value?.user)),
   user: computed(() => sessionState.value?.user || null),
   session: sessionState,
-  fetch: h.fetchServerSession,
+  fetch: async () => {
+    await h.fetchServerSession()
+    readyState.value = true
+  },
   clear: vi.fn(async () => { sessionState.value = null }),
   openInPopup: vi.fn(),
 }))
@@ -108,7 +111,7 @@ describe('auth session persistence & dual-layer synchronization', () => {
     nuxtApp._authCheckPromise = undefined
     nuxtApp._serverSessionQueue = undefined
     nuxtApp._serverSessionBootstrapInflight = undefined
-    nuxtApp._serverSessionLastSealedPair = undefined
+    nuxtApp._serverSessionLastSealedAccessToken = undefined
     nuxtApp._serverSessionEpoch = 0
     if (nuxtApp.payload && typeof nuxtApp.payload === 'object')
       delete (nuxtApp.payload as Record<string, unknown>).prerenderedAt
@@ -139,40 +142,45 @@ describe('auth session persistence & dual-layer synchronization', () => {
     h.navigateTo.mockClear()
   })
 
-  it('restores rotated tokens directly from /api/session/bootstrap and deduplicates concurrent bootstraps', async () => {
+  it('restores rotated accessToken from /api/session/bootstrap without refreshToken in JS and deduplicates concurrent bootstraps', async () => {
     let memorySession: { access_token: string, refresh_token: string, expires_at: number, user: { id: string } } | null = null
 
     h.auth.getSession.mockImplementation(async () => ({
       data: { session: memorySession },
       error: null,
     }))
-    h.auth.setSession.mockImplementation((next: { accessToken: string, refreshToken: string, expiresAt?: number, userId?: string }) => {
+    h.auth.setSession.mockImplementation((next: { accessToken: string, refreshToken?: string, expiresAt?: number, userId?: string }) => {
       memorySession = {
         access_token: next.accessToken,
-        refresh_token: next.refreshToken,
+        refresh_token: next.refreshToken !== undefined ? next.refreshToken : (memorySession?.refresh_token || ''),
         expires_at: next.expiresAt ?? Date.now() + 3600_000,
         user: { id: next.userId || '' },
       }
     })
     h.onBootstrap.mockResolvedValue({
       accessToken: 'access-rotated',
-      refreshToken: 'refresh-rotated',
       expiresAt: Date.now() + 3600_000,
       user: { uid: 'uid-1', name: '云游者' },
       loggedInAt: 1700000000000,
     })
 
-    const { bootstrapFromCookie } = useServerSession()
+    const { bootstrapFromCookie, setServerSession } = useServerSession()
     const [first, second] = await Promise.all([bootstrapFromCookie(), bootstrapFromCookie()])
 
     expect(first).toBe(true)
     expect(second).toBe(true)
     expect(h.onBootstrap).toHaveBeenCalledTimes(1)
     expect(h.auth.setSession).toHaveBeenCalledTimes(1)
+    expect(h.auth.setSession).toHaveBeenCalledWith(expect.objectContaining({
+      accessToken: 'access-rotated',
+      refreshToken: '',
+    }))
     expect(sessionState.value?.user).toEqual({ uid: 'uid-1', name: '云游者' })
+    expect(await setServerSession()).toBe(true)
+    expect(h.onLogin).not.toHaveBeenCalled()
   })
 
-  it('skips redundant /api/session/login for identical tokens and clears serverSession on logout', async () => {
+  it('skips redundant /api/session/login, wipes in-memory refreshToken after sealing, and clears serverSession on logout', async () => {
     h.auth.getSession.mockResolvedValue({
       data: { session: { access_token: 'a1', refresh_token: 'r1', expires_at: 1_800_000_000_000 } },
       error: null,
@@ -187,6 +195,11 @@ describe('auth session persistence & dual-layer synchronization', () => {
     const { setServerSession, clearServerSession } = useServerSession()
 
     expect(await setServerSession()).toBe(true)
+    expect(h.auth.setSession).toHaveBeenCalledWith(expect.objectContaining({
+      accessToken: 'a1',
+      refreshToken: '',
+      userId: 'uid-1',
+    }))
     expect(await setServerSession()).toBe(true)
     expect(h.onLogin).toHaveBeenCalledTimes(1)
 
@@ -269,6 +282,23 @@ describe('auth session persistence & dual-layer synchronization', () => {
     expect(core.authReady.value).toBe(true)
   })
 
+  it('skips /api/session/bootstrap in checkAuthStatus when serverSession confirms guest', async () => {
+    readyState.value = false
+    sessionState.value = null
+    h.auth.getSession.mockResolvedValue({
+      data: { session: null },
+      error: { code: 'unauthenticated', message: 'credentials not found' },
+    })
+
+    const core = useTcbAuthCore()
+    await core.checkAuthStatus()
+
+    expect(h.fetchServerSession).toHaveBeenCalledTimes(1)
+    expect(h.onBootstrap).not.toHaveBeenCalled()
+    expect(core.user.value).toBeNull()
+    expect(core.authReady.value).toBe(true)
+  })
+
   it('restores session in auth.global middleware when authReady was set on a guest route and a cookie session exists', async () => {
     let sdkSession: { access_token: string, refresh_token: string, expires_at: number, user: { id: string } } | null = null
     sessionState.value = { user: { uid: 'uid-4', name: 'Restored' } }
@@ -279,10 +309,10 @@ describe('auth session persistence & dual-layer synchronization', () => {
       data: { session: sdkSession },
       error: null,
     }))
-    h.auth.setSession.mockImplementation((next: { accessToken: string, refreshToken: string, expiresAt?: number, userId?: string }) => {
+    h.auth.setSession.mockImplementation((next: { accessToken: string, refreshToken?: string, expiresAt?: number, userId?: string }) => {
       sdkSession = {
         access_token: next.accessToken,
-        refresh_token: next.refreshToken,
+        refresh_token: next.refreshToken !== undefined ? next.refreshToken : (sdkSession?.refresh_token || ''),
         expires_at: next.expiresAt ?? Date.now() + 3600_000,
         user: { id: next.userId || 'uid-4' },
       }
@@ -290,7 +320,6 @@ describe('auth session persistence & dual-layer synchronization', () => {
     h.userInfo = { sub: 'uid-4', name: 'Restored', email: null, phone_number: null, picture: null }
     h.onBootstrap.mockResolvedValue({
       accessToken: 'access-4',
-      refreshToken: 'refresh-4',
       expiresAt: Date.now() + 3600_000,
       user: { uid: 'uid-4', name: 'Restored' },
     })
@@ -302,6 +331,7 @@ describe('auth session persistence & dual-layer synchronization', () => {
 
     expect(result).toBeUndefined()
     expect(h.navigateTo).not.toHaveBeenCalled()
+    expect(h.onLogin).not.toHaveBeenCalled()
     expect((useState<{ id?: string } | null>('auth_user').value)?.id).toBe('uid-4')
   })
 

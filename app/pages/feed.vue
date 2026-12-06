@@ -6,6 +6,7 @@
  * 未登录由全局 auth.global 中间件引导登录。
  */
 import type { FeedItem } from '~/types/social'
+import { resolveAppIconSrc } from '~/config/app-icons'
 import { getAppDetailPath } from '~/utils/appRoutes'
 import { displayUserName } from '~/utils/mask'
 
@@ -107,7 +108,12 @@ function formatTime(ts: number) {
             class="feed-app ylf-press group flex items-center gap-3 rounded-2xl bg-elevated/40 p-3 hover:bg-elevated/70"
           >
             <div class="feed-app__icon flex size-11 shrink-0 items-center justify-center rounded-xl bg-elevated">
-              <img v-if="item.icon" :src="item.icon" :alt="item.name" class="size-7 rounded">
+              <img
+                v-if="resolveAppIconSrc({ slug: item.slug, icon: item.icon })"
+                :src="resolveAppIconSrc({ slug: item.slug, icon: item.icon })"
+                :alt="item.name"
+                class="size-7 rounded"
+              >
               <Icon v-else name="i-lucide-box" class="text-lg text-muted" />
             </div>
             <div class="min-w-0 flex-1">

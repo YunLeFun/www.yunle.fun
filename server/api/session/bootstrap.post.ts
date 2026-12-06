@@ -1,3 +1,5 @@
+import { getCookie } from 'h3'
+
 const REFRESH_LEEWAY_MS = 60_000
 
 /**
@@ -13,6 +15,14 @@ export default defineEventHandler(async (event) => {
   assertSameOrigin(event)
   rateLimit(event, { key: 'session-bootstrap', limit: 60, windowMs: 60_000 })
 
+  const config = useRuntimeConfig(event)
+  // 无会话 cookie 时直接 204，避免 getUserSession/h3 useSession 为匿名访客签发空会话 cookie。
+  const sessionCookieName = String(config.session?.name || 'ylf_session')
+  if (!getCookie(event, sessionCookieName)) {
+    setResponseStatus(event, 204)
+    return null
+  }
+
   const session = await getUserSession(event)
   const accessToken = session.secure?.accessToken
   const refreshToken = session.secure?.refreshToken
@@ -26,10 +36,9 @@ export default defineEventHandler(async (event) => {
 
   const now = Date.now()
   const needsRefresh = !accessToken || !expiresAt || now >= expiresAt - REFRESH_LEEWAY_MS
-  if (!needsRefresh && refreshToken) {
+  if (!needsRefresh && accessToken) {
     return {
       accessToken,
-      refreshToken,
       expiresAt,
       user: session.user,
       loggedInAt: session.loggedInAt,
@@ -42,7 +51,6 @@ export default defineEventHandler(async (event) => {
     return null
   }
 
-  const config = useRuntimeConfig(event)
   const authOrigin = String(config.public.authOrigin || 'https://auth.yunle.fun').replace(/\/+$/, '')
   const clientId = String(config.public.authClientId || 'www-web')
   const financeOrigin = String(config.public.financeOrigin || 'https://api.yunle.fun').replace(/\/+$/, '')
@@ -59,7 +67,7 @@ export default defineEventHandler(async (event) => {
         refresh_token: refreshToken,
       }).toString(),
       ignoreResponseError: true,
-      timeout: 5_000,
+      timeout: 4_000,
       retry: 0,
     },
   ).catch(() => null)
@@ -68,7 +76,6 @@ export default defineEventHandler(async (event) => {
     if (accessToken && expiresAt && expiresAt > now) {
       return {
         accessToken,
-        refreshToken,
         expiresAt,
         user: session.user,
         loggedInAt: session.loggedInAt,
@@ -87,7 +94,6 @@ export default defineEventHandler(async (event) => {
     if (accessToken && expiresAt && expiresAt > now) {
       return {
         accessToken,
-        refreshToken,
         expiresAt,
         user: session.user,
         loggedInAt: session.loggedInAt,
@@ -113,7 +119,6 @@ export default defineEventHandler(async (event) => {
 
   return {
     accessToken: nextAccessToken,
-    refreshToken: nextRefreshToken,
     expiresAt: nextExpiresAt,
     user: session.user,
     loggedInAt: session.loggedInAt,

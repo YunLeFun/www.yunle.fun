@@ -3,6 +3,7 @@ import { getHeader } from 'h3'
 
 export default defineEventHandler(async (event) => {
   disableSessionResponseCaching(event)
+  assertSameOrigin(event)
   const accessToken = await requireAppsPlatformAccessToken(event)
   const id = getRouterParam(event, 'id') || ''
   if (!/^[\w.-]{1,128}$/.test(id))

@@ -49,7 +49,7 @@ async function prepareAuthArea() {
 
     // 公开路由不经全局中间件，页头需要主动恢复持久化会话。
     // pending 期间始终保留完整认证区域骨架，只有确认访客后才展示登录 / 注册。
-    if (!authReady.value)
+    if (!authReady.value || !isAuthenticated.value)
       await checkAuthStatus()
 
     if (!isAuthenticated.value)

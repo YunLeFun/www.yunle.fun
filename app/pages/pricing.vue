@@ -171,14 +171,36 @@ function hasPendingMembershipOrder() {
   }
 }
 
-// 公开首屏保持静态；登录态/支付状态在客户端按需加载。
-onMounted(() => {
-  if (hasPendingMembershipOrder())
-    purchaseRequest.value = { key: Date.now() }
+const config = useRuntimeConfig()
+const authUser = useState<{ id?: string } | null>('auth_user', () => null)
+const serverSession = config.public.cookieSession === true ? useUserSession() : null
+const probeDelayElapsed = shallowRef(false)
+const hasRestorableSession = computed(() =>
+  Boolean(authUser.value?.id) || Boolean(serverSession?.loggedIn.value),
+)
 
-  window.setTimeout(() => {
+watch([probeDelayElapsed, hasRestorableSession], ([elapsed, loggedIn]) => {
+  if (elapsed && loggedIn)
     shouldProbeMembership.value = true
+}, { immediate: true })
+
+let probeTimer: number | undefined
+
+// 公开首屏保持静态；仅在检测到已恢复/可恢复会话或存在待续支付订单时探测会员状态。
+onMounted(() => {
+  if (hasPendingMembershipOrder()) {
+    purchaseRequest.value = { key: Date.now() }
+    shouldProbeMembership.value = true
+  }
+
+  probeTimer = window.setTimeout(() => {
+    probeDelayElapsed.value = true
   }, 1200)
+})
+
+onBeforeUnmount(() => {
+  if (probeTimer !== undefined)
+    window.clearTimeout(probeTimer)
 })
 </script>
 
@@ -649,8 +671,12 @@ onMounted(() => {
 }
 
 .ylf-plan__chip {
-  color: var(--ui-primary);
+  color: color-mix(in srgb, var(--ui-primary) 80%, #000);
   background: color-mix(in srgb, var(--ui-primary) 10%, var(--ylf-surface));
+}
+
+.dark .ylf-plan__chip {
+  color: color-mix(in srgb, var(--ui-primary) 75%, #fff);
 }
 
 .ylf-plan--best .ylf-plan__chip {

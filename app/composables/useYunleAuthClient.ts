@@ -59,7 +59,7 @@ export function useYunleAuthClient() {
       ?? (Date.now() + 3600_000)
     nuxtApp._yunleOidcSession = {
       accessToken: next.accessToken,
-      refreshToken: next.refreshToken || existing?.refreshToken || '',
+      refreshToken: next.refreshToken !== undefined ? next.refreshToken : (existing?.refreshToken || ''),
       expiresAt: resolvedExpiresAt,
       userId: next.userId ?? existing?.userId,
     }
@@ -77,21 +77,27 @@ export function useYunleAuthClient() {
     if (existingInflight)
       return existingInflight
 
+    const startEpoch = (nuxtApp._serverSessionEpoch as number | undefined) ?? 0
     const run = (async () => {
       try {
-        const res = await $fetch<{ accessToken?: string, refreshToken?: string, expiresAt?: number }>('/api/session/bootstrap', {
+        const res = await $fetch<{ accessToken?: string, expiresAt?: number }>('/api/session/bootstrap', {
           method: 'POST',
+          timeout: 8_000,
           retry: 0,
         })
-        if (!res?.accessToken || !res?.refreshToken) {
+        if (((nuxtApp._serverSessionEpoch as number | undefined) ?? 0) !== startEpoch)
+          return null
+        if (!res?.accessToken) {
           clearSession()
           return null
         }
+        // refreshToken 仅保存在服务端 httpOnly cookie 中，刷新后显式清空内存残留并标记已封签。
         setSession({
           accessToken: res.accessToken,
-          refreshToken: res.refreshToken,
+          refreshToken: '',
           expiresAt: res.expiresAt,
         })
+        nuxtApp._serverSessionLastSealedAccessToken = res.accessToken
         return getStored()
       }
       catch {
@@ -117,7 +123,7 @@ export function useYunleAuthClient() {
       const refreshed = await refreshFromServer()
       if (refreshed?.accessToken)
         current = refreshed
-      else if (Date.now() >= current.expiresAt)
+      else if (!getStored() || Date.now() >= current.expiresAt)
         return UNAUTHENTICATED_RESULT
     }
 

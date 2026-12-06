@@ -1,4 +1,4 @@
-/* 天空、云海、薄雾和铁轨共用的色板。Shader 从这些变量读取 RGB。 */
+/* 天空、云海、薄雾和铁轨共用的色板。纯 CSS/SVG 云海与大气令牌共同消费这些变量。 */
 :root {
   --cloud-sky-top: #2f82e0;
   --cloud-sky-horizon: #b7ddf6;

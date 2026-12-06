@@ -29,7 +29,18 @@ export function useTcbAuthCore() {
   const authOrigin = String(config.public.authOrigin || 'https://auth.yunle.fun').replace(/\/+$/, '')
   // 双层会话编排（开关 cookieSession 开启时生效，见 docs/cookie-session-migration.md）
   const cookieSession = config.public.cookieSession as boolean
+  const serverSession = (!import.meta.server && cookieSession)
+    ? useUserSession()
+    : null
   const { setServerSession, bootstrapFromCookie, clearServerSession } = useServerSession()
+
+  async function hasServerCookieSession(): Promise<boolean> {
+    if (import.meta.server || !serverSession)
+      return false
+    if (!serverSession.ready.value)
+      await serverSession.fetch().catch(() => {})
+    return Boolean(serverSession.loggedIn.value)
+  }
 
   const user = useState<User | null>('auth_user', () => null)
   const loading = ref(false)
@@ -75,7 +86,6 @@ export function useTcbAuthCore() {
 
       auth.setSession({
         accessToken,
-        refreshToken: sessionData.session?.refresh_token,
         expiresAt: sessionData.session?.expires_at,
         userId: info.sub,
       })
@@ -108,15 +118,14 @@ export function useTcbAuthCore() {
         updatedAt: '',
       }
 
-      const accountAccess = await refreshAccountAccess(info.sub, true)
+      const [accountAccess, existingProfile] = await Promise.all([
+        refreshAccountAccess(info.sub, true),
+        getProfile({ userId: info.sub }).catch(() => null),
+      ])
       if (authEpoch.value !== startEpoch)
         return null
       if (accountAccess.restricted)
         return user.value
-
-      const existingProfile = await getProfile({ userId: info.sub }).catch(() => null)
-      if (authEpoch.value !== startEpoch)
-        return null
 
       const resolvedLogin = existingProfile?.login?.trim() || generateTemporaryUsername(info.sub)
       const hasProfileNickname = Boolean(existingProfile?.nickname?.trim())
@@ -183,7 +192,9 @@ export function useTcbAuthCore() {
         let { data } = await auth.getSession()
         if (authEpoch.value !== startEpoch)
           return
-        if (cookieSession && !data?.session?.access_token) {
+        if (cookieSession && !data?.session?.access_token && await hasServerCookieSession()) {
+          if (authEpoch.value !== startEpoch)
+            return
           const restoredFromCookie = await bootstrapFromCookie()
           if (authEpoch.value !== startEpoch)
             return

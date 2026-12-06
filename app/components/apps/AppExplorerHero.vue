@@ -21,7 +21,7 @@ const accountState = useSsoAccountState('/explore')
 </script>
 
 <template>
-  <section class="app-explorer-hero" data-cloud-journey="/explore">
+  <section class="app-explorer-hero">
     <div class="app-explorer-hero__intro">
       <div>
         <h1 class="ylf-display">

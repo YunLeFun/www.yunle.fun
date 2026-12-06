@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SsoExplorerApp } from '~/types/app-explorer'
-import AppProductIcon from '~/components/apps/AppProductIcon.vue'
+import { appIcons } from '~/config/app-icons'
 
 defineProps<{
   apps: SsoExplorerApp[]
@@ -8,6 +8,16 @@ defineProps<{
 
 const marqueeRoot = shallowRef<HTMLElement | null>(null)
 const isVisible = useElementVisibility(marqueeRoot)
+const loadRemoteIcons = shallowRef(false)
+
+if (import.meta.client) {
+  const stopScroll = useEventListener('scroll', () => {
+    if (window.scrollY > 24) {
+      loadRemoteIcons.value = true
+      stopScroll()
+    }
+  }, { passive: true })
+}
 </script>
 
 <template>
@@ -21,11 +31,15 @@ const isVisible = useElementVisibility(marqueeRoot)
       <div class="home-marquee__track">
         <template v-for="copy in 2" :key="copy">
           <span v-for="app in apps" :key="`${copy}-${app.appId}`" class="home-marquee__app">
-            <AppProductIcon :app="app" class="home-marquee__icon" />
+            <span v-if="appIcons[app.appId]" class="home-marquee__icon home-marquee__icon--local">
+              <img :src="appIcons[app.appId]" alt="" loading="lazy" decoding="async" fetchpriority="low" width="24" height="24">
+            </span>
+            <LazyAppsAppProductIcon v-else-if="loadRemoteIcons" :app="app" class="home-marquee__icon" />
+            <span v-else class="home-marquee__icon home-marquee__icon--fallback">
+              {{ app.fallbackMark }}
+            </span>
             {{ app.name }}
-            <svg class="home-marquee__cloud" viewBox="0 0 24 12" fill="currentColor">
-              <path d="M5 12a4 4 0 0 1-.6-7.95A5 5 0 0 1 13.6 2.6 3.6 3.6 0 0 1 19.4 5 3.5 3.5 0 0 1 19.5 12Z" />
-            </svg>
+            <span class="home-marquee__cloud" />
           </span>
         </template>
       </div>
@@ -39,6 +53,7 @@ const isVisible = useElementVisibility(marqueeRoot)
   gap: 0.9rem;
   margin-bottom: clamp(2rem, 5vw, 3.5rem);
   text-align: center;
+  contain: layout style;
 }
 
 /* 应用名来自线上目录，站酷小薇的精简子集覆盖不到，统一用圆体标题字，避免同一行混排两种字体 */
@@ -92,11 +107,39 @@ const isVisible = useElementVisibility(marqueeRoot)
   opacity: 0.9;
 }
 
+.home-marquee__icon--local,
+.home-marquee__icon--fallback {
+  position: relative;
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 22%;
+  background: var(--ylf-sso-cloud-top);
+  box-shadow: 0 4px 10px -3px color-mix(in srgb, var(--ylf-shadow-color) 16%, transparent);
+  color: var(--ylf-sso-ink);
+  font-weight: 700;
+}
+
+.home-marquee__icon--local img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 .home-marquee__cloud {
+  display: inline-block;
   width: 1.1rem;
   height: 0.55rem;
   margin-left: 1.1rem;
-  color: color-mix(in srgb, var(--ui-primary) 35%, transparent);
+  background-color: color-mix(in srgb, var(--ui-primary) 35%, transparent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 12'%3E%3Cpath d='M5 12a4 4 0 0 1-.6-7.95A5 5 0 0 1 13.6 2.6 3.6 3.6 0 0 1 19.4 5 3.5 3.5 0 0 1 19.5 12Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 12'%3E%3Cpath d='M5 12a4 4 0 0 1-.6-7.95A5 5 0 0 1 13.6 2.6 3.6 3.6 0 0 1 19.4 5 3.5 3.5 0 0 1 19.5 12Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
 }
 
 @keyframes home-marquee {

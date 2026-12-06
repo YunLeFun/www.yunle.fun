@@ -264,6 +264,7 @@ onBeforeUnmount(() => {
   inset: 0;
   overflow: hidden;
   isolation: isolate;
+  contain: layout style paint;
   pointer-events: none;
 }
 
@@ -282,6 +283,14 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   background: #fff7ea;
   box-shadow: 0 0 6px 1px rgb(255 240 220 / 55%);
+}
+
+[data-sky-phase='night'] .home-hero-sky__stars {
+  opacity: 0.55;
+}
+
+[data-sky-phase='night'] .home-hero-sky__stars span {
+  animation: home-star-twinkle 3.6s ease-in-out infinite;
 }
 
 .dark .home-hero-sky__stars {

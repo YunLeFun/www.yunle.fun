@@ -78,6 +78,86 @@ export async function fetchAppsPlatform<T>(
   }
 }
 
+const PUBLIC_CACHE_FRESH_MS = 60_000
+const PUBLIC_CACHE_STALE_MS = 300_000
+const PUBLIC_CACHE_MAX_ENTRIES = 256
+
+interface CachedEntry {
+  value: unknown
+  freshUntil: number
+  staleUntil: number
+}
+
+const publicAppsCache = new Map<string, CachedEntry>()
+const publicAppsInflight = new Map<string, Promise<unknown>>()
+
+export function clearAppsPlatformCacheForTest(): void {
+  publicAppsCache.clear()
+  publicAppsInflight.clear()
+}
+
+function storePublicCache(key: string, value: unknown, freshMs: number, staleMs: number): void {
+  const now = Date.now()
+  if (publicAppsCache.size >= PUBLIC_CACHE_MAX_ENTRIES && !publicAppsCache.has(key)) {
+    const oldestKey = publicAppsCache.keys().next().value
+    if (oldestKey !== undefined)
+      publicAppsCache.delete(oldestKey)
+  }
+  publicAppsCache.set(key, {
+    value,
+    freshUntil: now + freshMs,
+    staleUntil: now + freshMs + staleMs,
+  })
+}
+
+/**
+ * 公开非个性化应用目录的进程内 SWR + 单飞去重缓存。
+ *
+ * - 命中新鲜缓存（默认 60s）直接返回，避免热实例重复打上游；
+ * - 命中陈旧窗口（默认 300s）立即返回旧值并在后台单飞刷新；
+ * - 并发缓存穿透共享同一上游请求，且绝不缓存失败响应。
+ */
+export async function fetchAppsPlatformCached<T>(
+  event: H3Event,
+  path: string,
+  options: { freshMs?: number, staleMs?: number } = {},
+): Promise<T> {
+  const freshMs = options.freshMs ?? PUBLIC_CACHE_FRESH_MS
+  const staleMs = options.staleMs ?? PUBLIC_CACHE_STALE_MS
+  const key = appsPlatformUrl(event, path)
+  const now = Date.now()
+  const cached = publicAppsCache.get(key)
+
+  const refresh = (): Promise<T> => {
+    const existing = publicAppsInflight.get(key) as Promise<T> | undefined
+    if (existing)
+      return existing
+    const promise = fetchAppsPlatform<T>(event, path)
+      .then((value) => {
+        storePublicCache(key, value, freshMs, staleMs)
+        return value
+      })
+      .finally(() => {
+        if (publicAppsInflight.get(key) === promise)
+          publicAppsInflight.delete(key)
+      })
+    publicAppsInflight.set(key, promise)
+    return promise
+  }
+
+  if (cached && now < cached.freshUntil)
+    return cached.value as T
+
+  if (cached && now < cached.staleUntil) {
+    const backgroundRefresh = refresh().catch(() => {})
+    const waitUntil = (event as H3Event & { waitUntil?: (promise: Promise<unknown>) => void }).waitUntil
+    waitUntil?.(backgroundRefresh)
+    return cached.value as T
+  }
+
+  return await refresh()
+}
+
 export async function requireAppsPlatformAccessToken(event: H3Event): Promise<string> {
   const authorization = getHeader(event, 'authorization')?.trim() || ''
   const bearer = authorization.toLowerCase().startsWith('bearer ')

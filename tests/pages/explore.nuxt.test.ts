@@ -43,6 +43,7 @@ const apps = [
 
 describe('explore page', () => {
   beforeEach(() => {
+    clearNuxtData('explore:official-apps')
     h.getOfficialApps.mockReset()
     h.getOfficialApps.mockResolvedValue(apps)
     h.auth = {
@@ -50,30 +51,29 @@ describe('explore page', () => {
     }
   })
 
-  it('waits for the CloudBase session bootstrap before querying public apps', async () => {
-    let finishBootstrap!: () => void
-    const checkAuthStatus = vi.fn(() => new Promise<void>((resolve) => {
-      finishBootstrap = resolve
+  it('queries public apps immediately without waiting for auth session bootstrap', async () => {
+    let resolveApps!: (value: AppRecord[]) => void
+    h.getOfficialApps.mockImplementationOnce(() => new Promise<AppRecord[]>((resolve) => {
+      resolveApps = resolve
     }))
+    const checkAuthStatus = vi.fn()
     h.auth = {
       checkAuthStatus,
     }
-    // 模拟全局中间件尚未完成会话恢复：页面需按需加载认证模块并等待它就绪。
     useState<boolean>('auth_ready').value = false
 
     const wrapper = await mountSuspended(ExplorePage)
     await flushPromises()
 
-    expect(checkAuthStatus).toHaveBeenCalledTimes(1)
-    expect(h.getOfficialApps).not.toHaveBeenCalled()
+    expect(checkAuthStatus).not.toHaveBeenCalled()
+    expect(h.getOfficialApps).toHaveBeenCalledTimes(1)
     expect(wrapper.get('.app-explorer-hero__stats').attributes('aria-busy')).toBe('true')
     expect(wrapper.findAll('.app-explorer-hero__stats dd').slice(0, 2).map(item => item.text())).toEqual(['—', '—'])
 
-    finishBootstrap()
+    resolveApps(apps)
     await flushPromises()
     await nextTick()
 
-    expect(h.getOfficialApps).toHaveBeenCalledTimes(1)
     expect(wrapper.get('.app-explorer-hero__stats').attributes('aria-busy')).toBe('false')
     expect(wrapper.findAll('.app-explorer-hero__stats dd').slice(0, 2).map(item => item.text())).toEqual(['2', '2'])
     expect(wrapper.get('.cloud-train__carriage[data-app-id="saier"]').exists()).toBe(true)

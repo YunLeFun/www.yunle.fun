@@ -220,17 +220,17 @@ export default defineNuxtConfig({
     },
     '/fonts/**': {
       headers: {
-        'cache-control': 'public, max-age=2592000, stale-while-revalidate=604800',
+        'cache-control': 'public, max-age=31536000, immutable',
       },
     },
     '/app-icons/**': {
       headers: {
-        'cache-control': 'public, max-age=604800, stale-while-revalidate=86400',
+        'cache-control': 'public, max-age=31536000, stale-while-revalidate=86400',
       },
     },
     '/favicon.ico': {
       headers: {
-        'cache-control': 'public, max-age=604800, stale-while-revalidate=86400',
+        'cache-control': 'public, max-age=31536000, stale-while-revalidate=86400',
       },
     },
     '/sw.js': {
@@ -240,12 +240,12 @@ export default defineNuxtConfig({
     },
     '/ylf-logo.svg': {
       headers: {
-        'cache-control': 'public, max-age=604800, stale-while-revalidate=86400',
+        'cache-control': 'public, max-age=31536000, stale-while-revalidate=86400',
       },
     },
     '/ylf.svg': {
       headers: {
-        'cache-control': 'public, max-age=604800, stale-while-revalidate=86400',
+        'cache-control': 'public, max-age=31536000, stale-while-revalidate=86400',
       },
     },
   },
@@ -263,6 +263,10 @@ export default defineNuxtConfig({
   compatibilityDate: 'latest',
 
   nitro: {
+    compressPublicAssets: {
+      brotli: true,
+      gzip: true,
+    },
     prerender: {
       // 显式列出内容页 + 关 crawlLinks（不爬 /apps、/wallet 等重的账号页），配合 build 脚本调高的 Node 堆避免预渲染 OOM。
       crawlLinks: false,
@@ -361,6 +365,8 @@ export default defineNuxtConfig({
       },
       sizeLimitKb: 128,
     },
+    // SVG 模式避免 CSS 模式在客户端水合时遍历整份 document.styleSheets 查重，也省去内联大段 data:image/svg+xml 规则。
+    mode: 'svg',
     provider: 'none',
   },
 

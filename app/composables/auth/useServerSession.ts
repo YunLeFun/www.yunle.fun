@@ -9,21 +9,24 @@
  * 全部容错：服务端会话端点不可用（如 SSR 运行时未托管）时不抛错，调用方回退到既有登录态。
  */
 const SESSION_SYNC_TIMEOUT_MS = 5_000
+// 须高于 bootstrap 服务端 4s 上游刷新超时，避免上游已轮换 refreshToken 但客户端提前 abort 丢掉新 Set-Cookie。
+const SESSION_BOOTSTRAP_TIMEOUT_MS = 8_000
 
 function withSessionTimeout<T>(
   label: string,
   request: (options: { signal: AbortSignal, timeout: number }) => Promise<T>,
+  timeoutMs = SESSION_SYNC_TIMEOUT_MS,
 ): Promise<T> {
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeoutPromise = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       controller.abort()
-      reject(new Error(`[session] ${label} timed out after ${SESSION_SYNC_TIMEOUT_MS}ms`))
-    }, SESSION_SYNC_TIMEOUT_MS)
+      reject(new Error(`[session] ${label} timed out after ${timeoutMs}ms`))
+    }, timeoutMs)
   })
   const requestPromise = request({
-    timeout: SESSION_SYNC_TIMEOUT_MS,
+    timeout: timeoutMs,
     signal: controller.signal,
   })
   return Promise.race([requestPromise, timeoutPromise]).finally(() => {
@@ -60,11 +63,13 @@ export function useServerSession() {
     const accessToken = data?.session?.access_token
     const refreshToken = data?.session?.refresh_token
     const expiresAt = data?.session?.expires_at
-    if (!accessToken || !refreshToken)
+    if (!accessToken)
       return false
-    const pairKey = `${accessToken}:${refreshToken}`
-    if (nuxtApp._serverSessionLastSealedPair === pairKey)
+    if (nuxtApp._serverSessionLastSealedAccessToken === accessToken)
       return true
+    // bootstrap / 刷新后的会话不再持有内存 refreshToken，本身已由服务端 httpOnly cookie 封签。
+    if (!refreshToken)
+      return false
     const res = await withSessionTimeout('/api/session/login', opts =>
       $fetch<{ ok?: boolean, user?: { uid: string, name?: string }, loggedInAt?: number }>(
         '/api/session/login',
@@ -73,7 +78,14 @@ export function useServerSession() {
     // 若封签期间已触发 clearServerSession / 登出，丢弃过期响应避免回填登录态
     if (getSessionEpoch() !== enqueuedEpoch)
       return false
-    nuxtApp._serverSessionLastSealedPair = pairKey
+    nuxtApp._serverSessionLastSealedAccessToken = accessToken
+    // 封签入 httpOnly cookie 后立即清空内存中的长期 refreshToken，降低 XSS 暴露面。
+    auth.setSession({
+      accessToken,
+      refreshToken: '',
+      expiresAt,
+      userId: res?.user?.uid,
+    })
     if (serverSession && res?.user?.uid) {
       serverSession.session.value = {
         ...serverSession.session.value,
@@ -101,8 +113,7 @@ export function useServerSession() {
   }
 
   /**
-   * 启动：凭 httpOnly cookie 取出原始令牌，setSession 恢复**原始会话**。
-   * 相比 custom-ticket，恢复的是原始会话（openid 正确 → 直读数据库可用）。
+   * 启动：凭 httpOnly cookie 取回短期 accessToken（refreshToken 仅留服务端 cookie）。
    * 无 cookie（bootstrap 返回 204）时静默返回 false。
    */
   async function bootstrapFromCookie(): Promise<boolean> {
@@ -118,20 +129,19 @@ export function useServerSession() {
         const res = await withSessionTimeout('/api/session/bootstrap', opts =>
           $fetch<{
             accessToken?: string
-            refreshToken?: string
             expiresAt?: number
             user?: { uid?: string, name?: string }
             loggedInAt?: number
-          }>('/api/session/bootstrap', { method: 'POST', ...opts }))
-        if (getSessionEpoch() !== startEpoch || !res?.accessToken || !res?.refreshToken)
+          }>('/api/session/bootstrap', { method: 'POST', ...opts }), SESSION_BOOTSTRAP_TIMEOUT_MS)
+        if (getSessionEpoch() !== startEpoch || !res?.accessToken)
           return false
         auth.setSession({
           accessToken: res.accessToken,
-          refreshToken: res.refreshToken,
+          refreshToken: '',
           expiresAt: res.expiresAt,
           userId: res.user?.uid,
         })
-        nuxtApp._serverSessionLastSealedPair = `${res.accessToken}:${res.refreshToken}`
+        nuxtApp._serverSessionLastSealedAccessToken = res.accessToken
         if (serverSession && res.user?.uid) {
           serverSession.session.value = {
             ...serverSession.session.value,
@@ -157,7 +167,7 @@ export function useServerSession() {
     if (import.meta.server)
       return
     nuxtApp._serverSessionEpoch = getSessionEpoch() + 1
-    nuxtApp._serverSessionLastSealedPair = undefined
+    nuxtApp._serverSessionLastSealedAccessToken = undefined
     if (serverSession)
       serverSession.session.value = null
     // 纳入统一 FIFO 队列：等待在途封签结束后再发 logout，同时确保后续新登录在 logout 完成后再封 cookie

@@ -112,6 +112,8 @@ const { stop: stopObservingGallery } = useIntersectionObserver(
   gap: 1.5rem;
   align-items: end;
   margin-bottom: 2rem;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 9rem;
 }
 
 .home-app-showcase__header > div {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AppRecord } from '~/types/app'
+import { resolveAppIconSrc } from '~/config/app-icons'
 import { getAppDetailPath } from '~/utils/appRoutes'
 
 const route = useRoute()
@@ -10,6 +11,11 @@ const router = useRouter()
 
 const slug = computed(() => route.params.slug as string)
 const appData = ref<AppRecord | null>(null)
+const appIconSrc = computed(() => appData.value ? resolveAppIconSrc(appData.value) : undefined)
+const iconFailed = ref(false)
+watch(appIconSrc, () => {
+  iconFailed.value = false
+})
 const loading = ref(true)
 const deleting = ref(false)
 const showDeleteConfirm = ref(false)
@@ -132,10 +138,11 @@ async function handleDelete() {
       <div class="flex flex-col gap-5 sm:flex-row sm:items-start">
         <div class="ylf-icon-tile flex h-16 w-16 shrink-0 items-center justify-center rounded-lg">
           <img
-            v-if="appData.icon || appData.logo"
-            :src="appData.icon || appData.logo"
+            v-if="appIconSrc && !iconFailed"
+            :src="appIconSrc"
             :alt="appData.name"
             class="h-12 w-12 rounded-md"
+            @error="iconFailed = true"
           >
           <span v-else-if="appData.emoji" class="text-4xl leading-none">{{ appData.emoji }}</span>
           <Icon v-else name="i-lucide-box" class="text-3xl text-muted" />

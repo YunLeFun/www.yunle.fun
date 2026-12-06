@@ -88,8 +88,10 @@ export function useSkyParallax(
         else {
           boxDirty = true
         }
-        scrollDirty = true
-        schedule()
+        if (window.scrollY > 0 || (lastScroll !== '' && lastScroll !== '0.0')) {
+          scrollDirty = true
+          schedule()
+        }
       }
     },
     { rootMargin: '64px 0px' },
@@ -97,9 +99,10 @@ export function useSkyParallax(
 
   useResizeObserver(target, () => {
     boxDirty = true
-    scrollDirty = true
-    if (target.value)
+    if (target.value && (window.scrollY > 0 || (lastScroll !== '' && lastScroll !== '0.0'))) {
+      scrollDirty = true
       schedule()
+    }
   })
 
   useEventListener(target, 'pointerenter', (event: PointerEvent) => {

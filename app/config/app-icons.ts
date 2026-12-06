@@ -29,3 +29,25 @@ export const appIcons: Readonly<Record<string, string>> = {
 // YunLeFun/drive/packages/ui/assets/drive-app-icon.svg and supports previews
 // and offline fallback while the stable hosted URL follows product releases.
 export const registryAppIconIds: ReadonlySet<string> = new Set(['drive'])
+
+const legacyAppIconUrlOverrides: Readonly<Record<string, string>> = {
+  'https://play.yunle.fun/games/paper-star/icon.png': 'https://assets.play.yunle.fun/games/paper-star/runtime/v2/icon.png',
+}
+
+export function resolveAppIconSrc(
+  app: { slug?: string | null, logo?: string | null, icon?: string | null },
+  options: { preferLogo?: boolean } = {},
+): string | undefined {
+  const slug = app.slug?.trim()
+  if (slug && !registryAppIconIds.has(slug) && appIcons[slug])
+    return appIcons[slug]
+
+  const primary = options.preferLogo
+    ? (app.logo || app.icon)
+    : (app.icon || app.logo)
+  const trimmed = primary?.trim()
+  if (!trimmed)
+    return undefined
+
+  return legacyAppIconUrlOverrides[trimmed] ?? trimmed
+}

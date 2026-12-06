@@ -14,10 +14,6 @@ withDefaults(defineProps<{
   paused: false,
 })
 
-const mounted = useMounted()
-const isDesktop = useMediaQuery('(min-width: 1024px)')
-const showBalloons = computed(() => mounted.value && isDesktop.value)
-
 // 每只气球有自己的位置、深度与摆动节奏，避免整齐划一地上下跳，并与主云气泡及文案区错开。
 const layout = [
   { x: 58, y: 12, depth: 0.55, duration: 6.4, delay: -1.2, size: 3.6 },
@@ -51,7 +47,7 @@ const layout = [
         class="home-hero-balloons__link"
       >
         <span class="home-hero-balloons__bubble">
-          <img v-if="showBalloons" :src="appIcons[balloon.appId]" alt="" width="48" height="48" fetchpriority="low" decoding="async">
+          <img :src="appIcons[balloon.appId]" alt="" width="48" height="48" loading="lazy" fetchpriority="low" decoding="async">
         </span>
         <svg class="home-hero-balloons__string" viewBox="0 0 12 44" fill="none" aria-hidden="true">
           <path d="M6 0 C 1 11, 11 22, 6 32 S 3 40, 6 44" stroke-width="1.3" stroke-linecap="round" />

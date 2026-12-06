@@ -12,11 +12,51 @@ interface CtaLink {
   variant?: 'solid' | 'outline'
 }
 
-defineProps<{
+const props = withDefaults(defineProps<{
   title: string
   description?: string
   links?: CtaLink[]
-}>()
+  authAware?: boolean
+}>(), {
+  authAware: false,
+})
+
+const authReady = useState<boolean>('auth_ready', () => false)
+const user = useState<{ id?: string } | null>('auth_user', () => null)
+const clientMounted = ref(false)
+onMounted(() => {
+  clientMounted.value = true
+})
+
+const authStatus = computed<'pending' | 'authenticated' | 'guest'>(() =>
+  !clientMounted.value || !authReady.value ? 'pending' : user.value ? 'authenticated' : 'guest',
+)
+
+const profileLink: CtaLink = {
+  label: '个人中心',
+  icon: 'i-lucide-circle-user-round',
+  to: '/profile',
+  variant: 'outline',
+}
+
+const resolvedDescription = computed(() => {
+  if (!props.authAware || authStatus.value === 'guest')
+    return props.description
+  if (authStatus.value === 'authenticated')
+    return '继续浏览应用，或进入个人中心管理你的统一账号与平台权益。'
+  return '先看看目前有哪些应用，发现实用、好玩或充满想象力的云端体验。'
+})
+
+const resolvedLinks = computed(() => {
+  if (!props.authAware || authStatus.value === 'guest')
+    return props.links
+  const primary = props.links?.[0]
+  if (!primary)
+    return props.links
+  if (authStatus.value === 'authenticated')
+    return [primary, profileLink]
+  return [primary]
+})
 
 const panel = shallowRef<HTMLElement | null>(null)
 const isVisible = useElementVisibility(panel)
@@ -266,12 +306,12 @@ onBeforeUnmount(() => {
       <h2 class="ylf-hero-shadow">
         {{ title }}
       </h2>
-      <p v-if="description" class="ylf-hero-shadow">
-        {{ description }}
+      <p v-if="resolvedDescription" class="ylf-hero-shadow">
+        {{ resolvedDescription }}
       </p>
-      <div v-if="links?.length" class="home-cta__actions">
+      <div v-if="resolvedLinks?.length" class="home-cta__actions">
         <span
-          v-for="(link, index) in links"
+          v-for="(link, index) in resolvedLinks"
           :key="String(link.to)"
           class="home-cta__magnet"
           @pointerenter="cacheMagnet"

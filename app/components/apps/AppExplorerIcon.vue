@@ -1,17 +1,29 @@
 <script setup lang="ts">
 import type { ExplorerApp } from '~/types/app-explorer'
 import { computed, shallowRef, watch } from 'vue'
+import { appIcons, resolveAppIconSrc } from '~/config/app-icons'
 
 const props = defineProps<{
   app: ExplorerApp
 }>()
 
+const usesBundledFallback = shallowRef(false)
 const imageFailed = shallowRef(false)
-const imageSource = computed(() => props.app.logo || props.app.icon)
+const primaryImageSource = computed(() => resolveAppIconSrc(props.app, { preferLogo: true }))
+const fallbackBundledIcon = computed(() => appIcons[props.app.slug])
+const imageSource = computed(() => usesBundledFallback.value ? fallbackBundledIcon.value : primaryImageSource.value)
 
-watch(imageSource, () => {
+watch(primaryImageSource, () => {
+  usesBundledFallback.value = false
   imageFailed.value = false
 })
+
+function handleImageError() {
+  if (!usesBundledFallback.value && fallbackBundledIcon.value && primaryImageSource.value !== fallbackBundledIcon.value)
+    usesBundledFallback.value = true
+  else
+    imageFailed.value = true
+}
 </script>
 
 <template>
@@ -27,7 +39,10 @@ watch(imageSource, () => {
       alt=""
       class="app-explorer-icon__image"
       loading="lazy"
-      @error="imageFailed = true"
+      decoding="async"
+      width="52"
+      height="52"
+      @error="handleImageError"
     >
     <span
       v-else-if="app.emoji"

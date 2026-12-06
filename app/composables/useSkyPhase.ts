@@ -33,7 +33,7 @@ function getSessionStorage(): Storage | null {
 
 /**
  * 协调当地时间自动天色与用户的手动时辰预览。
- * 写入 `<html data-sky-phase>` 后，CSS 令牌与 WebGL 云海会同步切换。
+ * 写入 `<html data-sky-phase>` 后，CSS 令牌与云海背景会同步切换。
  */
 export function useSkyPhase() {
   const autoPhase = useState<SkyPhase>('sky_phase_auto', () => 'day')
@@ -42,7 +42,7 @@ export function useSkyPhase() {
   const isManual = computed(() => override.value !== null)
 
   function applyToDocument() {
-    if (import.meta.client && typeof document !== 'undefined')
+    if (import.meta.client && typeof document !== 'undefined' && document.documentElement.dataset.skyPhase !== activePhase.value)
       document.documentElement.dataset.skyPhase = activePhase.value
   }
 

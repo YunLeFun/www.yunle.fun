@@ -6,9 +6,12 @@ import { isSsoExplorerAppSlug } from '~/config/sso-explorer'
 import { getAppDetailPath } from '~/utils/appRoutes'
 import AppExplorerIcon from './AppExplorerIcon.vue'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   app: ExplorerApp
-}>()
+  animateEntrance?: boolean
+}>(), {
+  animateEntrance: true,
+})
 
 const spotlightX = shallowRef(50)
 const spotlightY = shallowRef(20)
@@ -27,6 +30,7 @@ function updateSpotlight(event: PointerEvent) {
   <!-- Spotlight interaction adapted from Inspira UI Card Spotlight (MIT): https://github.com/unovue/inspira-ui -->
   <article
     class="app-discovery-card"
+    :class="{ 'app-discovery-card--static': !animateEntrance }"
     :style="{
       '--app-accent': app.accent,
       '--spotlight-x': `${spotlightX}%`,
@@ -101,6 +105,10 @@ function updateSpotlight(event: PointerEvent) {
     box-shadow 180ms ease,
     transform var(--ylf-duration-slow) var(--ylf-ease-spring);
   animation: discovery-card-in 760ms var(--ylf-ease-spring) calc(min(var(--i, 0), 12) * 40ms) backwards;
+}
+
+.app-discovery-card--static {
+  animation: none;
 }
 
 @keyframes discovery-card-in {

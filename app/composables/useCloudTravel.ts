@@ -4,7 +4,7 @@ export const CLOUD_TRAVEL_DURATION = 450
 
 /** 给持续运行的风景一个轻微推进，不接管路由，也不等待动画。 */
 export function useCloudTravel() {
-  const traveling = shallowRef(false)
+  const traveling = useState('cloud-travel-active', () => false)
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   let timer: ReturnType<typeof setTimeout> | undefined
 

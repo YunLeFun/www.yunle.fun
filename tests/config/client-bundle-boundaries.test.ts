@@ -20,7 +20,8 @@ describe('client bundle boundaries', () => {
 
     expect(page).not.toMatch(/^import .* from ['"]~\/composables\/auth\//m)
     expect(page).not.toContain('useApps()')
-    expect(page).toContain('import(\'~/composables/auth/useAuthSession\')')
+    expect(page).not.toContain('~/composables/auth/')
+    expect(page).not.toContain('checkAuthStatus')
   })
 
   it('loads the Markdown parser and raw sources only when a payload is missing', async () => {

@@ -4,12 +4,15 @@ import YlfCloud from '@yunlefun/vue/components/YlfCloud.vue'
 import { computed } from 'vue'
 import AppDiscoveryCard from './AppDiscoveryCard.vue'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   apps: ExplorerApp[]
   loading: boolean
   error: string | null
   hasFilters: boolean
-}>()
+  animateEntrance?: boolean
+}>(), {
+  animateEntrance: true,
+})
 
 defineEmits<{
   retry: []
@@ -72,6 +75,7 @@ const listKey = computed(() => props.apps.map(app => app._id || app.slug).join('
         v-for="(app, index) in apps"
         :key="app._id || app.slug"
         :app="app"
+        :animate-entrance="animateEntrance"
         :style="{ '--i': index }"
       />
     </div>
