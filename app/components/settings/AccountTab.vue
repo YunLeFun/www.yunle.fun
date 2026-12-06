@@ -32,7 +32,7 @@ const EMPTY_DELETION_STATUS: AccountDeletionStatus = {
 
 const { user, logout } = useTcbAuth()
 const { isActive: isMember, state: membershipState, refresh: refreshMembership } = useMembership()
-const callFinance = useYunleFinance()
+const callRest = useYunleRest()
 const { refresh: refreshAccountAccess } = useAccountAccess()
 const toast = useAppToast()
 
@@ -50,7 +50,8 @@ let clockTimer: ReturnType<typeof setInterval> | undefined
 async function callDeletionApi(action: 'requestAccountDeletion' | 'getAccountDeletionStatus' | 'cancelAccountDeletion') {
   if (import.meta.server)
     throw new Error('账号服务暂不可用')
-  return callFinance<AccountDeletionStatus>({ action }, { requiresAuth: true })
+  const method = action === 'getAccountDeletionStatus' ? 'GET' : action === 'requestAccountDeletion' ? 'POST' : 'DELETE'
+  return callRest<AccountDeletionStatus>('/v1/account/deletion', { method, requiresAuth: true })
 }
 
 async function refreshDeletionStatus() {
