@@ -22,7 +22,10 @@ onNuxtReady(() => {
   canStartCanvas.value = true
 })
 
+let measureFrame = 0
+
 function measure() {
+  measureFrame = 0
   const target = anchor.value
   const parent = root.value?.parentElement
   if (!target || !parent) {
@@ -38,11 +41,20 @@ function measure() {
     : null
 }
 
+function scheduleMeasure() {
+  if (typeof requestAnimationFrame === 'undefined') {
+    measure()
+    return
+  }
+  if (!measureFrame)
+    measureFrame = requestAnimationFrame(measure)
+}
+
 async function locate() {
   await nextTick()
   anchor.value = enabled.value ? document.querySelector<HTMLElement>(`[data-cloud-journey="${journeyPath.value}"]`) : null
   coachAnchor.value = anchor.value?.querySelector<HTMLElement>('[data-cloud-coaches]') ?? null
-  measure()
+  scheduleMeasure()
   if (ready.value && journeyPath.value === '/')
     begin()
   else if (journeyPath.value !== '/')
@@ -57,10 +69,14 @@ function onReady() {
 
 onMounted(locate)
 watch(journeyPath, locate, { flush: 'post' })
-useResizeObserver([anchor, coachAnchor], measure)
-useEventListener('resize', measure, { passive: true })
+useResizeObserver([anchor, coachAnchor], scheduleMeasure)
+useEventListener('resize', scheduleMeasure, { passive: true })
 const removePageHook = nuxtApp.hook('page:finish', locate)
-onBeforeUnmount(removePageHook)
+onBeforeUnmount(() => {
+  removePageHook()
+  if (typeof cancelAnimationFrame !== 'undefined' && measureFrame)
+    cancelAnimationFrame(measureFrame)
+})
 </script>
 
 <template>

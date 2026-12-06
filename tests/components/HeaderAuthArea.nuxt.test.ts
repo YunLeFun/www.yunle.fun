@@ -32,6 +32,12 @@ mockComponent('NotificationBell', {
 vi.mock('~/composables/auth/useAuthSession', () => ({
   useTcbAuthSession: () => h.s.auth,
 }))
+vi.mock('~/composables/useAccountAccess', () => ({
+  useAccountAccess: () => ({
+    access: h.s.accountAccess,
+    refresh: h.s.refreshAccountAccess,
+  }),
+}))
 
 const globalStubs = {
   AppButton: {
@@ -69,6 +75,8 @@ describe('headerAuthArea', () => {
       h.s.authReady.value = true
     })
     h.s.preloadComponents = vi.fn().mockResolvedValue(undefined)
+    h.s.accountAccess = ref({ restricted: false })
+    h.s.refreshAccountAccess = vi.fn(async () => h.s.accountAccess.value)
     h.s.auth = {
       authReady: h.s.authReady,
       checkAuthStatus: h.s.checkAuthStatus,

@@ -55,6 +55,14 @@ async function prepareAuthArea() {
     if (!isAuthenticated.value)
       return
 
+    const { useAccountAccess } = await import('~/composables/useAccountAccess')
+    const { access, refresh } = useAccountAccess()
+    await refresh(user.value?.id)
+    if (access.value.restricted && useRoute().path !== '/account-status') {
+      await navigateTo('/account-status')
+      return
+    }
+
     // 认证恢复与用户菜单代码加载都完成后再原子切换，避免通知图标先出现造成抖动。
     await preloadComponents(['UserMenu', 'NotificationBell'])
     revealAuthenticatedArea()

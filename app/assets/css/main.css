@@ -1,4 +1,4 @@
-@import 'tailwindcss';
+@import 'tailwindcss' source('../../');
 @import '@nuxt/ui';
 @import 'tw-animate-css';
 @import '@yunlefun/ui/css';
@@ -17,6 +17,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @source "../../../content/**/*";
+@source not "../../components/ui/navigation-menu";
+@source not "../../../node_modules/@nuxt/ui/dist/runtime/components";
+@source inline("in-[.ui-macos]:inline in-[.ui-macos]:hidden");
 
 /* Tailwind's bare border utilities otherwise inherit the text color.
    Keep defaults in base so input, status and caller overrides still win. */

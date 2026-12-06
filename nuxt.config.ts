@@ -220,7 +220,7 @@ export default defineNuxtConfig({
     },
     '/fonts/**': {
       headers: {
-        'cache-control': 'public, max-age=604800, stale-while-revalidate=86400',
+        'cache-control': 'public, max-age=2592000, stale-while-revalidate=604800',
       },
     },
     '/app-icons/**': {
@@ -299,6 +299,39 @@ export default defineNuxtConfig({
         }
       }
       removeTestPages(pages)
+    },
+    'vite:extendConfig': (config, { isClient }) => {
+      if (!isClient)
+        return
+      const mutableConfig = config as { build?: NonNullable<typeof config.build> }
+      mutableConfig.build ??= {}
+      mutableConfig.build.rolldownOptions ??= {}
+      const output = mutableConfig.build.rolldownOptions.output
+      const codeSplitting = {
+        groups: [
+          {
+            name: 'framework',
+            tags: ['$initial'] as ['$initial'],
+            test: /node_modules\//,
+            priority: 30,
+          },
+          {
+            name: 'app-common',
+            tags: ['$initial'] as ['$initial'],
+            priority: 20,
+          },
+        ],
+      }
+      if (Array.isArray(output)) {
+        for (const entry of output)
+          entry.codeSplitting = codeSplitting
+      }
+      else {
+        mutableConfig.build.rolldownOptions.output = {
+          ...output,
+          codeSplitting,
+        }
+      }
     },
   },
 

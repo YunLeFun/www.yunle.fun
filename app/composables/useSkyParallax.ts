@@ -36,6 +36,23 @@ export function useSkyParallax(
     if (!el || !styleEl)
       return
 
+    // Read layout geometry before mutating CSS variables to avoid a forced reflow.
+    let nextScroll: string | null = null
+    if (scrollDirty) {
+      scrollDirty = false
+      const scrollValue = reducedMotion.value
+        ? 0
+        : (() => {
+            const box = boxDirty || !cachedBox ? measureBox(el) : cachedBox
+            return Math.min(Math.max(-box.top, 0), box.height)
+          })()
+      const scroll = scrollValue.toFixed(1)
+      if (scroll !== lastScroll) {
+        lastScroll = scroll
+        nextScroll = scroll
+      }
+    }
+
     if (pointerDirty) {
       pointerDirty = false
       const px = reducedMotion.value ? '0.00' : pointer.x.toFixed(2)
@@ -50,20 +67,8 @@ export function useSkyParallax(
       }
     }
 
-    if (scrollDirty) {
-      scrollDirty = false
-      const scrollValue = reducedMotion.value
-        ? 0
-        : (() => {
-            const box = boxDirty || !cachedBox ? measureBox(el) : cachedBox
-            return Math.min(Math.max(-box.top, 0), box.height)
-          })()
-      const scroll = scrollValue.toFixed(1)
-      if (scroll !== lastScroll) {
-        lastScroll = scroll
-        styleEl.style.setProperty('--scroll', scroll)
-      }
-    }
+    if (nextScroll !== null)
+      styleEl.style.setProperty('--scroll', nextScroll)
   }
 
   function schedule() {
@@ -76,7 +81,13 @@ export function useSkyParallax(
     ([entry]) => {
       isVisible = entry?.isIntersecting ?? true
       if (isVisible && target.value) {
-        boxDirty = true
+        if (entry?.boundingClientRect && entry.boundingClientRect.height > 0) {
+          cachedBox = entry.boundingClientRect
+          boxDirty = false
+        }
+        else {
+          boxDirty = true
+        }
         scrollDirty = true
         schedule()
       }

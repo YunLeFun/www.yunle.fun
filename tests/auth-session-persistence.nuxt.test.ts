@@ -27,6 +27,7 @@ const h = vi.hoisted(() => ({
   upsertMyProfile: vi.fn(async () => ({ userId: 'uid-1', login: 'alice', nickname: 'Alice', avatar: null, description: '' })),
   refreshAccountAccess: vi.fn(async () => ({ restricted: false })),
   resumeAfterSessionRecovery: vi.fn(async () => {}),
+  fetchServerSession: vi.fn(async () => {}),
   navigateTo: vi.fn((to: unknown) => to),
 }))
 
@@ -55,7 +56,7 @@ mockNuxtImport('useUserSession', () => () => ({
   loggedIn: computed(() => Boolean(sessionState.value?.user)),
   user: computed(() => sessionState.value?.user || null),
   session: sessionState,
-  fetch: vi.fn(async () => {}),
+  fetch: h.fetchServerSession,
   clear: vi.fn(async () => { sessionState.value = null }),
   openInPopup: vi.fn(),
 }))
@@ -109,6 +110,8 @@ describe('auth session persistence & dual-layer synchronization', () => {
     nuxtApp._serverSessionBootstrapInflight = undefined
     nuxtApp._serverSessionLastSealedPair = undefined
     nuxtApp._serverSessionEpoch = 0
+    if (nuxtApp.payload && typeof nuxtApp.payload === 'object')
+      delete (nuxtApp.payload as Record<string, unknown>).prerenderedAt
 
     const config = useRuntimeConfig()
     config.public.cookieSession = true
@@ -132,6 +135,7 @@ describe('auth session persistence & dual-layer synchronization', () => {
     h.getProfile.mockReset().mockResolvedValue(null)
     h.upsertMyProfile.mockClear()
     h.refreshAccountAccess.mockClear()
+    h.fetchServerSession.mockClear()
     h.navigateTo.mockClear()
   })
 
@@ -299,6 +303,33 @@ describe('auth session persistence & dual-layer synchronization', () => {
     expect(result).toBeUndefined()
     expect(h.navigateTo).not.toHaveBeenCalled()
     expect((useState<{ id?: string } | null>('auth_user').value)?.id).toBe('uid-4')
+  })
+
+  it('defers /api/_auth/session fetch in auth.global middleware on prerendered public routes while fetching on protected routes', async () => {
+    const nuxtApp = useNuxtApp()
+    nuxtApp.payload.prerenderedAt = Date.now()
+    readyState.value = false
+    useState<boolean>('auth_ready').value = false
+
+    const publicResult = await authMiddleware(
+      { path: '/', fullPath: '/', query: {} } as never,
+      { path: '/', fullPath: '/', query: {} } as never,
+    )
+
+    expect(publicResult).toBeUndefined()
+    expect(h.fetchServerSession).not.toHaveBeenCalled()
+    expect(useState<boolean>('auth_ready').value).toBe(false)
+
+    const protectedResult = await authMiddleware(
+      { path: '/profile', fullPath: '/profile', query: {} } as never,
+      { path: '/', fullPath: '/', query: {} } as never,
+    )
+
+    expect(h.fetchServerSession).toHaveBeenCalledTimes(1)
+    expect(protectedResult).toEqual({
+      path: '/login',
+      query: { redirect: '/profile' },
+    })
   })
 
   it('does not resurrect user or cached serverSession when logout runs during an in-flight fetchUser seal', async () => {

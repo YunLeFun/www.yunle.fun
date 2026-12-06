@@ -19,6 +19,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     captureBrowserAcquisition(to.fullPath)
 
   const config = useRuntimeConfig()
+  const nuxtApp = useNuxtApp()
   const currentUser = useState<{ id?: string } | null>('auth_user', () => null)
   const cookieSessionEnabled = config.public.cookieSession === true
   const serverSession = cookieSessionEnabled ? useUserSession() : null
@@ -30,8 +31,13 @@ export default defineNuxtRouteMiddleware(async (to) => {
     serverSessionReady: !cookieSessionEnabled || Boolean(serverSession?.ready.value),
   })
 
-  if (restorationState() === 'pending')
+  if (restorationState() === 'pending') {
+    // 预渲染公开页由 nuxt-auth-utils 在 app:suspense:resolve 后统一拉取一次 /api/_auth/session，
+    // 再由 HeaderAuthArea 接管会话恢复，避免阻断首屏水合及重复请求。
+    if (isPublicAuthRoute(to.path) && Boolean(nuxtApp.payload.prerenderedAt))
+      return
     await serverSession?.fetch()
+  }
 
   const hasRestorableSession = restorationState() === 'restorable'
 
