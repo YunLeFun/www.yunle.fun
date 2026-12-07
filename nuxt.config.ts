@@ -191,6 +191,12 @@ export default defineNuxtConfig({
     '/auth/**': { ssr: false },
     '/app': { redirect: { to: '/explore', statusCode: 301 } },
     '/apps/download': { redirect: { to: '/download', statusCode: 301 } },
+    '/apps/todo': {
+      ssr: true,
+      headers: {
+        'cache-control': 'public, max-age=60, stale-while-revalidate=600',
+      },
+    },
     // 动态应用路由无法枚举预渲染；保留 SSR 加载壳，数据仍在 onMounted / 会话就绪后从客户端读取。
     '/apps/**': { ssr: true },
     // 公开用户主页：SSR（SEO / 分享 OG），数据经 server route 代理 getProfile；关系 / 应用等客户端补

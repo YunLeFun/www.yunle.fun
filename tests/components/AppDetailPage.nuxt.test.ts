@@ -228,13 +228,11 @@ describe('appDetailPage', () => {
   })
 
   it('renders the curated official todo landing fallback with multi-platform clients and guides', async () => {
-    vi.useFakeTimers()
     h.route.path = '/apps/todo'
     h.route.params = { slug: 'todo' }
     h.getAppBySlug.mockResolvedValue(null)
 
     const wrapper = await mountDetailPage()
-    await vi.runAllTimersAsync()
     await flushPromises()
 
     expect(wrapper.get('h1').text()).toBe('云待办')
@@ -246,5 +244,28 @@ describe('appDetailPage', () => {
     expect(wrapper.find('a[href="https://github.com/YunLeFun/todo/releases"]').exists()).toBe(true)
     expect(wrapper.find('a[href="https://docs.yunle.fun/apps/todo"]').exists()).toBe(true)
     expect(h.getAppSupport).not.toHaveBeenCalled()
+    expect(h.getAppBySlug).toHaveBeenCalledTimes(1)
+
+    // Interactive web demo checklist toggles live without mutating layout.
+    const demoTasks = wrapper.findAll('[data-testid="todo-demo-task"]')
+    expect(demoTasks).toHaveLength(3)
+    expect(wrapper.text()).toContain('已完成 1 / 3')
+    await demoTasks[1]!.trigger('click')
+    expect(wrapper.text()).toContain('已完成 2 / 3')
+
+    // All 4 showcase panels stay mounted in the grid to prevent icon remount flicker and height jump.
+    const tabs = wrapper.findAll('[role="tab"]')
+    const panels = wrapper.findAll('[role="tabpanel"]')
+    expect(tabs).toHaveLength(4)
+    expect(panels).toHaveLength(4)
+    expect(tabs[0]!.attributes('aria-selected')).toBe('true')
+    expect(panels[0]!.attributes('aria-hidden')).toBe('false')
+    expect(panels[1]!.attributes('aria-hidden')).toBe('true')
+
+    await tabs[1]!.trigger('click')
+    expect(tabs[0]!.attributes('aria-selected')).toBe('false')
+    expect(tabs[1]!.attributes('aria-selected')).toBe('true')
+    expect(panels[0]!.attributes('aria-hidden')).toBe('true')
+    expect(panels[1]!.attributes('aria-hidden')).toBe('false')
   })
 })

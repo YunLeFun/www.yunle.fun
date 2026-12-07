@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>云待办应用图标</title>
+  <defs>
+    <linearGradient id="todo-bg" x1="32" y1="0" x2="32" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#33c9ff" />
+      <stop offset="48%" stop-color="#1c84ff" />
+      <stop offset="100%" stop-color="#1653ec" />
+    </linearGradient>
+    <radialGradient id="todo-bg-hi" cx="32" cy="0" r="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8aeaff" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#8aeaff" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="todo-back-glass" x1="12" y1="28" x2="30" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#b8e2ff" stop-opacity="0.46" />
+    </linearGradient>
+    <linearGradient id="todo-front-glass" x1="52" y1="16" x2="24" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92" />
+      <stop offset="55%" stop-color="#eaf7ff" stop-opacity="0.78" />
+      <stop offset="100%" stop-color="#bfe3ff" stop-opacity="0.68" />
+    </linearGradient>
+    <linearGradient id="todo-rim-back" x1="14" y1="28" x2="28" y2="49" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.62" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.16" />
+    </linearGradient>
+    <linearGradient id="todo-rim-front" x1="48" y1="14" x2="24" y2="49" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.88" />
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.42" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.24" />
+    </linearGradient>
+    <filter id="todo-float" filterUnits="userSpaceOnUse" x="-12" y="-12" width="88" height="88">
+      <feGaussianBlur stdDeviation="2.4" />
+    </filter>
+    <filter id="todo-knee-blur" filterUnits="userSpaceOnUse" x="-12" y="-12" width="88" height="88">
+      <feGaussianBlur stdDeviation="1.6" />
+    </filter>
+    <mask id="todo-back-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <rect width="64" height="64" fill="#000" />
+      <path d="M14 32.5L26 45.5" fill="none" stroke="#fff" stroke-width="12.5" stroke-linecap="round" />
+    </mask>
+    <mask id="todo-back-rim-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <rect width="64" height="64" fill="#000" />
+      <path d="M14 32.5L26 45.5" fill="none" stroke="#fff" stroke-width="12.5" stroke-linecap="round" />
+      <path d="M14 32.5L26 45.5" fill="none" stroke="#000" stroke-width="10.6" stroke-linecap="round" />
+    </mask>
+    <mask id="todo-front-rim-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <rect width="64" height="64" fill="#000" />
+      <path d="M26 45.5L50 18.5" fill="none" stroke="#fff" stroke-width="12.5" stroke-linecap="round" />
+      <path d="M26 45.5L50 18.5" fill="none" stroke="#000" stroke-width="10.6" stroke-linecap="round" />
+    </mask>
+  </defs>
+  <rect width="64" height="64" fill="url(#todo-bg)" />
+  <rect width="64" height="64" fill="url(#todo-bg-hi)" />
+  <g transform="translate(32 32) scale(0.84) translate(-32 -32)">
+    <path d="M14 32.5L26 45.5L50 18.5" transform="translate(0 2.2)" fill="none" stroke="#0a2985" stroke-opacity="0.24" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#todo-float)" />
+    <path d="M14 32.5L26 45.5" fill="none" stroke="url(#todo-back-glass)" stroke-width="12.5" stroke-linecap="round" />
+    <rect width="64" height="64" fill="url(#todo-rim-back)" mask="url(#todo-back-rim-mask)" />
+    <g mask="url(#todo-back-mask)">
+      <path d="M26 45.5L50 18.5" transform="translate(-1.3 1.4)" fill="none" stroke="#0a2e94" stroke-opacity="0.24" stroke-width="12.8" stroke-linecap="round" filter="url(#todo-knee-blur)" />
+    </g>
+    <path d="M26 45.5L50 18.5" fill="none" stroke="url(#todo-front-glass)" stroke-width="12.5" stroke-linecap="round" />
+    <rect width="64" height="64" fill="url(#todo-rim-front)" mask="url(#todo-front-rim-mask)" />
+  </g>
+</svg>

@@ -8,6 +8,7 @@ import smapIcon from '@yunlefun/icons/svg/smap-app-icon?url&no-inline'
 import supportIcon from '@yunlefun/icons/svg/support-app-icon?url&no-inline'
 import wentaIcon from '@yunlefun/icons/svg/wenta-app-icon?url&no-inline'
 import driveIcon from '~/assets/icons/drive-app-icon.svg?url&no-inline'
+import todoIcon from '~/assets/icons/todo-app-icon.svg?url&no-inline'
 
 // Full app icons include their own background and optical spacing. The card
 // applies the display mask once, without adding another layer of padding.
@@ -22,6 +23,7 @@ export const appIcons: Readonly<Record<string, string>> = {
   'play': playIcon,
   'smap': smapIcon,
   'support': supportIcon,
+  'todo': todoIcon,
   'wenta': wentaIcon,
 }
 

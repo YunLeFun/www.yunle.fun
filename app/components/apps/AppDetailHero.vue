@@ -146,6 +146,8 @@ function handleLaunchClick() {
         class="app-detail-hero__icon-img"
         width="88"
         height="88"
+        fetchpriority="high"
+        decoding="async"
         @error="handleIconError"
       >
       <span v-else-if="app.emoji" class="app-detail-hero__icon-emoji" aria-hidden="true">{{ app.emoji }}</span>

@@ -3,10 +3,8 @@ import type { AppSupport } from '~/composables/useAppTips'
 import type { AppClientDownloads, AppRecord } from '~/types/app'
 import type { ExplorerApp } from '~/types/app-explorer'
 import type { UserProfile } from '~/types/social'
-import AppClientDownloadsComponent from '~/components/apps/AppClientDownloads.vue'
 import AppDetailHero from '~/components/apps/AppDetailHero.vue'
 import AppDiscoveryCard from '~/components/apps/AppDiscoveryCard.vue'
-import AppLandingShowcase from '~/components/apps/AppLandingShowcase.vue'
 import { getAppLandingFallbackRecord, isFallbackAppRecord } from '~/config/app-landings'
 import {
   formatAppDate,
@@ -27,6 +25,9 @@ const { user } = useTcbAuth()
 const { getAppBySlug, deleteApp: removeApp } = useApps()
 const { getOfficialApps } = usePublicApps()
 const toast = useAppToast()
+
+const AppClientDownloadsComponent = defineAsyncComponent(() => import('~/components/apps/AppClientDownloads.vue'))
+const AppLandingShowcase = defineAsyncComponent(() => import('~/components/apps/AppLandingShowcase.vue'))
 
 const slug = computed(() => String(route.params.slug || ''))
 const ownerParam = computed(() => route.params.owner ? String(route.params.owner) : undefined)
@@ -50,8 +51,12 @@ const { data: ssrApp } = await useAsyncData<AppRecord | null>(
   },
 )
 
-const appData = ref<AppRecord | null>(ssrApp.value ?? null)
-const loading = ref(!ssrApp.value)
+const initialFallback = !ownerParam.value && !isNew.value
+  ? getAppLandingFallbackRecord(slug.value)
+  : null
+
+const appData = ref<AppRecord | null>(ssrApp.value ?? initialFallback)
+const loading = ref(!appData.value)
 const loadError = ref(false)
 const deleting = ref(false)
 const showDeleteConfirm = ref(false)
@@ -222,7 +227,7 @@ useSeoMeta({
 })
 
 let loadSequence = 0
-async function loadApp(options: { silent?: boolean, bypassCache?: boolean } = {}) {
+async function loadApp(options: { silent?: boolean, bypassCache?: boolean, maxRetries?: number } = {}) {
   const sequence = ++loadSequence
   if (!options.silent && !appData.value)
     loading.value = true
@@ -230,7 +235,7 @@ async function loadApp(options: { silent?: boolean, bypassCache?: boolean } = {}
 
   try {
     // Newly created apps may take a moment to appear in search/index projections.
-    const maxRetries = isNew.value ? 6 : 3
+    const maxRetries = options.maxRetries ?? (isNew.value ? 6 : 3)
     const baseDelay = isNew.value ? 600 : 500
 
     for (let i = 0; i < maxRetries; i++) {
@@ -309,6 +314,10 @@ watch([() => appData.value?._id, () => appData.value?.isPublic], async ([appId, 
 
 onMounted(() => {
   if (appData.value && !ownerParam.value && !isNew.value) {
+    if (isFallbackRecord.value) {
+      void loadApp({ silent: true, maxRetries: 1 })
+      return
+    }
     seedPublicAppCache(appData.value, slug.value)
     const canonicalPath = getAppDetailPath(appData.value)
     if (route.path !== canonicalPath)
@@ -697,7 +706,7 @@ async function handleDelete() {
       </div>
 
       <!-- 底部推荐发现 -->
-      <section v-if="relatedApps.length" class="mt-16 pt-12 sm:mt-20 sm:pt-14" aria-labelledby="related-apps-title">
+      <section v-if="relatedApps.length" class="app-detail-related mt-16 pt-12 sm:mt-20 sm:pt-14" aria-labelledby="related-apps-title">
         <div class="app-detail-divider app-detail-divider--compact" aria-hidden="true" />
         <div class="mb-6 flex items-center justify-between gap-3">
           <h2 id="related-apps-title" class="app-detail-label mb-0!">
@@ -875,6 +884,11 @@ async function handleDelete() {
   color: var(--ui-text-dimmed);
   font-size: 0.8125rem;
   line-height: 1.6;
+}
+
+.app-detail-related {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
 }
 
 @media (prefers-reduced-motion: reduce) {
