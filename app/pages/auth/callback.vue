@@ -2,6 +2,7 @@
 import YlfProgress from '@yunlefun/vue/components/YlfProgress.vue'
 import { useAuthAcquisition } from '~/composables/auth/useAcquisition'
 import { navigateAfterAuth } from '~/utils/authNavigation'
+import { isSilentAuthError } from '~/utils/yunle-oidc'
 
 /**
  * 通用 OIDC / 原生 App 回调页面
@@ -81,15 +82,23 @@ onMounted(async () => {
   const params = new URLSearchParams(window.location.search)
   const code = params.get('code')
   const state = params.get('state')
-  const providerError = params.get('error_description') || params.get('error')
+  const rawError = params.get('error')
+  const providerError = params.get('error_description') || rawError
 
   try {
+    if (rawError && state && isSilentAuthError(rawError)) {
+      const silentRedirect = auth.consumeSilentError?.(state)
+      if (silentRedirect !== null && silentRedirect !== undefined) {
+        await router.replace(silentRedirect)
+        return
+      }
+    }
     if (providerError)
       throw new Error(`授权未完成：${providerError}`)
     if (!code || !state)
       throw new Error('回调参数缺失，请重新发起登录')
 
-    const { redirect } = await completeCallback({ code, state })
+    const { redirect, silent } = await completeCallback({ code, state })
     await fetchUser()
 
     if (!isAuthenticated.value || !user.value)
@@ -100,11 +109,13 @@ onMounted(async () => {
     status.value = 'success'
     message.value = '登录成功！正在跳转...'
 
-    toast.add({
-      title: '登录成功',
-      description: `欢迎回来，${user.value.nickname || user.value.login}！`,
-      color: 'success',
-    })
+    if (!silent) {
+      toast.add({
+        title: '登录成功',
+        description: `欢迎回来，${user.value.nickname || user.value.login}！`,
+        color: 'success',
+      })
+    }
 
     await navigateAfterAuth(router, toast, redirect)
   }

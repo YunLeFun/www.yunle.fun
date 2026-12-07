@@ -7,13 +7,19 @@ import {
   decodeJwtExpMs,
   derivePkceChallenge,
   generateRandomBase64Url,
+  hasAuthHintCookie,
   isPlaceholderAuthEmail,
+  isSilentAuthError,
+  YLF_AUTH_HINT_COOKIE,
 } from '@yunlefun/auth/protocol'
 
 export {
   decodeJwtExpMs,
   derivePkceChallenge,
+  hasAuthHintCookie,
   isPlaceholderAuthEmail,
+  isSilentAuthError,
+  YLF_AUTH_HINT_COOKIE,
 }
 
 export interface OidcFlowState {
@@ -21,6 +27,7 @@ export interface OidcFlowState {
   verifier: string
   redirect: string
   createdAt: number
+  silent?: boolean
 }
 
 export interface OidcTokenResponse {
@@ -107,7 +114,8 @@ function readOidcFlows(
         && typeof item.state === 'string'
         && typeof item.verifier === 'string'
         && typeof item.redirect === 'string'
-        && typeof item.createdAt === 'number'),
+        && typeof item.createdAt === 'number'
+        && (item.silent === undefined || typeof item.silent === 'boolean')),
     )
   }
   catch {

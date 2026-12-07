@@ -8,6 +8,7 @@ import {
   exchangeOidcCode,
   generateOidcState,
   generatePkceVerifier,
+  hasAuthHintCookie,
   saveOidcFlowState,
 } from '~/utils/yunle-oidc'
 
@@ -31,9 +32,50 @@ export interface YunleSessionEnvelope {
 }
 
 const REFRESH_LEEWAY_MS = 60_000
+const AUTO_LOGIN_ATTEMPT_KEY = 'ylf_www_auto_login_v1'
+const SILENT_SKIP_PATHS = new Set(['/auth/callback', '/login', '/signup', '/account-status'])
 const UNAUTHENTICATED_RESULT: YunleSessionEnvelope = {
   data: { session: null },
   error: { code: 'unauthenticated', message: 'credentials not found' },
+}
+
+function normalizeRoutePath(pathname: string): string {
+  if (pathname === '/')
+    return '/'
+  return pathname.replace(/\/+$/, '') || '/'
+}
+
+function readAutoLoginFlag(): string | null {
+  if (import.meta.server || typeof sessionStorage === 'undefined')
+    return null
+  try {
+    return sessionStorage.getItem(AUTO_LOGIN_ATTEMPT_KEY)
+  }
+  catch {
+    return null
+  }
+}
+
+function writeAutoLoginFlag(value: 'attempted' | 'logged_out'): void {
+  if (import.meta.server || typeof sessionStorage === 'undefined')
+    return
+  try {
+    sessionStorage.setItem(AUTO_LOGIN_ATTEMPT_KEY, value)
+  }
+  catch {
+    // Ignore restricted sessionStorage errors.
+  }
+}
+
+function clearAutoLoginFlag(): void {
+  if (import.meta.server || typeof sessionStorage === 'undefined')
+    return
+  try {
+    sessionStorage.removeItem(AUTO_LOGIN_ATTEMPT_KEY)
+  }
+  catch {
+    // Ignore restricted sessionStorage errors.
+  }
 }
 
 export function useYunleAuthClient() {
@@ -143,6 +185,10 @@ export function useYunleAuthClient() {
   async function startLogin(options: { redirect?: string, prompt?: string, screenHint?: 'login' | 'signup' } = {}): Promise<void> {
     if (import.meta.server)
       return
+    const isSilent = options.prompt === 'none'
+    if (!isSilent)
+      clearAutoLoginFlag()
+
     const safeRedirect = getSafeLoginRedirect(options.redirect)
     const verifier = generatePkceVerifier()
     const codeChallenge = await derivePkceChallenge(verifier)
@@ -154,6 +200,7 @@ export function useYunleAuthClient() {
       verifier,
       redirect: safeRedirect,
       createdAt: Date.now(),
+      ...(isSilent ? { silent: true } : {}),
     })
 
     const url = buildOidcAuthorizeUrl({
@@ -170,7 +217,32 @@ export function useYunleAuthClient() {
     window.location.assign(url)
   }
 
-  async function completeCallback(params: { code: string, state: string }): Promise<{ redirect: string }> {
+  async function trySilentLogin(redirect?: string): Promise<boolean> {
+    if (import.meta.server || typeof window === 'undefined' || typeof document === 'undefined')
+      return false
+    if (getStored()?.accessToken)
+      return false
+    if (SILENT_SKIP_PATHS.has(normalizeRoutePath(window.location.pathname)))
+      return false
+    if (!hasAuthHintCookie(document.cookie))
+      return false
+    if (readAutoLoginFlag())
+      return false
+
+    writeAutoLoginFlag('attempted')
+    const targetRedirect = redirect ?? `${window.location.pathname}${window.location.search}${window.location.hash}`
+    await startLogin({ redirect: targetRedirect, prompt: 'none' })
+    return true
+  }
+
+  function consumeSilentError(state: string): string | null {
+    const flow = consumeOidcFlowState(state)
+    if (!flow?.silent)
+      return null
+    return getSafeLoginRedirect(flow.redirect)
+  }
+
+  async function completeCallback(params: { code: string, state: string }): Promise<{ redirect: string, silent?: boolean }> {
     const flow = consumeOidcFlowState(params.state)
     if (!flow)
       throw new Error('授权状态已过期或无效，请重新发起登录')
@@ -184,6 +256,7 @@ export function useYunleAuthClient() {
       code: params.code,
       codeVerifier: flow.verifier,
     })
+    clearAutoLoginFlag()
     const expiresAt = typeof tokens.expires_in === 'number'
       ? Date.now() + tokens.expires_in * 1000
       : (decodeJwtExpMs(tokens.access_token) ?? Date.now() + 3600_000)
@@ -193,12 +266,13 @@ export function useYunleAuthClient() {
       refreshToken: tokens.refresh_token || '',
       expiresAt,
     })
-    return { redirect: getSafeLoginRedirect(flow.redirect) }
+    return { redirect: getSafeLoginRedirect(flow.redirect), silent: flow.silent === true }
   }
 
   function redirectToLogout(postLogoutPath = '/login'): void {
     if (import.meta.server || typeof window === 'undefined')
       return
+    writeAutoLoginFlag('logged_out')
     const url = buildOidcLogoutUrl({
       authOrigin,
       clientId,
@@ -212,6 +286,8 @@ export function useYunleAuthClient() {
     setSession,
     clearSession,
     startLogin,
+    trySilentLogin,
+    consumeSilentError,
     completeCallback,
     redirectToLogout,
   }

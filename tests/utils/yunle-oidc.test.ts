@@ -8,7 +8,9 @@ import {
   decodeJwtExpMs,
   derivePkceChallenge,
   generatePkceVerifier,
+  hasAuthHintCookie,
   isPlaceholderAuthEmail,
+  isSilentAuthError,
   saveOidcFlowState,
 } from '~/utils/yunle-oidc'
 
@@ -126,5 +128,36 @@ describe('yunle-oidc client utilities', () => {
     const token = makeJwt({ sub: 'u1', exp: 1_800_000_000 })
     expect(decodeJwtExpMs(token)).toBe(1_800_000_000_000)
     expect(decodeJwtExpMs('invalid.jwt')).toBeNull()
+  })
+
+  it('supports prompt=none, hint cookie detection, silent errors, and silent flow metadata', () => {
+    const challenge = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'
+    const silentAuthorize = new URL(buildOidcAuthorizeUrl({
+      authOrigin: 'https://auth.yunle.fun',
+      clientId: 'www-web',
+      redirectUri: 'https://www.yunle.fun/auth/callback',
+      resource: 'https://api.yunle.fun',
+      state: 'state_silent_12345678',
+      codeChallenge: challenge,
+      prompt: 'none',
+    }))
+    expect(silentAuthorize.searchParams.get('prompt')).toBe('none')
+
+    expect(hasAuthHintCookie('a=1; ylf_auth_hint=1')).toBe(true)
+    expect(hasAuthHintCookie('ylf_auth_hint=')).toBe(false)
+    expect(isSilentAuthError('login_required')).toBe(true)
+    expect(isSilentAuthError('access_denied')).toBe(false)
+
+    const storage = createMemoryStorage()
+    vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000)
+    saveOidcFlowState({
+      state: 'state-silent',
+      verifier: 'verifier-silent',
+      redirect: '/explore',
+      createdAt: 1_700_000_000_000,
+      silent: true,
+    }, storage)
+    expect(consumeOidcFlowState('state-silent', storage)?.silent).toBe(true)
+    vi.restoreAllMocks()
   })
 })

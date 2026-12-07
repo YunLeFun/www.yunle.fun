@@ -39,9 +39,12 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/auth/callback?code=oidc-code&state=oidc-state-1')
   h.state.router = useRouter()
   vi.spyOn(h.state.router, 'push').mockResolvedValue(undefined)
+  vi.spyOn(h.state.router, 'replace').mockResolvedValue(undefined)
   h.state.toastAdd = vi.fn()
   h.state.recordAcquisition = vi.fn().mockResolvedValue(undefined)
-  h.state.authClient = {}
+  h.state.authClient = {
+    consumeSilentError: vi.fn().mockReturnValue(null),
+  }
   h.state.completeCallback = vi.fn().mockResolvedValue({ redirect: '/profile' })
   h.state.authSession = {
     completeCallback: h.state.completeCallback,
@@ -120,5 +123,26 @@ describe('oidc callback completion', () => {
     expect(page.text()).toContain('未能获取用户信息，请重试')
     expect(h.state.recordAcquisition).not.toHaveBeenCalled()
     expect(h.state.router.push).not.toHaveBeenCalled()
+  })
+
+  it('silently falls back to the origin path without error UI on prompt=none login_required', async () => {
+    window.history.replaceState({}, '', '/auth/callback?error=login_required&state=silent-state-1')
+    h.state.authClient.consumeSilentError.mockReturnValue('/explore?tab=latest')
+
+    await mount('/auth/callback?error=login_required&state=silent-state-1')
+
+    expect(h.state.authClient.consumeSilentError).toHaveBeenCalledExactlyOnceWith('silent-state-1')
+    expect(h.state.router.replace).toHaveBeenLastCalledWith('/explore?tab=latest')
+    expect(h.state.toastAdd).not.toHaveBeenCalled()
+    expect(h.state.completeCallback).not.toHaveBeenCalled()
+  })
+
+  it('suppresses the welcome toast when completing a silent prompt=none login', async () => {
+    h.state.completeCallback.mockResolvedValue({ redirect: '/wallet', silent: true })
+
+    await mount()
+
+    expect(h.state.toastAdd).not.toHaveBeenCalled()
+    expect(h.state.router.push).toHaveBeenCalledExactlyOnceWith('/wallet')
   })
 })

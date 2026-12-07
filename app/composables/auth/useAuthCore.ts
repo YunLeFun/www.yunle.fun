@@ -204,6 +204,7 @@ export function useTcbAuthCore() {
       return inflight
     const run = (async () => {
       const startEpoch = authEpoch.value
+      let navigatingSilent = false
       try {
         let { data } = await auth.getSession()
         if (authEpoch.value !== startEpoch)
@@ -227,13 +228,17 @@ export function useTcbAuthCore() {
         }
         else if (authEpoch.value === startEpoch) {
           clearAuth()
+          const startedSilent = await auth.trySilentLogin?.()
+          if (startedSilent)
+            navigatingSilent = true
         }
       }
       catch {
         // 未登录
       }
       finally {
-        authReady.value = true
+        if (!navigatingSilent)
+          authReady.value = true
       }
     })()
     nuxtApp._authCheckPromise = run
