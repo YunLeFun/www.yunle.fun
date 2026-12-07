@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import type { AppSupport } from '~/composables/useAppTips'
-import type { AppRecord } from '~/types/app'
+import type { AppClientDownloads, AppRecord } from '~/types/app'
 import type { ExplorerApp } from '~/types/app-explorer'
 import type { UserProfile } from '~/types/social'
+import AppClientDownloadsComponent from '~/components/apps/AppClientDownloads.vue'
 import AppDetailHero from '~/components/apps/AppDetailHero.vue'
 import AppDiscoveryCard from '~/components/apps/AppDiscoveryCard.vue'
+import AppLandingShowcase from '~/components/apps/AppLandingShowcase.vue'
+import { getAppLandingFallbackRecord, isFallbackAppRecord } from '~/config/app-landings'
 import {
   formatAppDate,
   formatDisplayUrl,
@@ -38,10 +41,11 @@ const { data: ssrApp } = await useAsyncData<AppRecord | null>(
     if (ownerParam.value || isNew.value || !slug.value)
       return null
     try {
-      return await getAppBySlug(slug.value)
+      const found = await getAppBySlug(slug.value)
+      return found ?? getAppLandingFallbackRecord(slug.value)
     }
     catch {
-      return null
+      return getAppLandingFallbackRecord(slug.value)
     }
   },
 )
@@ -69,7 +73,7 @@ onBeforeUnmount(() => {
 })
 
 watch([() => appData.value?._id, () => user.value?.id], ([appId, uid]) => {
-  if (appId && uid)
+  if (appId && uid && !isFallbackAppRecord({ _id: appId }))
     trackCloudAchievement({ kind: 'explore', appId })
 })
 
@@ -78,15 +82,42 @@ watch(() => appData.value?._id, () => {
   supportLoading.value = true
 })
 
+const isFallbackRecord = computed(() => Boolean(appData.value && isFallbackAppRecord(appData.value)))
+
 const isOwner = computed(() => {
-  if (!user.value || !appData.value)
+  if (!user.value || !appData.value || isFallbackRecord.value)
     return false
   return user.value.id === (appData.value.ownerUid || appData.value.ownerId)
 })
 const ownerId = computed(() => appData.value?.ownerUid || appData.value?.ownerId)
 const resolvedOwnerId = computed(() => ownerProfile.value?.userId || ownerId.value)
 
-const detailMeta = computed(() => appData.value ? resolveAppDetailMeta(appData.value) : null)
+const todoRuntimeClientOverrides = computed<AppClientDownloads | undefined>(() => {
+  const activeSlug = (appData.value?.marketShortName || appData.value?.slug || slug.value).toLowerCase()
+  if (activeSlug !== 'todo')
+    return undefined
+  const pub = config.public as Record<string, unknown>
+  const iosAppStoreUrl = typeof pub.todoIosAppStoreUrl === 'string' ? pub.todoIosAppStoreUrl : ''
+  const iosTestFlightUrl = typeof pub.todoIosTestFlightUrl === 'string' ? pub.todoIosTestFlightUrl : ''
+  const androidApkUrl = typeof pub.todoAndroidApkUrl === 'string' ? pub.todoAndroidApkUrl : ''
+  if (!iosAppStoreUrl && !iosTestFlightUrl && !androidApkUrl)
+    return undefined
+  return {
+    ios: {
+      ...(iosAppStoreUrl ? { appStoreUrl: iosAppStoreUrl } : {}),
+      ...(iosTestFlightUrl ? { testFlightUrl: iosTestFlightUrl } : {}),
+    },
+    android: {
+      ...(androidApkUrl ? { apkUrl: androidApkUrl } : {}),
+    },
+  }
+})
+
+const detailMeta = computed(() =>
+  appData.value
+    ? resolveAppDetailMeta(appData.value, { clientOverrides: todoRuntimeClientOverrides.value })
+    : null,
+)
 
 const creatorDisplayName = computed(() =>
   appData.value?.developerName?.trim()
@@ -143,6 +174,24 @@ const serviceLinks = computed(() => {
       icon: 'i-ri-github-fill',
     })
   }
+  if (detailMeta.value.clients.githubReleasesUrl) {
+    links.push({
+      key: 'releases',
+      label: 'GitHub Releases',
+      display: formatDisplayUrl(detailMeta.value.clients.githubReleasesUrl),
+      href: detailMeta.value.clients.githubReleasesUrl,
+      icon: 'i-lucide-package',
+    })
+  }
+  if (detailMeta.value.docsUrl && detailMeta.value.docsUrl !== detailMeta.value.supportUrl) {
+    links.push({
+      key: 'docs',
+      label: '使用与开发文档',
+      display: formatDisplayUrl(detailMeta.value.docsUrl),
+      href: detailMeta.value.docsUrl,
+      icon: 'i-lucide-book-open',
+    })
+  }
   if (detailMeta.value.supportUrl) {
     links.push({
       key: 'support',
@@ -197,6 +246,8 @@ async function loadApp(options: { silent?: boolean, bypassCache?: boolean } = {}
       if (i < maxRetries - 1)
         await new Promise(resolve => setTimeout(resolve, baseDelay * (i + 1)))
     }
+    if (!appData.value && !ownerParam.value && !isNew.value)
+      appData.value = getAppLandingFallbackRecord(slug.value)
     if (appData.value) {
       const canonicalPath = getAppDetailPath(appData.value)
       if (!ownerParam.value && route.path !== canonicalPath)
@@ -206,6 +257,8 @@ async function loadApp(options: { silent?: boolean, bypassCache?: boolean } = {}
   catch (err: unknown) {
     if (sequence !== loadSequence)
       return
+    if (!appData.value && !ownerParam.value && !isNew.value)
+      appData.value = getAppLandingFallbackRecord(slug.value)
     if (!appData.value)
       loadError.value = true
     console.error('加载应用失败:', err)
@@ -436,6 +489,7 @@ async function handleDelete() {
         :app="appData"
         :meta="detailMeta"
         :is-owner="isOwner"
+        :show-support="!isFallbackRecord"
         @support-change="supportStats = $event"
         @loading-change="supportLoading = $event"
       />
@@ -445,8 +499,21 @@ async function handleDelete() {
 
       <!-- 无框双栏排版 -->
       <div class="grid items-start gap-12 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-16">
-        <!-- 左栏：无框链接列表 + 内联统一账号说明 -->
-        <div class="min-w-0 space-y-8">
+        <!-- 左栏：多端下载 + 个性化落地展示 + 链接列表 + 内联统一账号说明 -->
+        <div class="min-w-0 space-y-10">
+          <AppClientDownloadsComponent
+            v-if="detailMeta.clients.hasNativeClients"
+            :meta="detailMeta"
+            :app-name="appData.name"
+          />
+
+          <AppLandingShowcase
+            v-if="detailMeta.landing"
+            :landing="detailMeta.landing"
+            :meta="detailMeta"
+            :app-name="appData.name"
+          />
+
           <section aria-labelledby="links-title">
             <h2 id="links-title" class="app-detail-label">
               链接
@@ -544,7 +611,7 @@ async function handleDelete() {
           </section>
 
           <!-- 支持 -->
-          <section aria-labelledby="support-title">
+          <section v-if="!isFallbackRecord" aria-labelledby="support-title">
             <h2 id="support-title" class="app-detail-label">
               支持
             </h2>

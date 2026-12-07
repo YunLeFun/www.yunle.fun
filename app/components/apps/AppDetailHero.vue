@@ -4,11 +4,14 @@ import type { AppRecord } from '~/types/app'
 import type { AppDetailMeta } from '~/utils/app-detail'
 import { buildAppHeroEyebrow, formatAppDate, formatDisplayUrl } from '~/utils/app-detail'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   app: AppRecord
   meta: AppDetailMeta
   isOwner: boolean
-}>()
+  showSupport?: boolean
+}>(), {
+  showSupport: true,
+})
 
 const emit = defineEmits<{
   supportChange: [support: AppSupport | null]
@@ -183,6 +186,16 @@ function handleLaunchClick() {
 
       <div class="app-detail-hero__secondary">
         <AppButton
+          v-if="meta.clients.hasNativeClients"
+          href="#downloads"
+          color="neutral"
+          variant="ghost"
+          size="lg"
+          icon="i-lucide-download"
+          label="下载客户端"
+        />
+
+        <AppButton
           v-if="meta.githubUrl"
           :href="meta.githubUrl"
           target="_blank"
@@ -195,6 +208,7 @@ function handleLaunchClick() {
         />
 
         <AppTipButton
+          v-if="showSupport"
           :app="app"
           variant="ghost"
           size="lg"

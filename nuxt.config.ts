@@ -130,6 +130,9 @@ export default defineNuxtConfig({
       cookieSession: COOKIE_SESSION_ENABLED,
       enableWechatCheckoutRouting: process.env.NUXT_PUBLIC_ENABLE_WECHAT_CHECKOUT_ROUTING === 'true',
       enableH5Pay: process.env.NUXT_PUBLIC_ENABLE_H5_PAY === 'true',
+      todoAndroidApkUrl: process.env.NUXT_PUBLIC_TODO_ANDROID_APK_URL || '',
+      todoIosAppStoreUrl: process.env.NUXT_PUBLIC_TODO_IOS_APP_STORE_URL || '',
+      todoIosTestFlightUrl: process.env.NUXT_PUBLIC_TODO_IOS_TESTFLIGHT_URL || '',
     },
   },
 
@@ -186,6 +189,7 @@ export default defineNuxtConfig({
     '/signup': { prerender: true, ssr: false },
     '/link': { prerender: true, ssr: false },
     '/auth/**': { ssr: false },
+    '/app': { redirect: { to: '/explore', statusCode: 301 } },
     '/apps/download': { redirect: { to: '/download', statusCode: 301 } },
     // 动态应用路由无法枚举预渲染；保留 SSR 加载壳，数据仍在 onMounted / 会话就绪后从客户端读取。
     '/apps/**': { ssr: true },

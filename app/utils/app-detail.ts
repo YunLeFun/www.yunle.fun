@@ -1,13 +1,26 @@
-import type { AppRecord } from '~/types/app'
+import type { AppLandingConfig } from '~/config/app-landings'
+import type { AppClientDownloads, AppRecord } from '~/types/app'
 import type { ExplorerApp, ExplorerCategoryId } from '~/types/app-explorer'
 import { isOfficialOwner } from '~/config'
 import { appExplorerMeta } from '~/config/app-explorer'
 import { appIcons, resolveAppIconSrc } from '~/config/app-icons'
+import { getAppLandingConfig } from '~/config/app-landings'
 import { isSsoExplorerAppSlug, ssoExplorerApps } from '~/config/sso-explorer'
 import { normalizeExplorerApps } from '~/utils/app-explorer'
 
 const GITHUB_REPO_PATTERN = /^[\w.-]+\/[\w.-]+$/
 const HEX_COLOR_PATTERN = /^#([\da-f]{3}|[\da-f]{6})$/i
+
+export interface ResolvedAppClients {
+  iosAppStoreUrl: string | null
+  iosTestFlightUrl: string | null
+  iosMinimumVersion: string | null
+  androidApkUrl: string | null
+  androidMinimumVersion: string | null
+  githubReleasesUrl: string | null
+  hasNativeClients: boolean
+  hasAnyDownloadLink: boolean
+}
 
 /** Resolved presentation metadata for an app detail page. */
 export interface AppDetailMeta {
@@ -25,6 +38,9 @@ export interface AppDetailMeta {
   githubUrl: string | null
   supportUrl: string | null
   privacyPolicyUrl: string | null
+  docsUrl: string | null
+  clients: ResolvedAppClients
+  landing: AppLandingConfig | null
   visibilityLabel: string
   visibilityTone: 'success' | 'info' | 'neutral'
 }
@@ -156,18 +172,28 @@ function resolveVisibility(app: AppRecord): { label: string, tone: AppDetailMeta
   return { label: '公开上架', tone: 'success' }
 }
 
+function resolveSafeUrl(candidate?: string | null): string | null {
+  return isSafeHttpUrl(candidate) ? candidate.trim() : null
+}
+
 /**
  * Enrich an `AppRecord` with explorer taxonomy, SSO status, safe accent color,
- * ordered icon fallback candidates, and validated external URLs.
+ * ordered icon fallback candidates, client downloads, landing data, and validated external URLs.
  *
  * @param app - Raw app record
+ * @param options - Optional resolution overrides
+ * @param options.clientOverrides - Runtime client download overrides
  * @returns Enriched detail metadata for UI rendering
  */
-export function resolveAppDetailMeta(app: AppRecord): AppDetailMeta {
+export function resolveAppDetailMeta(
+  app: AppRecord,
+  options: { clientOverrides?: AppClientDownloads } = {},
+): AppDetailMeta {
   const explorerWithoutTheme = normalizeExplorerApps([{ ...app, themeColor: undefined }])[0]!
   const explorerMeta = appExplorerMeta[app.slug]
+  const landing = getAppLandingConfig(app.marketShortName || app.slug)
   const ssoApp = ssoExplorerApps.find(item => item.appId === app.slug || item.detailSlug === app.slug)
-  const fallbackAccent = explorerMeta?.accent || explorerWithoutTheme.accent
+  const fallbackAccent = landing?.accent || explorerMeta?.accent || explorerWithoutTheme.accent
   const accent = resolveSafeAppAccent(app.themeColor, fallbackAccent)
 
   const recordTags = Array.isArray(app.tags)
@@ -184,11 +210,58 @@ export function resolveAppDetailMeta(app: AppRecord): AppDetailMeta {
     new Set(rawCandidates.filter((src): src is string => Boolean(src && src.trim()))),
   )
 
-  const websiteUrl = isSafeHttpUrl(app.websiteUrl) ? app.websiteUrl.trim() : null
-  const backupUrl = isSafeHttpUrl(app.backupUrl) ? app.backupUrl.trim() : null
-  const supportUrl = isSafeHttpUrl(app.supportUrl) ? app.supportUrl.trim() : null
-  const privacyPolicyUrl = isSafeHttpUrl(app.privacyPolicyUrl) ? app.privacyPolicyUrl.trim() : null
+  const websiteUrl = resolveSafeUrl(app.websiteUrl)
+  const backupUrl = resolveSafeUrl(app.backupUrl)
+  const supportUrl = resolveSafeUrl(app.supportUrl)
+  const privacyPolicyUrl = resolveSafeUrl(app.privacyPolicyUrl)
   const githubUrl = normalizeGithubUrl(app.githubRepo)
+  const docsUrl = resolveSafeUrl(app.docsUrl) ?? resolveSafeUrl(landing?.docsUrl)
+
+  const overrides = options.clientOverrides
+  const iosAppStoreUrl
+    = resolveSafeUrl(app.clients?.ios?.appStoreUrl)
+      ?? resolveSafeUrl(overrides?.ios?.appStoreUrl)
+      ?? resolveSafeUrl(landing?.clients?.ios?.appStoreUrl)
+  const iosTestFlightUrl
+    = resolveSafeUrl(app.clients?.ios?.testFlightUrl)
+      ?? resolveSafeUrl(overrides?.ios?.testFlightUrl)
+      ?? resolveSafeUrl(landing?.clients?.ios?.testFlightUrl)
+  const iosMinimumVersion
+    = app.clients?.ios?.minimumVersion?.trim()
+      || overrides?.ios?.minimumVersion?.trim()
+      || landing?.clients?.ios?.minimumVersion?.trim()
+      || null
+
+  const androidApkUrl
+    = resolveSafeUrl(app.clients?.android?.apkUrl)
+      ?? resolveSafeUrl(overrides?.android?.apkUrl)
+      ?? resolveSafeUrl(landing?.clients?.android?.apkUrl)
+  const androidMinimumVersion
+    = app.clients?.android?.minimumVersion?.trim()
+      || overrides?.android?.minimumVersion?.trim()
+      || landing?.clients?.android?.minimumVersion?.trim()
+      || null
+
+  const explicitReleasesUrl
+    = resolveSafeUrl(app.clients?.githubReleasesUrl)
+      ?? resolveSafeUrl(overrides?.githubReleasesUrl)
+      ?? resolveSafeUrl(landing?.clients?.githubReleasesUrl)
+  const githubReleasesUrl = explicitReleasesUrl ?? (githubUrl ? `${githubUrl}/releases` : null)
+
+  const hasNativeClients = Boolean(
+    iosAppStoreUrl
+    || iosTestFlightUrl
+    || iosMinimumVersion
+    || androidApkUrl
+    || androidMinimumVersion,
+  )
+  const hasAnyDownloadLink = Boolean(
+    iosAppStoreUrl
+    || iosTestFlightUrl
+    || androidApkUrl
+    || githubReleasesUrl,
+  )
+
   const visibility = resolveVisibility(app)
   const isPublicListing = Boolean(app.isPublic && (!app.audience || app.audience === 'public'))
 
@@ -207,6 +280,18 @@ export function resolveAppDetailMeta(app: AppRecord): AppDetailMeta {
     githubUrl,
     supportUrl,
     privacyPolicyUrl,
+    docsUrl,
+    clients: {
+      iosAppStoreUrl,
+      iosTestFlightUrl,
+      iosMinimumVersion,
+      androidApkUrl,
+      androidMinimumVersion,
+      githubReleasesUrl,
+      hasNativeClients,
+      hasAnyDownloadLink,
+    },
+    landing,
     visibilityLabel: visibility.label,
     visibilityTone: visibility.tone,
   }

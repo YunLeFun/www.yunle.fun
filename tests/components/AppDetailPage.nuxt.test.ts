@@ -226,4 +226,25 @@ describe('appDetailPage', () => {
     expect(h.getAppBySlug).not.toHaveBeenCalled()
     expect(wrapper.get('h1').text()).toBe('AI 春联')
   })
+
+  it('renders the curated official todo landing fallback with multi-platform clients and guides', async () => {
+    vi.useFakeTimers()
+    h.route.path = '/apps/todo'
+    h.route.params = { slug: 'todo' }
+    h.getAppBySlug.mockResolvedValue(null)
+
+    const wrapper = await mountDetailPage()
+    await vi.runAllTimersAsync()
+    await flushPromises()
+
+    expect(wrapper.get('h1').text()).toBe('云待办')
+    expect(wrapper.text()).toContain('客户端下载')
+    expect(wrapper.text()).toContain('全端体验一览')
+    expect(wrapper.text()).toContain('使用说明')
+    expect(wrapper.text()).not.toContain('找不到这个应用')
+    expect(wrapper.get('a[href="https://todo.yunle.fun"]').text()).toContain('打开应用')
+    expect(wrapper.find('a[href="https://github.com/YunLeFun/todo/releases"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="https://docs.yunle.fun/app/todo"]').exists()).toBe(true)
+    expect(h.getAppSupport).not.toHaveBeenCalled()
+  })
 })

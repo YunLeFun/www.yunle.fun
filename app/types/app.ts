@@ -1,3 +1,17 @@
+/** 多端客户端下载配置（iOS / Android / 开源发行版） */
+export interface AppClientDownloads {
+  ios?: {
+    appStoreUrl?: string
+    testFlightUrl?: string
+    minimumVersion?: string
+  }
+  android?: {
+    apkUrl?: string
+    minimumVersion?: string
+  }
+  githubReleasesUrl?: string
+}
+
 /** 应用数据模型 */
 export interface AppRecord {
   /** 市场上架时取得的全局唯一短名；所属空间 slug 独立。 */
@@ -22,6 +36,10 @@ export interface AppRecord {
   githubRepo?: string
   /** 应用网页链接 */
   websiteUrl?: string
+  /** 多端客户端下载配置 */
+  clients?: AppClientDownloads
+  /** 独立使用/开发文档链接 */
+  docsUrl?: string
   /** 隐私政策链接 */
   privacyPolicyUrl?: string
   /** 支持入口 */

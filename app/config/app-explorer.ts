@@ -64,6 +64,7 @@ export const appExplorerMeta: Record<string, AppExplorerMeta> = {
   'birthday': { category: 'play', tags: ['生日', '祝福'] },
   'go-far-away': { category: 'play', tags: ['互动', '小游戏'] },
   'cook': { category: 'life', tags: ['做饭', '生活'] },
+  'todo': { category: 'life', tags: ['待办', '跨端同步', '开源'], featured: true },
   'electric-fan': { category: 'life', tags: ['风扇', '解暑'] },
   'air-conditioner': { category: 'life', tags: ['空调', '解暑'] },
   'give-me-money': { category: 'life', tags: ['趣味', '生活'] },

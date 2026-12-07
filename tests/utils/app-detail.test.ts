@@ -90,6 +90,8 @@ describe('app-detail utilities', () => {
       expect(meta.primaryUrl).toBe('https://ai-sfc.yunle.fun/')
       expect(meta.backupUrl).toBeNull()
       expect(meta.githubUrl).toBe('https://github.com/YunYouJun/ai-sfc')
+      expect(meta.clients.githubReleasesUrl).toBe('https://github.com/YunYouJun/ai-sfc/releases')
+      expect(meta.clients.hasNativeClients).toBe(false)
       expect(meta.supportUrl).toBe('https://support.yunle.fun/')
       expect(meta.privacyPolicyUrl).toBe('https://apps.yunle.fun/privacy')
       expect(meta.visibilityLabel).toBe('公开上架')
@@ -115,6 +117,37 @@ describe('app-detail utilities', () => {
       expect(meta.visibilityLabel).toBe('坊客专属')
       expect(meta.accent).not.toBe('#f7f7f7')
       expect(buildAppHeroEyebrow(meta)).toEqual(['其他云朵'])
+    })
+
+    it('merges todo landing clients, runtime overrides, docsUrl, and rejects unsafe download URLs', () => {
+      const app = makeApp('todo', {
+        marketShortName: 'todo',
+        name: '云待办',
+        githubRepo: 'YunLeFun/todo',
+        websiteUrl: 'https://todo.yunle.fun',
+        themeColor: '#2563eb',
+      })
+
+      const meta = resolveAppDetailMeta(app, {
+        clientOverrides: {
+          ios: {
+            appStoreUrl: 'https://apps.apple.com/app/id9999999999',
+            testFlightUrl: 'javascript:alert(1)',
+          },
+          android: {
+            apkUrl: 'https://github.com/YunLeFun/todo/releases/latest/download/yunle-todo.apk',
+          },
+        },
+      })
+
+      expect(meta.landing?.slug).toBe('todo')
+      expect(meta.docsUrl).toBe('https://docs.yunle.fun/app/todo')
+      expect(meta.clients.hasNativeClients).toBe(true)
+      expect(meta.clients.hasAnyDownloadLink).toBe(true)
+      expect(meta.clients.iosAppStoreUrl).toBe('https://apps.apple.com/app/id9999999999')
+      expect(meta.clients.iosTestFlightUrl).toBeNull()
+      expect(meta.clients.androidApkUrl).toBe('https://github.com/YunLeFun/todo/releases/latest/download/yunle-todo.apk')
+      expect(meta.clients.githubReleasesUrl).toBe('https://github.com/YunLeFun/todo/releases')
     })
   })
 
