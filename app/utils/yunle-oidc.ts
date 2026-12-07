@@ -1,3 +1,21 @@
+import type { AuthFetch } from '@yunlefun/auth/client'
+import type { AuthPrompt, AuthScreenHint } from '@yunlefun/auth/protocol'
+import { AuthTokenError, AuthVerificationError, exchangeAuthCode, fetchUserInfo } from '@yunlefun/auth/client'
+import {
+  buildAuthorizationUrl,
+  buildLogoutUrl,
+  decodeJwtExpMs,
+  derivePkceChallenge,
+  generateRandomBase64Url,
+  isPlaceholderAuthEmail,
+} from '@yunlefun/auth/protocol'
+
+export {
+  decodeJwtExpMs,
+  derivePkceChallenge,
+  isPlaceholderAuthEmail,
+}
+
 export interface OidcFlowState {
   state: string
   verifier: string
@@ -33,29 +51,29 @@ export interface AuthSecuritySummary {
 
 const OIDC_FLOW_STORAGE_KEY = 'ylf_oidc_pkce_v1'
 const OIDC_FLOW_TTL_MS = 10 * 60_000
-const PLACEHOLDER_EMAIL_DOMAINS = ['@auth.invalid', '@phone.auth.invalid']
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
-function bytesToBase64Url(bytes: Uint8Array): string {
-  let binary = ''
-  for (const b of bytes)
-    binary += String.fromCharCode(b)
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
+function toIssuer(authOrigin: string): string {
+  return `${authOrigin.replace(/\/+$/, '')}/api/auth`
+}
+
+function isLocalhostUrl(raw: string | undefined): boolean {
+  if (!raw)
+    return false
+  try {
+    return LOOPBACK_HOSTS.has(new URL(raw).hostname.toLowerCase())
+  }
+  catch {
+    return false
+  }
 }
 
 export function generatePkceVerifier(byteLength = 32): string {
-  const bytes = new Uint8Array(byteLength)
-  crypto.getRandomValues(bytes)
-  return bytesToBase64Url(bytes)
-}
-
-export async function derivePkceChallenge(verifier: string): Promise<string> {
-  const encoded = new TextEncoder().encode(verifier)
-  const digest = await crypto.subtle.digest('SHA-256', encoded)
-  return bytesToBase64Url(new Uint8Array(digest))
+  return generateRandomBase64Url(byteLength)
 }
 
 export function generateOidcState(): string {
-  return generatePkceVerifier(24)
+  return generateRandomBase64Url(24)
 }
 
 export function saveOidcFlowState(
@@ -128,23 +146,23 @@ export function buildOidcAuthorizeUrl(params: {
   state: string
   codeChallenge: string
   prompt?: string
-  screenHint?: 'login' | 'signup'
+  screenHint?: AuthScreenHint
 }): string {
-  const origin = params.authOrigin.replace(/\/+$/, '')
-  const url = new URL(`${origin}/api/auth/oauth2/authorize`)
-  url.searchParams.set('client_id', params.clientId)
-  url.searchParams.set('redirect_uri', params.redirectUri)
-  url.searchParams.set('response_type', 'code')
-  url.searchParams.set('resource', params.resource)
-  url.searchParams.set('scope', params.scope || 'openid profile email offline_access')
-  url.searchParams.set('state', params.state)
-  url.searchParams.set('code_challenge', params.codeChallenge)
-  url.searchParams.set('code_challenge_method', 'S256')
-  if (params.prompt)
-    url.searchParams.set('prompt', params.prompt)
-  if (params.screenHint)
-    url.searchParams.set('screen_hint', params.screenHint)
-  return url.href
+  const allowLocalhostHttp = isLocalhostUrl(params.authOrigin)
+    || isLocalhostUrl(params.redirectUri)
+    || isLocalhostUrl(params.resource)
+  return buildAuthorizationUrl({
+    issuer: toIssuer(params.authOrigin),
+    clientId: params.clientId,
+    redirectUri: params.redirectUri,
+    resource: params.resource,
+    scope: params.scope || 'openid profile email offline_access',
+    state: params.state,
+    codeChallenge: params.codeChallenge,
+    prompt: params.prompt as AuthPrompt | undefined,
+    screenHint: params.screenHint,
+    allowLocalhostHttp,
+  })
 }
 
 export function buildOidcLogoutUrl(params: {
@@ -152,12 +170,14 @@ export function buildOidcLogoutUrl(params: {
   clientId: string
   postLogoutRedirectUri?: string
 }): string {
-  const origin = params.authOrigin.replace(/\/+$/, '')
-  const url = new URL(`${origin}/logout`)
-  url.searchParams.set('client_id', params.clientId)
-  if (params.postLogoutRedirectUri)
-    url.searchParams.set('post_logout_redirect_uri', params.postLogoutRedirectUri)
-  return url.href
+  const allowLocalhostHttp = isLocalhostUrl(params.authOrigin)
+    || isLocalhostUrl(params.postLogoutRedirectUri)
+  return buildLogoutUrl({
+    issuer: toIssuer(params.authOrigin),
+    clientId: params.clientId,
+    postLogoutRedirectUri: params.postLogoutRedirectUri,
+    allowLocalhostHttp,
+  })
 }
 
 export async function exchangeOidcCode(params: {
@@ -169,26 +189,35 @@ export async function exchangeOidcCode(params: {
   codeVerifier: string
   fetchFn?: typeof fetch
 }): Promise<OidcTokenResponse> {
-  const origin = params.authOrigin.replace(/\/+$/, '')
-  const body = new URLSearchParams({
-    grant_type: 'authorization_code',
-    client_id: params.clientId,
-    redirect_uri: params.redirectUri,
-    resource: params.resource,
-    code: params.code,
-    code_verifier: params.codeVerifier,
-  })
-  const requester = params.fetchFn ?? fetch
-  const response = await requester(`${origin}/api/auth/oauth2/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: body.toString(),
-  })
-  const payload = await response.json().catch(() => null) as (Partial<OidcTokenResponse> & { error?: string, error_description?: string }) | null
-  if (!response.ok || !payload?.access_token) {
-    throw new Error(payload?.error_description || payload?.error || '登录授权码交换失败')
+  const allowLocalhostHttp = isLocalhostUrl(params.authOrigin)
+    || isLocalhostUrl(params.redirectUri)
+    || isLocalhostUrl(params.resource)
+  try {
+    const tokens = await exchangeAuthCode({
+      issuer: toIssuer(params.authOrigin),
+      clientId: params.clientId,
+      redirectUri: params.redirectUri,
+      resource: params.resource,
+      code: params.code,
+      codeVerifier: params.codeVerifier,
+    }, {
+      fetch: params.fetchFn as AuthFetch | undefined,
+      allowLocalhostHttp,
+    })
+    return {
+      access_token: tokens.accessToken,
+      ...(tokens.refreshToken ? { refresh_token: tokens.refreshToken } : {}),
+      ...(tokens.idToken ? { id_token: tokens.idToken } : {}),
+      ...(tokens.tokenType ? { token_type: tokens.tokenType } : {}),
+      ...(tokens.expiresIn !== undefined ? { expires_in: tokens.expiresIn } : {}),
+      ...(tokens.scope ? { scope: tokens.scope } : {}),
+    }
   }
-  return payload as OidcTokenResponse
+  catch (err) {
+    if (err instanceof AuthTokenError)
+      throw new Error(err.description || err.code || '登录授权码交换失败')
+    throw err
+  }
 }
 
 export async function fetchOidcUserInfo(params: {
@@ -196,18 +225,29 @@ export async function fetchOidcUserInfo(params: {
   accessToken: string
   fetchFn?: typeof fetch
 }): Promise<OidcUserInfo> {
-  const origin = params.authOrigin.replace(/\/+$/, '')
-  const requester = params.fetchFn ?? fetch
-  const response = await requester(`${origin}/api/auth/oauth2/userinfo`, {
-    method: 'GET',
-    headers: { Authorization: `Bearer ${params.accessToken}` },
-  })
-  if (!response.ok)
+  try {
+    const verified = await fetchUserInfo(params.accessToken, {
+      issuer: toIssuer(params.authOrigin),
+      fetch: params.fetchFn as AuthFetch | undefined,
+      allowLocalhostHttp: isLocalhostUrl(params.authOrigin),
+    })
+    const rawPicture = typeof verified.raw?.picture === 'string' ? verified.raw.picture.trim() : ''
+    const picture = verified.picture ?? (rawPicture.startsWith('cloud://') ? rawPicture : null)
+    return {
+      sub: verified.userId,
+      name: verified.name ?? verified.nickname ?? null,
+      email: verified.email ?? null,
+      email_verified: verified.emailVerified,
+      phone_number: verified.phoneNumber ?? null,
+      phone_number_verified: verified.phoneNumberVerified,
+      picture,
+    }
+  }
+  catch (err) {
+    if (err instanceof AuthVerificationError)
+      throw new Error(err.statusCode === 401 ? '登录态已失效，请重新登录' : '未能获取账号信息')
     throw new Error('登录态已失效，请重新登录')
-  const data = await response.json().catch(() => null) as OidcUserInfo | null
-  if (!data?.sub)
-    throw new Error('未能获取账号信息')
-  return data
+  }
 }
 
 export async function fetchSecuritySummary(params: {
@@ -248,31 +288,4 @@ export async function fetchSecuritySummary(params: {
   catch {
     return null
   }
-}
-
-export function decodeJwtExpMs(token: string | null | undefined): number | null {
-  if (!token)
-    return null
-  const parts = token.split('.')
-  if (parts.length !== 3 || !parts[1])
-    return null
-  try {
-    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
-    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=')
-    const json = atob(padded)
-    const parsed = JSON.parse(json) as { exp?: unknown }
-    return typeof parsed.exp === 'number' && Number.isFinite(parsed.exp)
-      ? parsed.exp * 1000
-      : null
-  }
-  catch {
-    return null
-  }
-}
-
-export function isPlaceholderAuthEmail(email: string | null | undefined): boolean {
-  if (!email)
-    return false
-  const lower = email.trim().toLowerCase()
-  return PLACEHOLDER_EMAIL_DOMAINS.some(suffix => lower.endsWith(suffix))
 }

@@ -82,7 +82,7 @@ describe('oidc callback completion', () => {
   })
 
   it('completes OIDC callback, restores user profile, records acquisition, and redirects cleanly', async () => {
-    const redirect = '/auth/sso?client_id=cms-web&nonce=test'
+    const redirect = '/wallet?tab=coins'
     h.state.completeCallback.mockResolvedValue({ redirect })
     await mount()
 

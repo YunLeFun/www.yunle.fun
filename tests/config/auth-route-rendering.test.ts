@@ -27,21 +27,12 @@ describe('edgeOne client route rendering', () => {
   it('prerenders authentication entry points with client modules for EdgeOne', async () => {
     const config = await loadNuxtConfig({ cwd: rootDir })
     const routeRules = config.routeRules ?? {}
-    const expectedRoutes = ['/signup', '/link', '/auth/sso', '/auth/github', '/auth/callback', '/auth/cook-account']
+    const expectedRoutes = ['/signup', '/link', '/auth/github', '/auth/callback']
 
     for (const route of expectedRoutes)
       expect(routeRules[route]).toMatchObject({ prerender: true, ssr: false })
 
     expect(routeRules['/auth/**']).toMatchObject({ ssr: false })
-    expect(routeRules['/auth/sso']).toMatchObject({
-      prerender: true,
-      ssr: false,
-      headers: {
-        'cache-control': 'no-store',
-        'referrer-policy': 'no-referrer',
-        'x-robots-tag': 'noindex, nofollow, noarchive',
-      },
-    })
     expect(routeRules['/auth/callback']).toMatchObject({
       prerender: true,
       ssr: false,

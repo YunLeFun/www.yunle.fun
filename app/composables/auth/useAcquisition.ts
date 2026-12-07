@@ -91,7 +91,7 @@ export function useAuthAcquisition(auth?: AcquisitionAuth, options?: UseAuthAcqu
 
   async function recordAfterAuthentication(authMethod: AcquisitionAuthMethod, authenticatedUid?: string): Promise<void> {
     const attempt = setAcquisitionAuthMethod(authMethod)
-    if (!attempt || attempt.sso || !authenticatedUid)
+    if (!attempt || !authenticatedUid)
       return
     await recorder()?.start(attempt, authenticatedUid)
   }
@@ -109,17 +109,10 @@ export function useAuthAcquisition(auth?: AcquisitionAuth, options?: UseAuthAcqu
 
   async function recordAfterOAuthAuthentication(authMethod: AcquisitionAuthMethod, authenticatedUid: string, state: string | null): Promise<void> {
     const attempt = oauthAcquisitionAttempt(state, authMethod)
-    if (!attempt || attempt.sso)
+    if (!attempt)
       return
     await recorder()?.start(attempt, authenticatedUid)
   }
 
-  function ssoAcquisition(clientId: string, redirectUri: string, nonce: string) {
-    const attempt = currentAcquisitionAttempt()
-    return attempt?.sso?.clientId === clientId && attempt.sso.redirectUri === redirectUri && attempt.sso.nonce === nonce
-      ? { acquisition: attempt.context, acquisitionAuthMethod: attempt.authMethod }
-      : undefined
-  }
-
-  return { recordAfterAuthentication, recordAfterOAuthAuthentication, resumeAfterSessionRecovery, ssoAcquisition, setAcquisitionAuthMethod }
+  return { recordAfterAuthentication, recordAfterOAuthAuthentication, resumeAfterSessionRecovery, setAcquisitionAuthMethod }
 }

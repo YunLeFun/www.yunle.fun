@@ -17,15 +17,11 @@ const { startLogin, loading } = useTcbAuth()
 const user = useState<{ id?: string } | null>('auth_user', () => null)
 const router = useRouter()
 const toast = useAppToast()
-const { entry, ssoClient } = useAuthEntry()
+const { entry } = useAuthEntry()
 const redirectTarget = computed(() => getSafeLoginRedirect(router.currentRoute.value.query.redirect))
 const signupLink = computed(() => withAuthRedirect('/signup', entry.value))
 
 const heading = computed(() => {
-  if (entry.value.kind === 'sso' && ssoClient.value)
-    return { prefix: '登录', highlight: ssoClient.value.name, subtitle: '使用你的云乐坊账号继续' }
-  if (entry.value.kind === 'sso')
-    return { prefix: '使用', highlight: '云乐坊账号', subtitle: '登录后将返回发起请求的应用' }
   if (entry.value.kind === 'device')
     return { prefix: '登录以授权', highlight: '桌面应用', subtitle: '登录后在下一步核对设备并授权' }
   return { prefix: '登录', highlight: '云乐坊', subtitle: '统一使用 YunLeFun ID 登录，支持手机号验证码、密码与第三方账号' }

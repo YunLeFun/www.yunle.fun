@@ -2,7 +2,6 @@
 import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 import { Card } from '@/components/ui/card'
 
-const { backTarget } = useAuthEntry()
 const route = useRoute()
 const showMascot = computed(() => route.path === '/login' || route.path === '/signup')
 const passwordFocused = shallowRef(false)
@@ -21,20 +20,6 @@ function trackFocus(event: FocusEvent) {
     </div>
     <div class="absolute left-4 top-[calc(env(safe-area-inset-top)_+_0.75rem)] z-20 sm:left-8 sm:top-8">
       <AppButton
-        v-if="backTarget"
-        icon="i-lucide-arrow-left"
-        :href="backTarget.href"
-        size="lg"
-        color="neutral"
-        variant="ghost"
-        class="ylf-auth-back max-w-[calc(100vw-2rem)]"
-        :aria-label="backTarget.label"
-        :title="backTarget.label"
-      >
-        <span class="truncate">{{ backTarget.label }}</span>
-      </AppButton>
-      <AppButton
-        v-else
         icon="i-lucide-arrow-left"
         to="/"
         size="lg"

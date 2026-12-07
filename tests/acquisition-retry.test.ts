@@ -10,7 +10,7 @@ const now = Date.UTC(2026, 9, 9, 8)
 const controllers: ReturnType<typeof createAcquisitionRetry>[] = []
 function attempt(source = 'original', createdAt = Date.now()): AcquisitionAttempt {
   const touch = captureAcquisitionTouch(new URL(`https://www.yunle.fun/?utm_source=${source}`), '', createdAt)
-  return { attemptId: `attempt-${source}-1234567890`, createdAt, authMethod: 'github', sso: null, context: { version: 1, firstTouch: touch, registerTouch: touch } }
+  return { attemptId: `attempt-${source}-1234567890`, createdAt, authMethod: 'github', context: { version: 1, firstTouch: touch, registerTouch: touch } }
 }
 
 function deferred<T>() {
@@ -263,7 +263,7 @@ describe('finite attribution retries', () => {
     expect(h.log).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'stale_result', late: true }))
   })
 
-  it('preserves a newer route or SSO attempt when an older request completes', async () => {
+  it('preserves a newer route attempt when an older request completes', async () => {
     const original = attempt()
     const h = harness(original)
     const write = deferred<unknown>()
@@ -271,12 +271,12 @@ describe('finite attribution retries', () => {
     const initial = h.controller.start(original, 'user-original')
     await vi.advanceTimersByTimeAsync(1500)
     await initial
-    const sso = { ...attempt('sso'), sso: { clientId: 'cook-web', redirectUri: 'https://cook.yunyoujun.cn/', nonce: 'a'.repeat(43) } }
-    h.replace(sso)
+    const nextRoute = attempt('newer-route')
+    h.replace(nextRoute)
     write.resolve({ ok: true, status: 'recorded' })
     await vi.advanceTimersByTimeAsync(0)
     expect(h.pending).toBeNull()
-    expect(h.current).toEqual(sso)
+    expect(h.current).toEqual(nextRoute)
     expect(h.send).toHaveBeenCalledTimes(1)
   })
 

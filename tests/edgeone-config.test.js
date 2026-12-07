@@ -42,18 +42,6 @@ describe('edgeOne production configuration', () => {
     expect(headers['Content-Security-Policy']).toContain('frame-ancestors \'none\'')
   })
 
-  it('prevents SSO authorization parameters from leaking through referrers or caches', () => {
-    const ssoRule = config.headers.find(rule => rule.source === '/auth/sso')
-    const headers = Object.fromEntries(ssoRule.headers.map(header => [header.key, header.value]))
-
-    expect(config.headers.indexOf(ssoRule)).toBeLessThan(config.headers.findIndex(rule => rule.source === '/*'))
-    expect(headers['Cache-Control']).toBe('no-store')
-    expect(headers['Referrer-Policy']).toBe('no-referrer')
-    expect(headers['X-Robots-Tag']).toBe('noindex, nofollow, noarchive')
-    expect(headers['Strict-Transport-Security']).toBe('max-age=31536000')
-    expect(headers['Content-Security-Policy']).toContain('frame-ancestors \'none\'')
-  })
-
   it('protects OAuth callback query parameters before the baseline static rule', () => {
     const callbackRule = config.headers.find(rule => rule.source === '/auth/callback')
     const headers = Object.fromEntries(callbackRule.headers.map(header => [header.key, header.value]))
@@ -73,21 +61,8 @@ describe('edgeOne production configuration', () => {
 
     expect(config.headers.indexOf(aasaRule)).toBeLessThan(config.headers.findIndex(rule => rule.source === '/*'))
     expect(headers['Content-Type']).toBe('application/json')
-    // 只认领跨 App 授权入口；/auth/sso 等其他 www.yunle.fun 地址必须继续在浏览器中打开。
     const appIDs = ['QT792GAY4C.fun.yunle.apps', 'QT792GAY4C.fun.yunle.apps.native-dev']
     expect(aasa.webcredentials).toEqual({ apps: appIDs })
-    expect(aasa.applinks.details).toHaveLength(1)
-    expect(aasa.applinks.details[0].appIDs).toEqual(appIDs)
-    expect(aasa.applinks.details[0].components.map(component => component['/'])).toEqual(['/auth/app'])
-    expect(JSON.stringify(aasa)).not.toContain('/auth/sso')
-  })
-
-  it('serves /auth/app with the same security headers as /auth/sso', () => {
-    const sso = config.headers.find(rule => rule.source === '/auth/sso')
-    const app = config.headers.find(rule => rule.source === '/auth/app')
-    expect(app?.headers).toEqual(sso.headers)
-    const cook = config.headers.find(rule => rule.source === '/auth/cook-account')
-    expect(cook?.headers).toEqual(sso.headers)
   })
 
   it('permanently redirects the apex domain to www', () => {

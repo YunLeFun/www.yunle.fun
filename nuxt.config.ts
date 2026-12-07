@@ -96,7 +96,6 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
-    cookWebHandoffToken: '',
     publicContentApiUrl: process.env.NUXT_PUBLIC_CONTENT_API_URL || 'https://admin.yunle.fun/api/public-content',
     // apps.yunle.fun 的受控目录 API；官网不再直读已设为 ADMINONLY 的应用/工坊集合。
     appsPlatformApiUrl: process.env.NUXT_APPS_PLATFORM_API_URL || DEFAULT_APPS_PLATFORM_API_URL,
@@ -135,33 +134,6 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
-    '/auth/sso': {
-      prerender: true,
-      ssr: false,
-      headers: {
-        'cache-control': 'no-store',
-        'referrer-policy': 'no-referrer',
-        'x-robots-tag': 'noindex, nofollow, noarchive',
-      },
-    },
-    '/auth/app': {
-      prerender: true,
-      ssr: false,
-      headers: {
-        'cache-control': 'no-store',
-        'referrer-policy': 'no-referrer',
-        'x-robots-tag': 'noindex, nofollow, noarchive',
-      },
-    },
-    '/auth/cook-account': {
-      prerender: true,
-      ssr: false,
-      headers: {
-        'cache-control': 'no-store',
-        'referrer-policy': 'no-referrer',
-        'x-robots-tag': 'noindex, nofollow, noarchive',
-      },
-    },
     '/auth/github': { prerender: true, ssr: false },
     '/auth/callback': {
       prerender: true,
@@ -278,7 +250,7 @@ export default defineNuxtConfig({
     prerender: {
       // 显式列出内容页 + 关 crawlLinks（不爬 /apps、/wallet 等重的账号页），配合 build 脚本调高的 Node 堆避免预渲染 OOM。
       crawlLinks: false,
-      routes: ['/', '/pricing', '/blog', '/blog/yunle-fun', '/changelog', '/developer', '/explore', '/download', '/docs/getting-started', '/docs/getting-started/account', '/docs/getting-started/usage', '/docs/privacy-policy', '/docs/terms-of-service', '/docs/contact', '/docs/sitemap', '/login', '/signup', '/link', '/claim', '/auth/sso', '/auth/app', '/auth/cook-account', '/auth/github', '/auth/callback', '/wallet', ...EDGEONE_ACCOUNT_CLIENT_SHELL_ROUTES],
+      routes: ['/', '/pricing', '/blog', '/blog/yunle-fun', '/changelog', '/developer', '/explore', '/download', '/docs/getting-started', '/docs/getting-started/account', '/docs/getting-started/usage', '/docs/privacy-policy', '/docs/terms-of-service', '/docs/contact', '/docs/sitemap', '/login', '/signup', '/link', '/claim', '/auth/github', '/auth/callback', '/wallet', ...EDGEONE_ACCOUNT_CLIENT_SHELL_ROUTES],
       failOnError: false,
     },
   },

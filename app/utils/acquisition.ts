@@ -1,6 +1,3 @@
-import { readSsoClientId, readSsoCodeChallenge, readSsoCodeChallengeMethod, readSsoNonce, readSsoPrompt, readSsoRedirectUri, readSsoScope } from '@yunlefun/sso/protocol'
-import { readNativeSsoCallbackUri } from './native-sso-callback'
-
 /** Client-reported acquisition context. Identity and application attribution are server-owned. */
 export interface AcquisitionTouch {
   capturedAt: number
@@ -115,32 +112,4 @@ export function captureAcquisitionTouch(url: URL, referrer: string, now = Date.n
     utmMedium: campaign(url.searchParams.get('utm_medium')),
     utmCampaign: campaign(url.searchParams.get('utm_campaign')),
   }
-}
-
-/** Only an SSO route supplies an application hint; the server validates its Registry binding. */
-export function readAcquisitionSsoRequest(url: URL): { clientId: string, redirectUri: string, nonce: string } | null {
-  let entry = url
-  if (['/login', '/signup'].includes(url.pathname)) {
-    const redirect = url.searchParams.get('redirect') || ''
-    if (!redirect.startsWith('/') || redirect.startsWith('//'))
-      return null
-    entry = new URL(redirect, url.origin)
-  }
-  if (entry.origin !== url.origin || entry.pathname !== '/auth/sso')
-    return null
-  const clientId = readSsoClientId(entry.searchParams.get('client_id'))
-  const redirectUri = readSsoRedirectUri(entry.searchParams.get('redirect_uri'))
-  const nonce = readSsoNonce(entry.searchParams.get('nonce'))
-  const scope = readSsoScope(entry.searchParams.get('scope'))
-  const codeChallenge = readSsoCodeChallenge(entry.searchParams.get('code_challenge'))
-  const codeChallengeMethod = readSsoCodeChallengeMethod(entry.searchParams.get('code_challenge_method'))
-  const rawPrompt = entry.searchParams.get('prompt') || ''
-  const prompt = readSsoPrompt(rawPrompt)
-  const nativeCallback = entry.searchParams.get('native_callback_uri') || ''
-  if (!clientId || !redirectUri || !nonce || !scope.length || !codeChallenge || codeChallengeMethod !== 'S256'
-    || (rawPrompt && !prompt)
-    || (nativeCallback && (!readNativeSsoCallbackUri(nativeCallback) || prompt !== 'select_account'))) {
-    return null
-  }
-  return { clientId, redirectUri, nonce }
 }

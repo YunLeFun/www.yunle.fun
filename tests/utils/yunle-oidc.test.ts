@@ -74,13 +74,14 @@ describe('yunle-oidc client utilities', () => {
   })
 
   it('builds valid OIDC authorize and logout URLs targeting auth.yunle.fun', () => {
+    const challenge1 = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'
     const authorize = new URL(buildOidcAuthorizeUrl({
       authOrigin: 'https://auth.yunle.fun/',
       clientId: 'www-web',
       redirectUri: 'https://www.yunle.fun/auth/callback',
       resource: 'https://api.yunle.fun',
-      state: 'state-1',
-      codeChallenge: 'challenge-1',
+      state: 'state_1234567890abcdef',
+      codeChallenge: challenge1,
     }))
 
     expect(authorize.origin).toBe('https://auth.yunle.fun')
@@ -89,18 +90,19 @@ describe('yunle-oidc client utilities', () => {
     expect(authorize.searchParams.get('redirect_uri')).toBe('https://www.yunle.fun/auth/callback')
     expect(authorize.searchParams.get('response_type')).toBe('code')
     expect(authorize.searchParams.get('resource')).toBe('https://api.yunle.fun')
-    expect(authorize.searchParams.get('code_challenge')).toBe('challenge-1')
+    expect(authorize.searchParams.get('code_challenge')).toBe(challenge1)
     expect(authorize.searchParams.get('code_challenge_method')).toBe('S256')
     expect(authorize.searchParams.get('scope')).toBe('openid profile email offline_access')
     expect(authorize.searchParams.has('screen_hint')).toBe(false)
 
+    const challenge2 = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'
     const signupAuthorize = new URL(buildOidcAuthorizeUrl({
       authOrigin: 'https://auth.yunle.fun/',
       clientId: 'www-web',
       redirectUri: 'https://www.yunle.fun/auth/callback',
       resource: 'https://api.yunle.fun',
-      state: 'state-2',
-      codeChallenge: 'challenge-2',
+      state: 'state_2345678901abcdef',
+      codeChallenge: challenge2,
       screenHint: 'signup',
     }))
     expect(signupAuthorize.searchParams.get('screen_hint')).toBe('signup')

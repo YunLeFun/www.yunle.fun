@@ -16,10 +16,9 @@ useSeoMeta({
 const { startLogin, loading, isAuthenticated } = useTcbAuth()
 const router = useRouter()
 const toast = useAppToast()
-const { entry, ssoClient } = useAuthEntry()
+const { entry } = useAuthEntry()
 const redirectTarget = computed(() => getSafeLoginRedirect(router.currentRoute.value.query.redirect))
 const loginLink = computed(() => withAuthRedirect('/login', entry.value))
-const appName = computed(() => ssoClient.value?.name ?? null)
 const redirecting = shallowRef(false)
 
 onMounted(() => {
@@ -50,7 +49,7 @@ async function handleStartSignup() {
   <div data-testid="oidc-login-entry" class="ylf-auth-signup w-full space-y-6">
     <div class="space-y-2">
       <h1 class="ylf-title [overflow-wrap:anywhere]">
-        {{ appName ? `注册以登录 ${appName}` : '创建 YunLeFun ID' }}
+        创建 YunLeFun ID
       </h1>
       <p class="text-sm leading-6 text-muted">
         使用手机号验证码一键注册并登录云乐坊全站服务。

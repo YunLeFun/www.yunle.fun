@@ -69,12 +69,12 @@ function errorOutcome(error: unknown): Outcome {
 }
 
 function matches(pending: PendingAcquisition, attempt: AcquisitionAttempt | null) {
-  return attempt && !attempt.sso && attempt.attemptId === pending.attemptId && attempt.createdAt === pending.createdAt
+  return attempt && attempt.attemptId === pending.attemptId && attempt.createdAt === pending.createdAt
     && attempt.authMethod === pending.authMethod && JSON.stringify(attempt.context) === JSON.stringify(pending.context)
 }
 
 function originalAttempt(pending: PendingAcquisition): AcquisitionAttempt {
-  return { attemptId: pending.attemptId, createdAt: pending.createdAt, authMethod: pending.authMethod, context: pending.context, sso: null }
+  return { attemptId: pending.attemptId, createdAt: pending.createdAt, authMethod: pending.authMethod, context: pending.context }
 }
 
 /** One browser document owns at most one SDK request, including after timeout. */
@@ -205,7 +205,7 @@ export function createAcquisitionRetry(environment: RetryEnvironment) {
   }
 
   async function start(attempt: AcquisitionAttempt, userId: string): Promise<void> {
-    if (disposed || attempt.sso || !attempt.attemptId || !/^[\w:-]{1,128}$/.test(userId))
+    if (disposed || !attempt.attemptId || !/^[\w:-]{1,128}$/.test(userId))
       return
     const existing = environment.readPending()
     if (existing) {

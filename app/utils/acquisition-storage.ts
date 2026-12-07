@@ -1,6 +1,5 @@
 import type { AcquisitionAuthMethod, AcquisitionContext } from './acquisition'
-import { readSsoClientId, readSsoNonce, readSsoRedirectUri } from '@yunlefun/sso/protocol'
-import { captureAcquisitionTouch, parseAcquisitionContext, readAcquisitionContext, readAcquisitionSsoRequest } from './acquisition'
+import { captureAcquisitionTouch, readAcquisitionContext } from './acquisition'
 import { ACQUISITION_ATTEMPT_TTL_MS, readPendingAcquisition } from './acquisition-pending'
 
 interface StorageAccess {
@@ -13,7 +12,6 @@ export interface AcquisitionAttempt {
   attemptId?: string
   oauthState?: string
   context: AcquisitionContext | null
-  sso: { clientId: string, redirectUri: string, nonce: string } | null
   authMethod: AcquisitionAuthMethod
   createdAt: number
 }
@@ -49,16 +47,16 @@ export function readAcquisitionAttempt(storage?: StorageAccess, now = Date.now()
     return null
   }
   const input = value as AcquisitionAttempt
-  // The stored binding came from a complete request. Keep the v1 storage shape;
-  // only the client/redirect/nonce binding is needed after the login redirect.
-  const clientId = readSsoClientId(input.sso?.clientId)
-  const redirectUri = readSsoRedirectUri(input.sso?.redirectUri)
-  const nonce = readSsoNonce(input.sso?.nonce)
-  const validSso = clientId && redirectUri && nonce ? { clientId, redirectUri, nonce } : null
   const method = ['phone_otp', 'email_otp', 'github', 'wx_open'].includes(input.authMethod)
     ? input.authMethod
     : 'unknown'
-  return { ...(typeof input.attemptId === 'string' && /^[\w-]{16,128}$/.test(input.attemptId) ? { attemptId: input.attemptId } : {}), ...(validOAuthState(input.oauthState, method) ? { oauthState: input.oauthState } : {}), context: readAcquisitionContext(input.context, input.createdAt), sso: validSso, authMethod: method, createdAt: input.createdAt }
+  return {
+    ...(typeof input.attemptId === 'string' && /^[\w-]{16,128}$/.test(input.attemptId) ? { attemptId: input.attemptId } : {}),
+    ...(validOAuthState(input.oauthState, method) ? { oauthState: input.oauthState } : {}),
+    context: readAcquisitionContext(input.context, input.createdAt),
+    authMethod: method,
+    createdAt: input.createdAt,
+  }
 }
 
 function validOAuthState(state: unknown, method: AcquisitionAuthMethod): state is string {
@@ -81,46 +79,29 @@ export function captureAcquisitionEntry(
   const existing = readAcquisitionAttempt(stores.session, now)
   if (url.pathname.startsWith('/auth/callback'))
     return existing
-  const sso = readAcquisitionSsoRequest(url)
-  const sameSso = sso && existing?.sso?.clientId === sso.clientId && existing.sso.redirectUri === sso.redirectUri && existing.sso.nonce === sso.nonce
-  if (sameSso && existing?.context)
-    return existing
   // document.referrer belongs to the document entry, not the SPA route.
-  const current = sso ? null : captureAcquisitionTouch(url, entryKind === 'navigation' ? '' : referrer, now)
-  const hasNewUtm = !!(current?.utmSource || current?.utmMedium || current?.utmCampaign)
+  const current = captureAcquisitionTouch(url, entryKind === 'navigation' ? '' : referrer, now)
+  const hasNewUtm = !!(current.utmSource || current.utmMedium || current.utmCampaign)
   const pending = readPendingAcquisition(now)
-  if (existing && !sso && pending && pending.attemptId === existing.attemptId && pending.deadlineAt > now && !hasNewUtm && !current?.referrerHost)
+  if (existing && pending && pending.attemptId === existing.attemptId && pending.deadlineAt > now && !hasNewUtm && !current.referrerHost)
     return existing
   const previous = existing?.context?.registerTouch
-  const sameLanding = entryKind === 'navigation' && current && previous
+  const sameLanding = entryKind === 'navigation' && previous
     && current.landingHost === previous.landingHost && current.landingPath === previous.landingPath
     && current.utmSource === previous.utmSource && current.utmMedium === previous.utmMedium && current.utmCampaign === previous.utmCampaign
-  if (!sso && existing && !existing.sso && (sameLanding || (['/login', '/signup'].includes(url.pathname) && !hasNewUtm)))
+  if (existing && (sameLanding || (['/login', '/signup'].includes(url.pathname) && !hasNewUtm)))
     return existing
 
-  const ssoUrl = sso && ['/login', '/signup'].includes(url.pathname)
-    ? new URL(url.searchParams.get('redirect')!, url.origin)
-    : url
-  const incoming = sso ? parseAcquisitionContext(ssoUrl.searchParams.get('acquisition'), now) : null
-  let context: AcquisitionContext | null = incoming
-  if (sso && !incoming) {
-    let landing = captureAcquisitionTouch(ssoUrl, '', now)
-    if (!landing.utmSource && !landing.utmMedium && !landing.utmCampaign && ssoUrl !== url)
-      landing = captureAcquisitionTouch(url, '', now)
-    if (landing.utmSource || landing.utmMedium || landing.utmCampaign)
-      context = { version: 1, firstTouch: landing, registerTouch: landing }
+  const first = readAcquisitionContext({ version: 1, firstTouch: read(stores.local, FIRST_KEY) }, now)?.firstTouch || current
+  write(stores.local, FIRST_KEY, first)
+  const context: AcquisitionContext = { version: 1, firstTouch: first, registerTouch: current }
+
+  const attempt: AcquisitionAttempt = {
+    attemptId: attemptId(),
+    context,
+    authMethod: 'unknown',
+    createdAt: now,
   }
-  if (current) {
-    const first = readAcquisitionContext({ version: 1, firstTouch: read(stores.local, FIRST_KEY) }, now)?.firstTouch || current
-    write(stores.local, FIRST_KEY, first)
-    context = { version: 1, firstTouch: first, registerTouch: current }
-  }
-  // Without context or explicit UTM, an older SSO client's marketing channel stays unknown.
-  if (sameSso && existing && !context)
-    return existing
-  const attempt: AcquisitionAttempt = sameSso && existing
-    ? { ...existing, context }
-    : { attemptId: attemptId(), context, sso, authMethod: 'unknown', createdAt: now }
   memoryAttempt = attempt
   write(stores.session, ATTEMPT_KEY, attempt)
   return attempt
@@ -181,7 +162,7 @@ export function oauthAcquisitionAttempt(state: string | null, authMethod: Acquis
 export function clearAcquisitionAttempt(expected?: AcquisitionAttempt): void {
   const current = currentAcquisitionAttempt()
   if (expected && (!current || current.attemptId !== expected.attemptId || current.createdAt !== expected.createdAt
-    || current.authMethod !== expected.authMethod || JSON.stringify(current.context) !== JSON.stringify(expected.context) || current.sso)) {
+    || current.authMethod !== expected.authMethod || JSON.stringify(current.context) !== JSON.stringify(expected.context))) {
     return
   }
   memoryAttempt = null

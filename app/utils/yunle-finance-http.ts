@@ -1,4 +1,13 @@
-import { isAnonymousSession } from '@yunlefun/sso'
+function isAnonymousSession(session: Record<string, unknown> | null | undefined): boolean {
+  const user = session?.user
+  if (!user || typeof user !== 'object')
+    return false
+  const record = user as Record<string, unknown>
+  if (record.is_anonymous === true)
+    return true
+  const metadata = record.user_metadata
+  return Boolean(metadata && typeof metadata === 'object' && (metadata as Record<string, unknown>).is_anonymous === true)
+}
 
 export type FinanceRestMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -93,7 +102,7 @@ export async function callYunleRestTransport<T = unknown>(
   }
 
   const session = credentials?.data?.session
-  const token = session && !isAnonymousSession(session as Parameters<typeof isAnonymousSession>[0]) && typeof session.access_token === 'string'
+  const token = session && !isAnonymousSession(session) && typeof session.access_token === 'string'
     ? session.access_token.trim()
     : ''
 

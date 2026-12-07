@@ -39,17 +39,6 @@ describe('authentication acquisition recording', () => {
     expect(currentAcquisitionAttempt()).toBeNull()
   })
 
-  it('leaves Registry-validated SSO application attribution to the SSO service', async () => {
-    const nonce = 'a'.repeat(43)
-    captureAcquisitionEntry(new URL(`/auth/sso?${new URLSearchParams({ client_id: 'cook-web', redirect_uri: 'https://cook.yunyoujun.cn/', nonce, scope: 'identity:bootstrap', code_challenge: 'c'.repeat(43), code_challenge_method: 'S256' })}`, 'https://www.yunle.fun'), '', {})
-    const httpFetch = vi.fn()
-    const recorder = useAuthAcquisition(authenticated(), { financeOrigin: 'https://api.yunle.fun', httpFetch })
-    await recorder.recordAfterAuthentication('github', userId)
-    expect(httpFetch).not.toHaveBeenCalled()
-    expect(recorder.ssoAcquisition('cook-web', 'https://cook.yunyoujun.cn/', nonce)).toEqual({ acquisition: null, acquisitionAuthMethod: 'github' })
-    expect(recorder.ssoAcquisition('cook-web', 'https://cook.yunyoujun.cn/', 'b'.repeat(43))).toBeUndefined()
-  })
-
   it('keeps authentication successful and logs only a safe terminal outcome for an unknown HTTP failure', async () => {
     captureAcquisitionEntry(new URL('https://www.yunle.fun/?utm_source=newsletter'), '', {})
     const httpFetch = vi.fn().mockRejectedValue(new Error('private provider detail'))

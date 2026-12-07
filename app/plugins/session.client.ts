@@ -3,7 +3,7 @@ import { isPublicAuthRoute } from '~/utils/authRoutes'
 export default defineNuxtPlugin(async (nuxtApp) => {
   const pathname = typeof window !== 'undefined' ? window.location.pathname : ''
   const cookieSessionEnabled = useRuntimeConfig().public.cookieSession === true
-  const isProtectedBootstrapRoute = Boolean(pathname) && pathname !== '/auth/cook-account' && !isPublicAuthRoute(pathname)
+  const isProtectedBootstrapRoute = Boolean(pathname) && !isPublicAuthRoute(pathname)
 
   if (!nuxtApp.payload.serverRendered) {
     if (cookieSessionEnabled && isProtectedBootstrapRoute) {
