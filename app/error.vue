@@ -58,6 +58,6 @@ useSeoMeta({
       </div>
     </main>
 
-    <AppToastHost />
+    <LazyAppToastHost />
   </div>
 </template>

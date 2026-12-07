@@ -13,6 +13,7 @@ import {
   selectRelatedApps,
 } from '~/utils/app-detail'
 import { getAppDetailPath } from '~/utils/appRoutes'
+import { seedPublicAppCache } from '~/utils/public-apps-client'
 import { getCachedPublicProfileDirect } from '~/utils/public-profile-client'
 import { resolveFinanceOrigin } from '~/utils/yunle-finance-http'
 
@@ -172,7 +173,7 @@ useSeoMeta({
 })
 
 let loadSequence = 0
-async function loadApp(options: { silent?: boolean } = {}) {
+async function loadApp(options: { silent?: boolean, bypassCache?: boolean } = {}) {
   const sequence = ++loadSequence
   if (!options.silent && !appData.value)
     loading.value = true
@@ -184,7 +185,9 @@ async function loadApp(options: { silent?: boolean } = {}) {
     const baseDelay = isNew.value ? 600 : 500
 
     for (let i = 0; i < maxRetries; i++) {
-      const found = await getAppBySlug(slug.value, ownerParam.value)
+      const found = await getAppBySlug(slug.value, ownerParam.value, {
+        bypassCache: options.bypassCache || isNew.value || i > 0,
+      })
       if (sequence !== loadSequence)
         return
       if (found || !options.silent)
@@ -252,10 +255,14 @@ watch([() => appData.value?._id, () => appData.value?.isPublic], async ([appId, 
 }, { immediate: true })
 
 onMounted(() => {
-  if (appData.value && !ownerParam.value && !isNew.value)
-    void loadApp({ silent: true })
-  else
-    void loadApp()
+  if (appData.value && !ownerParam.value && !isNew.value) {
+    seedPublicAppCache(appData.value, slug.value)
+    const canonicalPath = getAppDetailPath(appData.value)
+    if (route.path !== canonicalPath)
+      void router.replace({ path: canonicalPath, query: route.query, hash: route.hash })
+    return
+  }
+  void loadApp()
 })
 
 onUserSession(() => {
@@ -367,7 +374,7 @@ async function handleDelete() {
         请检查网络连接后重试
       </p>
       <div class="flex flex-wrap justify-center gap-3">
-        <AppButton label="重新加载" icon="i-lucide-refresh-cw" color="primary" variant="soft" @click="loadApp()" />
+        <AppButton label="重新加载" icon="i-lucide-refresh-cw" color="primary" variant="soft" @click="loadApp({ bypassCache: true })" />
         <AppButton to="/explore" label="去浏览应用" icon="i-lucide-compass" color="neutral" variant="outline" />
       </div>
     </div>

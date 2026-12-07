@@ -26,6 +26,7 @@ function deriveState(record: MembershipRecord | null, now: number): MembershipSt
  * - 与 useTcbAuth 联动：用户登出时自动清空
  */
 export function useMembership() {
+  const nuxtApp = useNuxtApp()
   const callRest = useYunleRest()
   const { user } = useTcbAuth()
 
@@ -37,7 +38,7 @@ export function useMembership() {
   const state = computed(() => deriveState(record.value, now.value))
   const isActive = computed(() => !!state.value?.active)
 
-  async function refresh(options: { throwOnError?: boolean } = {}): Promise<MembershipRecord | null> {
+  async function refresh(options: { throwOnError?: boolean, force?: boolean } = {}): Promise<MembershipRecord | null> {
     if (!user.value) {
       record.value = null
       return null
@@ -45,28 +46,44 @@ export function useMembership() {
     if (import.meta.server) {
       return record.value
     }
-    loading.value = true
-    error.value = null
     const requestedUserId = user.value.id
+    const inflight = nuxtApp._membershipRefreshInflight as { userId: string, promise: Promise<MembershipRecord | null> } | undefined
+    if (!options.force && !options.throwOnError && inflight?.userId === requestedUserId)
+      return inflight.promise
+
+    const run = (async () => {
+      loading.value = true
+      error.value = null
+      try {
+        const value = await callRest<unknown>('/v1/account/membership', { method: 'GET', requiresAuth: true })
+        if (user.value?.id !== requestedUserId)
+          return null
+        record.value = value && typeof value === 'object' ? value as MembershipRecord : null
+        return record.value
+      }
+      catch (err) {
+        if (user.value?.id !== requestedUserId)
+          return null
+        error.value = err instanceof Error ? err.message : '获取会员状态失败'
+        console.warn('[useMembership] refresh failed:', err)
+        if (options.throwOnError)
+          throw err
+        return record.value
+      }
+      finally {
+        if (user.value?.id === requestedUserId)
+          loading.value = false
+      }
+    })()
+
+    const entry = { userId: requestedUserId, promise: run }
+    nuxtApp._membershipRefreshInflight = entry
     try {
-      const value = await callRest<unknown>('/v1/account/membership', { method: 'GET', requiresAuth: true })
-      if (user.value?.id !== requestedUserId)
-        return null
-      record.value = value && typeof value === 'object' ? value as MembershipRecord : null
-      return record.value
-    }
-    catch (err) {
-      if (user.value?.id !== requestedUserId)
-        return null
-      error.value = err instanceof Error ? err.message : '获取会员状态失败'
-      console.warn('[useMembership] refresh failed:', err)
-      if (options.throwOnError)
-        throw err
-      return record.value
+      return await run
     }
     finally {
-      if (user.value?.id === requestedUserId)
-        loading.value = false
+      if (nuxtApp._membershipRefreshInflight === entry)
+        nuxtApp._membershipRefreshInflight = undefined
     }
   }
 

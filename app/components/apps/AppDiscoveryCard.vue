@@ -23,17 +23,6 @@ const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
     :class="{ 'app-discovery-card--static': !animateEntrance }"
     :style="{ '--app-accent': app.accent }"
   >
-    <svg class="app-discovery-card__cloud" viewBox="0 0 120 72" fill="none" aria-hidden="true">
-      <path
-        class="app-discovery-card__cloud-edge"
-        d="M24 62c-10 0-16-6.5-16-15 0-7.5 5.2-13.6 12.6-14.6C24.2 19 37 11 51.5 12c11 0.8 20.4 7 25.3 15.8C80 26.2 83.8 25.5 88 26c9.8 1.2 17 9.5 17 19.2 0 9.8-7.8 16.8-18.2 16.8Z"
-      />
-      <path
-        class="app-discovery-card__cloud-body"
-        d="M28 57c-10 0-16-6.5-16-15 0-7.5 5.2-13.6 12.6-14.6C28.2 14 41 6 55.5 7c11 0.8 20.4 7 25.3 15.8C84 21.2 87.8 20.5 92 21c9.8 1.2 17 9.5 17 19.2 0 9.8-7.8 16.8-18.2 16.8Z"
-      />
-    </svg>
-
     <div class="app-discovery-card__content">
       <header class="app-discovery-card__header">
         <AppExplorerIcon :app="app" />
@@ -94,8 +83,9 @@ const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
   overflow: hidden;
   border: 1px solid var(--ui-border-muted);
   border-radius: var(--ylf-radius-lg);
-  background: var(--ui-bg-elevated);
-  box-shadow: var(--ylf-paper-card-shadow);
+  background-color: var(--ui-bg-elevated);
+  background-image: var(--ylf-liquid-card-sheen);
+  box-shadow: var(--ylf-liquid-card-rim), var(--ylf-paper-card-shadow);
   transform-origin: 50% 100%;
   transition:
     border-color var(--ylf-duration-fast) var(--ylf-ease-standard),
@@ -121,31 +111,6 @@ const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
   }
 }
 
-.app-discovery-card__cloud {
-  position: absolute;
-  right: -1rem;
-  bottom: -0.9rem;
-  z-index: 0;
-  width: 7.5rem;
-  height: 4.5rem;
-  opacity: 0.72;
-  pointer-events: none;
-  transform-origin: 50% 100%;
-  transition: transform 900ms var(--ylf-ease-spring);
-}
-
-.dark .app-discovery-card__cloud {
-  opacity: 0.4;
-}
-
-.app-discovery-card__cloud-edge {
-  fill: color-mix(in srgb, var(--app-accent) 14%, transparent);
-}
-
-.app-discovery-card__cloud-body {
-  fill: color-mix(in srgb, var(--app-accent) 8%, var(--ui-bg-muted));
-}
-
 .app-discovery-card :deep(.app-explorer-icon) {
   transform-origin: 50% 90%;
   transition:
@@ -167,7 +132,7 @@ const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
 }
 
 .app-discovery-card:focus-within {
-  border-color: color-mix(in srgb, var(--app-accent) 42%, var(--ui-border));
+  border-color: color-mix(in srgb, var(--app-accent) 20%, var(--ui-border));
 }
 
 .app-discovery-card:active {
@@ -177,18 +142,17 @@ const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
 /* 与 HomeAppCard 保持同一卡纸悬停质感，触屏不触发位移动作。 */
 @media (hover: hover) and (pointer: fine) {
   .app-discovery-card:hover {
-    border-color: color-mix(in srgb, var(--app-accent) 42%, var(--ui-border));
-    box-shadow: var(--ylf-paper-card-shadow-hover);
+    border-color: color-mix(in srgb, var(--app-accent) 20%, var(--ui-border));
+    box-shadow:
+      inset 0 1px 0 0 var(--ylf-liquid-specular-top),
+      inset 0 -1px 0 0 var(--ylf-liquid-specular-bottom),
+      var(--ylf-paper-card-shadow-hover);
     translate: 0 -3px;
   }
 
   .app-discovery-card:hover :deep(.app-explorer-icon) {
     transform: translateY(-5px) rotateX(-10deg) scale(1.08);
     filter: drop-shadow(-2px 5px 2px color-mix(in srgb, var(--app-accent) 28%, rgb(15 23 42 / 14%)));
-  }
-
-  .app-discovery-card:hover .app-discovery-card__cloud {
-    transform: translateX(-0.75rem) translateY(-3px) rotateX(-12deg) scale(1.04);
   }
 }
 
@@ -341,14 +305,12 @@ const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-discovery-card,
-  .app-discovery-card__cloud {
+  .app-discovery-card {
     transition: none;
     animation: none;
   }
 
-  .app-discovery-card:hover :deep(.app-explorer-icon),
-  .app-discovery-card:hover .app-discovery-card__cloud {
+  .app-discovery-card:hover :deep(.app-explorer-icon) {
     transform: none;
     filter: none;
   }

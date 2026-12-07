@@ -6,6 +6,7 @@ import AppDiscoveryToolbar from '~/components/apps/AppDiscoveryToolbar.vue'
 import AppExplorerHero from '~/components/apps/AppExplorerHero.vue'
 import { useAppExplorer } from '~/composables/useAppExplorer'
 import { usePublicApps } from '~/composables/usePublicApps'
+import { seedOfficialAppsCache } from '~/utils/public-apps-client'
 import { resolveFinanceOrigin } from '~/utils/yunle-finance-http'
 
 const gridSection = useTemplateRef<HTMLElement>('gridSection')
@@ -19,11 +20,18 @@ if (apiOrigin) {
   })
 }
 
+const lastClientFetchedAt = useState<number>('explore:official-apps:fetchedAt', () => 0)
+let forceFreshNext = false
+
 const appsAsync = useAsyncData<AppRecord[]>(
   'explore:official-apps',
   async () => {
+    const bypassCache = forceFreshNext
+    forceFreshNext = false
     try {
-      const result = await getOfficialApps()
+      const result = await getOfficialApps({ bypassCache })
+      if (import.meta.client)
+        lastClientFetchedAt.value = Date.now()
       return result.filter(app => app.isPublic)
     }
     catch (err) {
@@ -73,6 +81,7 @@ useSeoMeta({
 })
 
 async function loadApps() {
+  forceFreshNext = true
   await appsAsync.refresh()
 }
 
@@ -87,6 +96,8 @@ function scrollToGrid() {
 let idleHandle: number | undefined
 let fallbackTimer: number | undefined
 
+const EXPLORE_REVALIDATE_TTL_MS = 60_000
+
 onMounted(() => {
   if (!apps.value.length) {
     if (!appsAsync.error.value && appsAsync.status.value !== 'pending')
@@ -94,9 +105,13 @@ onMounted(() => {
     return
   }
 
+  seedOfficialAppsCache(apps.value)
+  if (Date.now() - lastClientFetchedAt.value < EXPLORE_REVALIDATE_TTL_MS)
+    return
+
   // 预渲染数据已在首帧呈现，空闲时静默刷新最新列表而不阻塞首屏与 LCP。
   const runRevalidate = () => {
-    void appsAsync.refresh()
+    void loadApps()
   }
   if (typeof window.requestIdleCallback === 'function')
     idleHandle = window.requestIdleCallback(runRevalidate, { timeout: 4000 })

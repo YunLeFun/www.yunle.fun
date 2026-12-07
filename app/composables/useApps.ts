@@ -1,5 +1,10 @@
 import type { AppRecord, MyWorkshopOverview, WorkshopAccess, WorkshopPublicInfo, WorkshopSurface } from '~/types/app'
 import { matchesAppOwner } from '~/utils/appRoutes'
+import {
+  clearPublicAppsClientCache,
+  getCachedPublicApp,
+  getCachedUserApps,
+} from '~/utils/public-apps-client'
 import { resolveFinanceOrigin } from '~/utils/yunle-finance-http'
 import { usePublicApps } from './usePublicApps'
 
@@ -88,30 +93,37 @@ export function useApps() {
   /**
    * 根据用户名获取该用户的所有公开应用
    */
-  async function getUserApps(ownerLogin: string): Promise<AppRecord[]> {
-    try {
-      const response = useDirect
-        ? await requestFetch<{ ownerLogin: string, items: AppRecord[] }>(
-            `${apiOrigin}/v1/markets/personal/${encodeURIComponent(ownerLogin)}`,
-            { timeout: 5_000, retry: 1 },
-          )
-        : await requestFetch<{ items: AppRecord[] }>('/api/apps-platform/personal', {
-            query: { login: ownerLogin },
-          })
-      return response.items
+  async function getUserApps(ownerLogin: string, options: { bypassCache?: boolean } = {}): Promise<AppRecord[]> {
+    const fetchUserApps = async (): Promise<AppRecord[]> => {
+      try {
+        const response = useDirect
+          ? await requestFetch<{ ownerLogin: string, items: AppRecord[] }>(
+              `${apiOrigin}/v1/markets/personal/${encodeURIComponent(ownerLogin)}`,
+              { timeout: 5_000, retry: 1 },
+            )
+          : await requestFetch<{ items: AppRecord[] }>('/api/apps-platform/personal', {
+              query: { login: ownerLogin },
+            })
+        return response.items
+      }
+      catch (error) {
+        // apps.yunle.fun 无法仅凭 login 解析“尚未发布过应用”的用户，主页按空列表展示。
+        if (errorStatus(error) === 404)
+          return []
+        throw error
+      }
     }
-    catch (error) {
-      // apps.yunle.fun 无法仅凭 login 解析“尚未发布过应用”的用户，主页按空列表展示。
-      if (errorStatus(error) === 404)
-        return []
-      throw error
-    }
+
+    if (import.meta.client)
+      return getCachedUserApps(ownerLogin, fetchUserApps, options)
+
+    return fetchUserApps()
   }
 
   /**
    * 根据 slug 获取公开应用详情（公开详情页 / 榜单用）
    */
-  async function getAppBySlug(slug: string, ownerLogin?: string): Promise<AppRecord | null> {
+  async function getAppBySlug(slug: string, ownerLogin?: string, options: { bypassCache?: boolean } = {}): Promise<AppRecord | null> {
     // 所有者可读取自己的私有应用；其他访客只能读该空间的公开投影。
     if (ownerLogin) {
       if (user.value && [user.value.login, user.value.id].some(login => login?.toLowerCase() === ownerLogin.toLowerCase())) {
@@ -119,25 +131,33 @@ export function useApps() {
         if (mine && matchesAppOwner(mine, ownerLogin))
           return mine
       }
-      const apps = await getUserApps(ownerLogin)
+      const apps = await getUserApps(ownerLogin, options)
       return apps.find(app => app.isPublic && app.slug === slug && matchesAppOwner(app, ownerLogin)) || null
     }
-    try {
-      const response = useDirect
-        ? await requestFetch<{ app: AppRecord }>(
-            `${apiOrigin}/v1/apps/public/${encodeURIComponent(slug)}`,
-            { timeout: 5_000, retry: 1 },
-          )
-        : await requestFetch<{ app: AppRecord }>(
-            `/api/apps-platform/public/${encodeURIComponent(slug)}`,
-          )
-      return response.app
+
+    const fetchPublicApp = async (): Promise<AppRecord | null> => {
+      try {
+        const response = useDirect
+          ? await requestFetch<{ app: AppRecord }>(
+              `${apiOrigin}/v1/apps/public/${encodeURIComponent(slug)}`,
+              { timeout: 5_000, retry: 1 },
+            )
+          : await requestFetch<{ app: AppRecord }>(
+              `/api/apps-platform/public/${encodeURIComponent(slug)}`,
+            )
+        return response.app
+      }
+      catch (error) {
+        if (errorStatus(error) === 404)
+          return null
+        throw error
+      }
     }
-    catch (error) {
-      if (errorStatus(error) === 404)
-        return null
-      throw error
-    }
+
+    if (import.meta.client)
+      return getCachedPublicApp(slug, fetchPublicApp, options)
+
+    return fetchPublicApp()
   }
 
   /**
@@ -218,6 +238,7 @@ export function useApps() {
     }
     if (!useDirect) {
       await requestFetch(`/api/apps-platform/${encodeURIComponent(id)}`, { method: 'DELETE', headers })
+      clearPublicAppsClientCache()
       return
     }
 
@@ -232,6 +253,7 @@ export function useApps() {
       timeout: 10_000,
       retry: 0,
     })
+    clearPublicAppsClientCache()
   }
 
   return {

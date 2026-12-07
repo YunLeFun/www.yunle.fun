@@ -56,7 +56,7 @@ function clearFilters() {
         label="全部"
         :aria-pressed="selectedCategory === 'all'"
         :variant="selectedCategory === 'all' ? 'solid' : 'soft'"
-        :color="selectedCategory === 'all' ? 'primary' : 'neutral'"
+        color="neutral"
         size="sm"
         class="app-discovery-toolbar__chip"
         @click="selectCategory('all')"
@@ -69,17 +69,16 @@ function clearFilters() {
         :icon="category.icon"
         :aria-pressed="selectedCategory === category.id"
         :variant="selectedCategory === category.id ? 'solid' : 'soft'"
-        :color="selectedCategory === category.id ? 'primary' : 'neutral'"
+        color="neutral"
         size="sm"
         class="app-discovery-toolbar__chip"
         @click="selectCategory(category.id)"
       />
     </div>
 
-    <div class="app-discovery-toolbar__status">
+    <div v-if="hasActiveFilter" class="app-discovery-toolbar__status">
       <span aria-live="polite">找到 {{ resultCount }} 个应用</span>
       <AppButton
-        v-if="hasActiveFilter"
         label="清除筛选"
         icon="i-lucide-x"
         color="neutral"
@@ -94,14 +93,11 @@ function clearFilters() {
 <style scoped>
 .app-discovery-toolbar {
   display: grid;
-  gap: 1rem;
-  padding: 1rem;
-  border: 1px solid color-mix(in srgb, var(--ui-border) 75%, transparent);
-  border-radius: var(--ylf-radius-lg);
-  background: var(--ylf-glass-bg);
-  box-shadow: var(--ylf-paper-card-shadow);
-  backdrop-filter: var(--ylf-glass-blur);
-  -webkit-backdrop-filter: var(--ylf-glass-blur);
+  gap: 0.875rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .app-discovery-toolbar__search {
@@ -112,6 +108,22 @@ function clearFilters() {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.app-discovery-toolbar__chip[aria-pressed='true'] {
+  background: #0a0a0a;
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 24%),
+    0 4px 12px -6px rgb(0 0 0 / 32%);
+}
+
+.dark .app-discovery-toolbar__chip[aria-pressed='true'] {
+  background: #e5e5e5;
+  color: #0a0a0a;
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 92%),
+    0 4px 14px -6px rgb(0 0 0 / 65%);
 }
 
 @media (max-width: 639px) {
@@ -162,10 +174,14 @@ function clearFilters() {
   .app-discovery-toolbar {
     position: sticky;
     z-index: 10;
-    top: 4.75rem;
+    top: 4rem;
     grid-template-columns: minmax(17rem, 0.9fr) minmax(0, 1.6fr);
     align-items: center;
-    padding: 1.25rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--ui-border) 60%, transparent);
+    background: color-mix(in srgb, var(--ui-bg) 88%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
   }
 
   .app-discovery-toolbar__status {

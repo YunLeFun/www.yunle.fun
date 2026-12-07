@@ -3,6 +3,7 @@ import type { AppRecord } from '../app/types/app'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useApps } from '../app/composables/useApps'
+import { clearPublicAppsClientCache } from '../app/utils/public-apps-client'
 
 const { requestFetch, currentUser } = vi.hoisted(() => ({ requestFetch: vi.fn(), currentUser: { value: null as { id: string, login: string } | null } }))
 mockNuxtImport('useYunleAuthClient', () => () => ({
@@ -27,6 +28,7 @@ function app(ownerLogin: string, isPublic = true): AppRecord {
 
 describe('namespaced application lookup and direct api.yunle.fun calls', () => {
   beforeEach(() => {
+    clearPublicAppsClientCache()
     requestFetch.mockReset()
     currentUser.value = null
   })

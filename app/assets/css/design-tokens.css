@@ -88,7 +88,28 @@
 .ylf-theme-light {
   --ylf-social-github: #000000;
   --ylf-social-hover-tint: 8%;
-  --ylf-glass-bg: rgb(255 255 255 / 90%);
+  --ylf-glass-bg: rgb(255 255 255 / 82%);
+  --ylf-liquid-bg: rgb(255 255 255 / 78%);
+  --ylf-liquid-bg-strong: rgb(255 255 255 / 86%);
+  --ylf-liquid-blur: blur(24px) saturate(180%);
+  --ylf-liquid-border: rgb(15 23 42 / 9%);
+  --ylf-liquid-specular-top: rgb(255 255 255 / 92%);
+  --ylf-liquid-specular-side: rgb(255 255 255 / 52%);
+  --ylf-liquid-specular-bottom: rgb(15 23 42 / 6%);
+  --ylf-liquid-sheen: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 52%) 0%,
+    rgb(255 255 255 / 12%) 34%,
+    transparent 60%,
+    rgb(255 255 255 / 20%) 100%
+  );
+  --ylf-liquid-card-sheen: linear-gradient(155deg, rgb(255 255 255 / 45%) 0%, transparent 42%);
+  --ylf-liquid-shadow:
+    inset 0 1px 0 0 var(--ylf-liquid-specular-top), inset 1px 0 0 0 var(--ylf-liquid-specular-side),
+    inset 0 -1px 0 0 var(--ylf-liquid-specular-bottom), 0 14px 36px -14px rgb(15 23 42 / 14%),
+    0 2px 6px -1px rgb(15 23 42 / 6%);
+  --ylf-liquid-card-rim: inset 0 1px 0 0 rgb(255 255 255 / 85%), inset 0 -1px 0 0 rgb(15 23 42 / 4%);
+  --ylf-header-rim: inset 0 -1px 0 0 var(--ylf-liquid-specular-bottom), 0 1px 0 0 var(--ylf-liquid-specular-side);
 }
 
 .dark,
@@ -130,8 +151,29 @@
   --ylf-c-overlay: rgb(0 0 0 / 72%);
   --ylf-c-grid: rgb(255 255 255 / 4%);
   --ylf-c-brand-soft: #11222e;
-  --ylf-glass-bg: rgb(10 10 10 / 84%);
-  --ylf-glass-border: rgb(255 255 255 / 8%);
+  --ylf-glass-bg: rgb(10 10 10 / 82%);
+  --ylf-glass-border: rgb(255 255 255 / 10%);
+  --ylf-liquid-bg: rgb(16 16 16 / 78%);
+  --ylf-liquid-bg-strong: rgb(14 14 14 / 85%);
+  --ylf-liquid-blur: blur(28px) saturate(170%);
+  --ylf-liquid-border: rgb(255 255 255 / 11%);
+  --ylf-liquid-specular-top: rgb(255 255 255 / 18%);
+  --ylf-liquid-specular-side: rgb(255 255 255 / 9%);
+  --ylf-liquid-specular-bottom: rgb(0 0 0 / 55%);
+  --ylf-liquid-sheen: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 8%) 0%,
+    rgb(255 255 255 / 2%) 32%,
+    transparent 58%,
+    rgb(255 255 255 / 3%) 100%
+  );
+  --ylf-liquid-card-sheen: linear-gradient(155deg, rgb(255 255 255 / 4.5%) 0%, transparent 38%);
+  --ylf-liquid-shadow:
+    inset 0 1px 0 0 var(--ylf-liquid-specular-top), inset 1px 0 0 0 var(--ylf-liquid-specular-side),
+    inset 0 -1px 0 0 var(--ylf-liquid-specular-bottom), 0 20px 48px -16px rgb(0 0 0 / 74%),
+    0 2px 8px -2px rgb(0 0 0 / 45%);
+  --ylf-liquid-card-rim: inset 0 1px 0 0 rgb(255 255 255 / 11%), inset 0 -1px 0 0 rgb(0 0 0 / 35%);
+  --ylf-header-rim: inset 0 -1px 0 0 rgb(255 255 255 / 8%);
   --ylf-shadow-sm: 0 2px 10px -2px rgb(0 0 0 / 55%);
   --ylf-shadow: 0 12px 30px -8px rgb(0 0 0 / 60%);
   --ylf-shadow-lg: 0 24px 60px -14px rgb(0 0 0 / 65%);

@@ -57,6 +57,9 @@ const AppHeaderDrawer = defineAsyncComponent(loadDrawer)
 const route = useRoute()
 const mobileOpen = shallowRef(false)
 const drawerRequested = shallowRef(false)
+watch(() => route.fullPath, () => {
+  mobileOpen.value = false
+})
 watch(mobileOpen, (open) => {
   stopDesktopListener?.()
   stopDesktopListener = undefined
@@ -200,6 +203,12 @@ const items = computed(() => [
 </template>
 
 <style scoped>
+.ylf-header:not([data-surface='sky']) {
+  backdrop-filter: var(--ylf-liquid-blur);
+  -webkit-backdrop-filter: var(--ylf-liquid-blur);
+  box-shadow: var(--ylf-header-rim);
+}
+
 .ylf-header[data-ready] {
   transition:
     background-color var(--ylf-duration-normal) var(--ylf-ease-standard),

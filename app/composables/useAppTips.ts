@@ -36,25 +36,74 @@ export interface LeaderboardItem {
   tipCount: number
 }
 
+const TIPS_CACHE_TTL_MS = 30_000
+const TIPS_CACHE_MAX_ENTRIES = 128
+
+const appSupportCache = new Map<string, { value: AppSupport, expiresAt: number }>()
+const appSupportInflight = new Map<string, Promise<AppSupport | null>>()
+const leaderboardCache = new Map<number, { value: LeaderboardItem[], expiresAt: number }>()
+const leaderboardInflight = new Map<number, Promise<LeaderboardItem[]>>()
+
+export function clearAppTipsClientCache(): void {
+  appSupportCache.clear()
+  appSupportInflight.clear()
+  leaderboardCache.clear()
+  leaderboardInflight.clear()
+}
+
+function setBoundedSupportCache(key: string, value: AppSupport): void {
+  if (appSupportCache.size >= TIPS_CACHE_MAX_ENTRIES && !appSupportCache.has(key)) {
+    const oldestKey = appSupportCache.keys().next().value
+    if (oldestKey !== undefined)
+      appSupportCache.delete(oldestKey)
+  }
+  appSupportCache.set(key, { value, expiresAt: Date.now() + TIPS_CACHE_TTL_MS })
+}
+
 export function useAppTips() {
   const callRest = useYunleRest()
   const { user } = useTcbAuth()
   const coin = useCoin()
 
   /** 读取某应用支持详情（公开；登录时带「我是否支持过」） */
-  async function getAppSupport(appId: string): Promise<AppSupport | null> {
-    if (import.meta.server)
+  async function getAppSupport(appId: string, options: { bypassCache?: boolean } = {}): Promise<AppSupport | null> {
+    if (import.meta.server || !appId)
       return null
-    try {
-      return await callRest<AppSupport | null>(
-        `/v1/billing/tips/apps/${encodeURIComponent(appId)}`,
-        { method: 'GET', requiresAuth: false },
-      )
+
+    const cacheKey = `${user.value?.id || 'anon'}:${appId}`
+    if (!options.bypassCache) {
+      const hit = appSupportCache.get(cacheKey)
+      if (hit) {
+        if (Date.now() < hit.expiresAt)
+          return hit.value
+        appSupportCache.delete(cacheKey)
+      }
+      const existing = appSupportInflight.get(cacheKey)
+      if (existing)
+        return existing
     }
-    catch (err) {
-      console.warn('[useAppTips] getAppSupport failed:', err)
-      return null
-    }
+
+    const promise = (async () => {
+      try {
+        const result = await callRest<AppSupport | null>(
+          `/v1/billing/tips/apps/${encodeURIComponent(appId)}`,
+          { method: 'GET', requiresAuth: false },
+        )
+        if (result)
+          setBoundedSupportCache(cacheKey, result)
+        return result
+      }
+      catch (err) {
+        console.warn('[useAppTips] getAppSupport failed:', err)
+        return null
+      }
+    })().finally(() => {
+      if (appSupportInflight.get(cacheKey) === promise)
+        appSupportInflight.delete(cacheKey)
+    })
+
+    appSupportInflight.set(cacheKey, promise)
+    return promise
   }
 
   /** 投币（需登录）。失败抛错（余额不足 / 已达上限 / 给自己投币等）。 */
@@ -65,25 +114,53 @@ export function useAppTips() {
       '/v1/billing/tips',
       { method: 'POST', body: { appId }, requiresAuth: true },
     )
-    await coin.refresh()
+    const suffix = `:${appId}`
+    for (const key of appSupportCache.keys()) {
+      if (key.endsWith(suffix))
+        appSupportCache.delete(key)
+    }
+    leaderboardCache.clear()
+    await coin.refresh({ force: true })
     return result
   }
 
   /** 应用支持榜（公开，按热度倒序） */
-  async function getLeaderboard(limit = 20): Promise<LeaderboardItem[]> {
+  async function getLeaderboard(limit = 20, options: { bypassCache?: boolean } = {}): Promise<LeaderboardItem[]> {
     if (import.meta.server)
       return []
-    try {
-      const result = await callRest<{ items: LeaderboardItem[] }>(
-        '/v1/billing/tips/leaderboard',
-        { method: 'GET', query: { limit }, requiresAuth: false },
-      )
-      return result.items
+
+    if (!options.bypassCache) {
+      const hit = leaderboardCache.get(limit)
+      if (hit) {
+        if (Date.now() < hit.expiresAt)
+          return hit.value
+        leaderboardCache.delete(limit)
+      }
+      const existing = leaderboardInflight.get(limit)
+      if (existing)
+        return existing
     }
-    catch (err) {
-      console.warn('[useAppTips] getLeaderboard failed:', err)
-      return []
-    }
+
+    const promise = (async () => {
+      try {
+        const result = await callRest<{ items: LeaderboardItem[] }>(
+          '/v1/billing/tips/leaderboard',
+          { method: 'GET', query: { limit }, requiresAuth: false },
+        )
+        leaderboardCache.set(limit, { value: result.items, expiresAt: Date.now() + TIPS_CACHE_TTL_MS })
+        return result.items
+      }
+      catch (err) {
+        console.warn('[useAppTips] getLeaderboard failed:', err)
+        return []
+      }
+    })().finally(() => {
+      if (leaderboardInflight.get(limit) === promise)
+        leaderboardInflight.delete(limit)
+    })
+
+    leaderboardInflight.set(limit, promise)
+    return promise
   }
 
   return { getAppSupport, tip, getLeaderboard }

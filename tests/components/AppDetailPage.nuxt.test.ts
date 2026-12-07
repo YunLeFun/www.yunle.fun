@@ -216,4 +216,14 @@ describe('appDetailPage', () => {
     expect(wrapper.text()).toContain('这是你的应用')
     expect(wrapper.find('[data-testid="follow-creator"]').exists()).toBe(false)
   })
+
+  it('skips duplicate getAppBySlug requests when SSR already hydrated the app', async () => {
+    h.ssrApp.value = aiSfcApp
+
+    const wrapper = await mountDetailPage()
+    await flushPromises()
+
+    expect(h.getAppBySlug).not.toHaveBeenCalled()
+    expect(wrapper.get('h1').text()).toBe('AI 春联')
+  })
 })

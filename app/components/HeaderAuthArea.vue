@@ -1,8 +1,10 @@
 <script setup lang="ts">
 withDefaults(defineProps<{
   guestPresentation?: 'responsive' | 'labeled'
+  guestLayout?: 'row' | 'grid'
 }>(), {
   guestPresentation: 'responsive',
+  guestLayout: 'row',
 })
 
 const user = useState<{ id?: string } | null>('auth_user', () => null)
@@ -108,5 +110,5 @@ watch(
 
   <HeaderAuthSkeleton v-else-if="!isMounted || isPreparing || serverSessionPending" />
 
-  <AuthActionButtons v-else :presentation="guestPresentation" />
+  <AuthActionButtons v-else :presentation="guestPresentation" :layout="guestLayout" />
 </template>

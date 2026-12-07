@@ -16,17 +16,38 @@ describe('auth action buttons', () => {
     expect(mobileSignup.classes()).toContain('lg:hidden')
   })
 
-  it('shows explicit action labels in wide mobile navigation surfaces', async () => {
+  it('shows explicit action labels without rendering hidden icon buttons alongside them', async () => {
     const wrapper = await mountSuspended(AuthActionButtons, {
       props: { presentation: 'labeled' },
     })
 
     const labeledLogin = wrapper.find('a[href="/login"]:not([aria-label])')
     const labeledSignup = wrapper.find('a[href="/signup"]:not([aria-label])')
+    const iconLogin = wrapper.find('a[href="/login"][aria-label="登录"]')
+    const iconSignup = wrapper.find('a[href="/signup"][aria-label="注册"]')
 
     expect(labeledLogin.text()).toBe('登录')
     expect(labeledSignup.text()).toContain('注册')
-    expect(wrapper.find('a[href="/login"][aria-label="登录"]').classes()).toContain('hidden')
-    expect(wrapper.find('a[href="/signup"][aria-label="注册"]').classes()).toContain('hidden')
+    expect(iconLogin.classes()).toContain('hidden')
+    expect(iconLogin.classes()).not.toContain('inline-flex')
+    expect(iconSignup.classes()).toContain('hidden')
+    expect(iconSignup.classes()).not.toContain('inline-flex')
+  })
+
+  it('supports a 2-column full-width grid layout in labeled mode', async () => {
+    const wrapper = await mountSuspended(AuthActionButtons, {
+      props: { presentation: 'labeled', layout: 'grid' },
+    })
+
+    const login = wrapper.find('a[href="/login"]:not([aria-label])')
+    const signup = wrapper.find('a[href="/signup"]:not([aria-label])')
+
+    expect(wrapper.classes()).toContain('grid-cols-2')
+    expect(login.classes()).toContain('w-full')
+    expect(login.classes()).toContain('h-11')
+    expect(login.classes()).toContain('rounded-[12px]')
+    expect(signup.classes()).toContain('w-full')
+    expect(signup.classes()).toContain('h-11')
+    expect(signup.classes()).toContain('rounded-[12px]')
   })
 })
