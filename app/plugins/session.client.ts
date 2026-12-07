@@ -24,8 +24,13 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     nuxtApp.hook('app:mounted', async () => {
       const restored = await bootstrapPromise
       if (restored) {
-        if (pathname === '/wallet' || pathname === '/wallet/')
-          void import('~/composables/useWalletData').then(m => m.prefetchWalletOnSession())
+        if (pathname === '/wallet' || pathname === '/wallet/') {
+          const asset = new URLSearchParams(window.location.search).get('asset') === 'ai-points'
+            ? 'ai-points'
+            : 'coin'
+          if (asset === 'coin')
+            void import('~/composables/useWalletData').then(m => m.prefetchWalletOnSession(asset))
+        }
 
         const [{ useTcbAuthSession }, { useAccountAccess }] = await Promise.all([
           import('~/composables/auth/useAuthSession'),

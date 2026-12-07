@@ -21,7 +21,7 @@ const route = useRoute()
 const editProfileRequested = computed(() => route.query.edit === 'profile')
 
 useSeoMeta({
-  title: computed(() => editProfileRequested.value ? '编辑资料 - YunLeFun' : '设置 - YunLeFun'),
+  title: computed(() => editProfileRequested.value ? '编辑资料' : '设置'),
   description: '管理您的账户设置',
 })
 

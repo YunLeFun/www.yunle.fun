@@ -52,7 +52,6 @@ describe('useUserProfile direct fetch, client cache, and write-through', () => {
     clearPublicProfileClientCache()
     const pub = useRuntimeConfig().public
     pub.financeOrigin = 'https://api.yunle.fun'
-    pub.publicProfileBackend = 'shanghai'
     user.value = { id: 'u-1' }
     useState<{ id: string } | null>('auth_user').value = { id: 'u-1' }
     h.getSession.mockReset()
@@ -66,17 +65,16 @@ describe('useUserProfile direct fetch, client cache, and write-through', () => {
     vi.restoreAllMocks()
   })
 
-  it('reads directly via anonymous POST /account-api in shanghai mode without calling getSession', async () => {
+  it('reads directly via zero-preflight GET /v1/account/profiles without calling getSession', async () => {
     const harness = await mountSuspended(Harness)
     const alice = makeProfile()
     h.rawFetch.mockResolvedValueOnce({ ok: true, status: 200, _data: alice })
 
     await expect(profileFlow.getProfile({ userId: 'u-1' })).resolves.toEqual(alice)
     expect(h.getSession).not.toHaveBeenCalled()
-    expect(h.rawFetch).toHaveBeenCalledWith('https://api.yunle.fun/account-api', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: { action: 'getProfile', userId: 'u-1' },
+    expect(h.rawFetch).toHaveBeenCalledWith('https://api.yunle.fun/v1/account/profiles', {
+      query: { userId: 'u-1' },
+      redirect: 'error',
       retry: 0,
       timeout: 5_000,
       ignoreResponseError: true,
@@ -85,24 +83,6 @@ describe('useUserProfile direct fetch, client cache, and write-through', () => {
     // Dual-indexed by login: subsequent lookup by login hits memory cache with 0 network calls
     await expect(profileFlow.getProfile({ login: 'ALICE' })).resolves.toEqual(alice)
     expect(h.rawFetch).toHaveBeenCalledTimes(1)
-    harness.unmount()
-  })
-
-  it('reads directly via zero-preflight GET /v1/account/profiles in guangzhou mode', async () => {
-    useRuntimeConfig().public.publicProfileBackend = 'guangzhou'
-    const harness = await mountSuspended(Harness)
-    const alice = makeProfile()
-    h.rawFetch.mockResolvedValueOnce({ ok: true, status: 200, _data: alice })
-
-    await expect(profileFlow.getProfile({ login: 'alice' })).resolves.toEqual(alice)
-    expect(h.getSession).not.toHaveBeenCalled()
-    expect(h.rawFetch).toHaveBeenCalledWith('https://api.yunle.fun/v1/account/profiles', {
-      query: { login: 'alice' },
-      redirect: 'error',
-      retry: 0,
-      timeout: 5_000,
-      ignoreResponseError: true,
-    })
     harness.unmount()
   })
 
@@ -151,7 +131,7 @@ describe('useUserProfile direct fetch, client cache, and write-through', () => {
     expect(h.rawFetch).toHaveBeenCalledTimes(2)
 
     // Old login no longer hits stale v1 cache
-    h.rawFetch.mockResolvedValueOnce({ ok: true, status: 200, _data: null })
+    h.rawFetch.mockResolvedValueOnce({ ok: true, status: 404 })
     await expect(profileFlow.getProfile({ login: 'alice' })).resolves.toBeNull()
     expect(h.rawFetch).toHaveBeenCalledTimes(3)
 
@@ -182,7 +162,6 @@ describe('useUserProfile direct fetch, client cache, and write-through', () => {
     await expect(profileFlow.getProfile({ userId: 'alice' })).resolves.toEqual(uidOwner)
     await expect(getCachedPublicProfileDirect({ identifier: 'alice' }, {
       apiOrigin: 'https://api.yunle.fun',
-      backend: 'shanghai',
       fetchRaw: h.rawFetch,
     })).resolves.toEqual(loginOwner)
     expect(h.rawFetch).toHaveBeenCalledTimes(2)
@@ -192,7 +171,7 @@ describe('useUserProfile direct fetch, client cache, and write-through', () => {
   it('never caches 404 or upstream failures', async () => {
     const harness = await mountSuspended(Harness)
     h.rawFetch
-      .mockResolvedValueOnce({ ok: true, status: 200, _data: null })
+      .mockResolvedValueOnce({ ok: true, status: 404 })
       .mockRejectedValueOnce(new Error('network error'))
       .mockResolvedValueOnce({ ok: true, status: 200, _data: makeProfile() })
 

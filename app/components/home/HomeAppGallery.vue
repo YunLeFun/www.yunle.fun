@@ -447,13 +447,26 @@ function pickRandomApp() {
   }
 
   .home-app-gallery__apps {
-    grid-auto-columns: min(72vw, 16rem);
+    grid-auto-columns: min(76vw, 17rem);
     grid-template-rows: minmax(14rem, auto);
   }
 
+  .home-app-gallery__footer {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding-top: 0.65rem;
+  }
+
+  .home-app-gallery__progress {
+    order: -1;
+    display: block;
+    width: 100%;
+    height: 0.2rem;
+  }
+
   .home-app-gallery__footer p {
-    max-width: 11rem;
-    font-size: 0.7rem;
+    max-width: 11.5rem;
+    font-size: 0.75rem;
   }
 
   .home-app-gallery__controls .home-app-gallery__shuffle span {

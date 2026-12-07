@@ -205,8 +205,8 @@ const faqItems = ref([
   position: relative;
   padding-top: 1.75rem;
   border: 1px solid var(--download-edge);
-  border-radius: 1.5rem;
-  box-shadow: 0 12px 40px -28px var(--download-glow);
+  border-radius: var(--ylf-radius-lg);
+  box-shadow: var(--ylf-paper-card-shadow);
   --tw-ring-color: transparent;
   transition:
     transform 240ms ease,
@@ -227,6 +227,11 @@ const faqItems = ref([
 .download-platform--available {
   border-color: color-mix(in srgb, var(--ui-primary) 40%, var(--download-edge));
   background: linear-gradient(145deg, color-mix(in srgb, var(--ui-primary) 5%, var(--ylf-surface)), var(--ylf-surface));
+}
+
+.dark .download-platform--available {
+  border-color: color-mix(in srgb, var(--ui-primary) 28%, var(--ui-border));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--ui-primary) 4%, var(--ylf-surface)), var(--ylf-surface));
 }
 
 .download-platform--available::after {

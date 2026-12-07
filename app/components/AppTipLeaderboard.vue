@@ -3,12 +3,23 @@
  * 应用支持榜：按累计投币热度倒序展示。
  */
 import type { LeaderboardItem } from '~/composables/useAppTips'
+import type { AppRecord } from '~/types/app'
+import { usePublicApps } from '~/composables/usePublicApps'
 import { getAppDetailPath } from '~/utils/appRoutes'
+import { resolveFinanceOrigin } from '~/utils/yunle-finance-http'
 
-const props = withDefaults(defineProps<{ limit?: number }>(), { limit: 10 })
+const props = withDefaults(defineProps<{
+  limit?: number
+  apps?: AppRecord[]
+}>(), {
+  limit: 10,
+  apps: undefined,
+})
 
-const { getLeaderboard } = useAppTips()
-const { getAppBySlug } = useApps()
+const config = useRuntimeConfig()
+const requestFetch = useRequestFetch()
+const apiOrigin = resolveFinanceOrigin(config.public.financeOrigin).replace(/\/+$/, '')
+const { getOfficialApps } = usePublicApps()
 
 interface Row extends LeaderboardItem {
   name: string
@@ -20,15 +31,67 @@ const loading = ref(true)
 const sectionRef = useTemplateRef<HTMLElement>('sectionRef')
 let loaded = false
 
+function buildStableCatalogIndex(catalog: readonly AppRecord[]): Map<string, AppRecord> {
+  const stable = new Map<string, AppRecord>()
+  for (const app of catalog) {
+    if (app._id)
+      stable.set(app._id, app)
+    if (app.marketShortName) {
+      stable.set(app.marketShortName, app)
+      stable.set(app.marketShortName.toLowerCase(), app)
+    }
+  }
+  return stable
+}
+
+function resolveFromCatalog(stable: Map<string, AppRecord>, appId: string): AppRecord | undefined {
+  return stable.get(appId) ?? stable.get(appId.toLowerCase())
+}
+
+async function fetchPublicAppFallback(appId: string): Promise<AppRecord | null> {
+  if (!apiOrigin)
+    return null
+  try {
+    const res = await requestFetch<{ app?: AppRecord }>(
+      `${apiOrigin}/v1/apps/public/${encodeURIComponent(appId)}`,
+      { timeout: 5_000, retry: 0 },
+    )
+    return res?.app ?? null
+  }
+  catch {
+    return null
+  }
+}
+
 async function loadLeaderboard() {
   if (loaded)
     return
   loaded = true
   try {
-    const board = await getLeaderboard(props.limit)
+    if (!apiOrigin)
+      return
+    const result = await requestFetch<{ items?: LeaderboardItem[] }>(
+      `${apiOrigin}/v1/billing/tips/leaderboard`,
+      { query: { limit: props.limit }, timeout: 5_000, retry: 0 },
+    ).catch(() => null)
+    const board = Array.isArray(result?.items) ? result.items : []
+    if (!board.length) {
+      rows.value = []
+      return
+    }
+    const catalog = props.apps?.length
+      ? props.apps
+      : await getOfficialApps().catch(() => [] as AppRecord[])
+    const catalogIndex = buildStableCatalogIndex(catalog)
+
     rows.value = await Promise.all(board.map(async (it): Promise<Row> => {
-      const app = await getAppBySlug(it.appId).catch(() => null)
-      return { ...it, name: app?.name || it.appId, to: getAppDetailPath(app || { slug: it.appId }) }
+      const app = resolveFromCatalog(catalogIndex, it.appId)
+        ?? await fetchPublicAppFallback(it.appId)
+      return {
+        ...it,
+        name: app?.name || it.appId,
+        to: getAppDetailPath(app || { slug: it.appId }),
+      }
     }))
   }
   finally {

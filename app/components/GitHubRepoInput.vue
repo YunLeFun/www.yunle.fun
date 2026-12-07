@@ -3,8 +3,7 @@
  * GitHub 仓库输入框（无 token 依赖）
  *
  * 设计取向见 docs/server-responsibilities.md：`githubRepo` 仅作展示性链接，
- * 不需要 GitHub 实时数据，因此不依赖任何 OAuth access token（CloudBase 也不会
- * 持久回传该 token）。这里只做三件事：
+ * 不需要 GitHub 实时数据，因此不依赖任何 OAuth access token。这里只做三件事：
  * 1. 手动输入 `owner/repo`（始终可用）
  * 2. 粘贴各种 GitHub URL 时自动归一化为 `owner/repo`
  * 3. 用**匿名** GitHub API 校验公开仓库是否存在（60 req/h/IP，单用户表单足够）

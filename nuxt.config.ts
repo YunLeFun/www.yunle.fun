@@ -44,7 +44,7 @@ export default defineNuxtConfig({
     // Markdown 渲染（替代 @nuxt/content，见 docs/nuxt-content-removal.md）
     '@nuxtjs/mdc',
     '@vueuse/nuxt',
-    // 双层会话迁移：用 nuxt-auth-utils 封 sealed httpOnly cookie 作持久会话（见 docs/cookie-session-migration.md）
+    // 持久会话：用 nuxt-auth-utils 封 sealed httpOnly cookie 保存 OIDC 会话令牌
     'nuxt-auth-utils',
     // '@nuxtjs/i18n', // 暂时禁用国际化，未来重新启用
   ],
@@ -98,9 +98,6 @@ export default defineNuxtConfig({
   runtimeConfig: {
     cookWebHandoffToken: '',
     publicContentApiUrl: process.env.NUXT_PUBLIC_CONTENT_API_URL || 'https://admin.yunle.fun/api/public-content',
-    // 已在 Wave 4 默认切流至广州公开资料只读接口 `/v1/account/profiles`；仅显式配置旧环境变量时保留回归开关。
-    publicProfileBackend: process.env.NUXT_PUBLIC_PROFILE_BACKEND || 'guangzhou',
-    accountApiHttpUrl: process.env.NUXT_ACCOUNT_API_HTTP_URL || '',
     // apps.yunle.fun 的受控目录 API；官网不再直读已设为 ADMINONLY 的应用/工坊集合。
     appsPlatformApiUrl: process.env.NUXT_APPS_PLATFORM_API_URL || DEFAULT_APPS_PLATFORM_API_URL,
     // 领取页服务端只用它把可信来源 IP 签成短时匿名凭证；必须与 account-api 配置一致。
@@ -108,8 +105,7 @@ export default defineNuxtConfig({
     // Nuxt 4.6+ / nuxt-auth-utils 0.6+ 使用 runtimeConfig.appSecret（NUXT_APP_SECRET）派生会话密钥；
     // 兼容沿用 NUXT_SESSION_PASSWORD 作为构建期回退，运行时仍以 NUXT_APP_SECRET 覆盖优先。
     appSecret: process.env.NUXT_APP_SECRET || process.env.NUXT_SESSION_PASSWORD || '',
-    // nuxt-auth-utils sealed httpOnly cookie 会话（见 docs/cookie-session-migration.md · Phase 5）。
-    // 以下显式收口 cookie flags。
+    // nuxt-auth-utils sealed httpOnly cookie 会话，显式收口 cookie flags。
     session: {
       name: 'ylf_session',
       maxAge: 60 * 60 * 24 * 30, // 30 天持久会话（cookie 过期即需重新登录）
@@ -127,16 +123,12 @@ export default defineNuxtConfig({
       authOrigin: process.env.NUXT_PUBLIC_AUTH_ORIGIN || 'https://auth.yunle.fun',
       authClientId: process.env.NUXT_PUBLIC_AUTH_CLIENT_ID || 'www-web',
       financeOrigin: process.env.NUXT_PUBLIC_FINANCE_ORIGIN || 'https://api.yunle.fun',
-      publicProfileBackend: process.env.NUXT_PUBLIC_PUBLIC_PROFILE_BACKEND || process.env.NUXT_PUBLIC_PROFILE_BACKEND || 'guangzhou',
       githubClientId: process.env.NUXT_PUBLIC_GITHUB_CLIENT_ID || '',
       cloudbaseEnvId: CLOUDBASE_ENV_ID,
       cloudbaseStoragePublicOrigin: process.env.NUXT_PUBLIC_CLOUDBASE_STORAGE_PUBLIC_ORIGIN
         || DEFAULT_CLOUDBASE_STORAGE_PUBLIC_ORIGIN,
-      cloudbaseRegion: process.env.NUXT_PUBLIC_CLOUDBASE_REGION || 'ap-shanghai',
-      cloudbaseAccessKey: process.env.NUXT_PUBLIC_CLOUDBASE_ACCESS_KEY || '',
-      // 双层会话总开关：默认 true，将刷新令牌封进 httpOnly cookie（SSR/重刷恢复会话）。
+      // Cookie 会话总开关：默认 true，将刷新令牌封进 httpOnly cookie（SSR/重刷恢复会话）。
       cookieSession: COOKIE_SESSION_ENABLED,
-      cookieSessionMemory: process.env.NUXT_PUBLIC_COOKIE_SESSION_MEMORY === 'true',
       enableWechatCheckoutRouting: process.env.NUXT_PUBLIC_ENABLE_WECHAT_CHECKOUT_ROUTING === 'true',
       enableH5Pay: process.env.NUXT_PUBLIC_ENABLE_H5_PAY === 'true',
     },
@@ -200,7 +192,7 @@ export default defineNuxtConfig({
     '/explore': { prerender: true },
     '/download': { prerender: true },
     // 固定账号 / 数据页：预渲染 client-only 壳，确保 EdgeOne 输出客户端入口脚本。
-    // CloudBase 登录态只在客户端恢复；静态壳不包含用户数据，可以安全复用。
+    // OIDC 登录态只在客户端恢复；静态壳不包含用户数据，可以安全复用。
     ...EDGEONE_ACCOUNT_CLIENT_SHELL_RULES,
     // 钱包页预渲染完整静态壳（不含用户数据），首帧零等待呈现页头与骨架，会话在挂载后恢复。
     '/wallet': { prerender: true },

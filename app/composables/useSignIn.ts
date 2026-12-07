@@ -3,6 +3,7 @@ import { FinanceHttpError } from '~/utils/yunle-finance-http'
 
 const CST_OFFSET_MS = 8 * 60 * 60 * 1000
 const SIGNIN_DATE_STORAGE_PREFIX = 'ylf:signin:date:'
+const SIGNIN_FRESH_TTL_MS = 30_000
 
 function todayCstDateKey(): string {
   return new Date(Date.now() + CST_OFFSET_MS).toISOString().slice(0, 10)
@@ -112,17 +113,25 @@ export function useSignIn() {
   const historyLoading = ref(false)
   const restrictedFor = useState<string | null>('signin_restricted_uid', () => null)
   const stateUserId = useState<string | null>('signin_state_uid', () => null)
+  const statusLoadedAt = useState<number>('signin_status_loaded_at', () => 0)
+  const historyLoadedAt = useState<number>('signin_history_loaded_at', () => 0)
   const restricted = computed(() => !!user.value?.id && restrictedFor.value === user.value.id)
 
-  watch(() => user.value?.id ?? null, (uid) => {
-    if (stateUserId.value === uid)
-      return
+  function resetSignInState(uid: string | null) {
     stateUserId.value = uid
     status.value = null
     history.value = []
     historyVersion.value = 0
     restrictedFor.value = null
     autoClaimedFor.value = null
+    statusLoadedAt.value = 0
+    historyLoadedAt.value = 0
+  }
+
+  watch(() => user.value?.id ?? null, (uid) => {
+    if (stateUserId.value === uid)
+      return
+    resetSignInState(uid)
   }, { immediate: true, flush: 'sync' })
 
   function acceptRestriction(value: unknown, uid: string) {
@@ -131,6 +140,8 @@ export function useSignIn() {
     restrictedFor.value = uid
     status.value = null
     history.value = []
+    statusLoadedAt.value = 0
+    historyLoadedAt.value = 0
     return true
   }
 
@@ -143,20 +154,25 @@ export function useSignIn() {
   const milestoneReward = computed(() => status.value?.milestoneReward ?? 10)
 
   /** 拉取今日签到态（只读） */
-  async function fetchStatus(userId?: string): Promise<SignInStatus | null> {
+  async function fetchStatus(userId?: string, options?: { force?: boolean }): Promise<SignInStatus | null> {
     const uid = userId ?? user.value?.id
     if (!uid || import.meta.server || restrictedFor.value === uid) {
       return null
     }
     if (stateUserId.value !== uid) {
-      if (stateUserId.value !== null) {
-        status.value = null
-        history.value = []
-        historyVersion.value = 0
-        restrictedFor.value = null
-        autoClaimedFor.value = null
-      }
-      stateUserId.value = uid
+      if (stateUserId.value !== null)
+        resetSignInState(uid)
+      else
+        stateUserId.value = uid
+    }
+    if (
+      !options?.force
+      && status.value
+      && status.value.dateKey === todayCstDateKey()
+      && statusLoadedAt.value > 0
+      && Date.now() - statusLoadedAt.value < SIGNIN_FRESH_TTL_MS
+    ) {
+      return status.value
     }
     const inflight = nuxtApp._signInStatusInflight as { userId: string, promise: Promise<SignInStatus | null> } | undefined
     if (inflight?.userId === uid)
@@ -175,6 +191,7 @@ export function useSignIn() {
         if (typeof result?.signedToday !== 'boolean')
           throw new Error('签到状态响应无效')
         status.value = result
+        statusLoadedAt.value = Date.now()
         if (result.signedToday && result.dateKey === todayCstDateKey())
           writeSignInDateMemo(uid, result.dateKey)
         return status.value
@@ -204,20 +221,23 @@ export function useSignIn() {
   }
 
   /** 拉取签到历史（近一年，只读），供热力图日历 */
-  async function fetchHistory(userId?: string): Promise<SignInDay[]> {
+  async function fetchHistory(userId?: string, options?: { force?: boolean }): Promise<SignInDay[]> {
     const uid = userId ?? user.value?.id
     if (!uid || import.meta.server || restrictedFor.value === uid) {
       return []
     }
     if (stateUserId.value !== uid) {
-      if (stateUserId.value !== null) {
-        status.value = null
-        history.value = []
-        historyVersion.value = 0
-        restrictedFor.value = null
-        autoClaimedFor.value = null
-      }
-      stateUserId.value = uid
+      if (stateUserId.value !== null)
+        resetSignInState(uid)
+      else
+        stateUserId.value = uid
+    }
+    if (
+      !options?.force
+      && historyLoadedAt.value > 0
+      && Date.now() - historyLoadedAt.value < SIGNIN_FRESH_TTL_MS
+    ) {
+      return history.value
     }
     const inflight = nuxtApp._signInHistoryInflight as { userId: string, promise: Promise<SignInDay[]> } | undefined
     if (inflight?.userId === uid)
@@ -236,6 +256,7 @@ export function useSignIn() {
         if (!Array.isArray(result?.days))
           throw new Error('签到历史响应无效')
         history.value = result.days
+        historyLoadedAt.value = Date.now()
         return history.value
       }
       catch (err) {
@@ -293,9 +314,11 @@ export function useSignIn() {
         weekLen: result.weekLen,
         milestoneReward: result.milestoneReward,
       }
+      statusLoadedAt.value = Date.now()
       if (result.dateKey)
         writeSignInDateMemo(uid, result.dateKey)
       if (!result.alreadySigned) {
+        historyLoadedAt.value = 0
         historyVersion.value += 1
         await coin.refresh({ force: true })
       }

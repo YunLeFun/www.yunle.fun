@@ -7,7 +7,6 @@
  */
 import type { AppRecord } from '~/types/app'
 import type { FollowRelation, UserProfile } from '~/types/social'
-import type { PublicProfileBackend } from '~/utils/public-profile-client'
 import { Button } from '@/components/ui/button'
 import CloudAchievementCollection from '~/components/achievements/CloudAchievementCollection.vue'
 import AppSurfaceList from '~/components/apps/AppSurfaceList.vue'
@@ -26,9 +25,6 @@ const { getRelation } = useFollow()
 const { getUserApps } = useApps()
 
 const apiOrigin = resolveFinanceOrigin(config.public.financeOrigin).replace(/\/+$/, '')
-const backend: PublicProfileBackend = config.public.publicProfileBackend === 'shanghai'
-  ? 'shanghai'
-  : 'guangzhou'
 
 const loginParam = computed(() => String(route.params.login || ''))
 
@@ -54,7 +50,7 @@ const {
       try {
         result = await getCachedPublicProfileDirect(
           { identifier },
-          { apiOrigin, backend, bypassCache, useCache: true },
+          { apiOrigin, bypassCache, useCache: true },
         )
       }
       catch (err) {
@@ -113,7 +109,7 @@ const developerProfileUrl = computed(() => {
 })
 
 useSeoMeta({
-  title: computed(() => (profile.value ? `${displayName.value} - YunLeFun` : '用户 - YunLeFun')),
+  title: computed(() => (profile.value ? displayName.value : '用户')),
   description: computed(() => profile.value?.description || '云乐坊用户主页'),
 })
 
@@ -147,7 +143,7 @@ watch(profile, (nextProfile) => {
   void loadApps(nextProfile?.login ?? null)
 }, { immediate: true })
 
-// 关系接口需要登录态。公开路由刷新时 user 会在 cookie → CloudBase session 恢复完成后置位，
+// 关系接口需要登录态。公开路由刷新时 user 会在 cookie → OIDC session 恢复完成后置位，
 // 监听 user 而不是 onMounted 立即请求，避免 memory-only token 启动窗口内的 403。
 let relationRequestId = 0
 watch([() => profile.value?.userId, () => user.value?.id], async ([targetId, viewerId]) => {

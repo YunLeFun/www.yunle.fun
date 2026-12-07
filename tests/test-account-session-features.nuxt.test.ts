@@ -297,6 +297,8 @@ describe('test-account session feature restrictions', () => {
     useState<unknown>('signin_status').value = null
     useState<unknown[]>('signin_history').value = []
     useState<number>('signin_history_version').value = 0
+    useState<number>('signin_status_loaded_at').value = 0
+    useState<number>('signin_history_loaded_at').value = 0
 
     const calendar = await mountSuspended(SignInCalendar)
     await flushPromises()
@@ -306,6 +308,52 @@ describe('test-account session feature restrictions', () => {
     expect(calendarStatusCalls).toHaveLength(1)
     expect(calendarHistoryCalls).toHaveLength(1)
     calendar.unmount()
+    wrapper.unmount()
+  })
+
+  it('reuses fresh prefetched sign-in status and history on SignInCalendar mount and refreshes on historyVersion bump', async () => {
+    const wrapper = await mountSuspended(Harness)
+    const todayKey = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    h.callFunction.mockImplementation(async ({ url }: { url?: string }) => {
+      if (url?.endsWith('/v1/account/signin/status'))
+        return { result: { ...signed, dateKey: todayKey, alreadySigned: undefined, signedToday: true } }
+      if (url?.endsWith('/v1/account/signin/history'))
+        return { result: { days: [{ dateKey: todayKey, coins: 1, isMember: false, milestone: false }] } }
+      return { result: null }
+    })
+
+    await Promise.all([signIn.fetchStatus(), signIn.fetchHistory()])
+    h.callFunction.mockClear()
+
+    const calendar = await mountSuspended(SignInCalendar)
+    await flushPromises()
+    expect(h.callFunction).not.toHaveBeenCalled()
+
+    useState<number>('signin_history_version').value += 1
+    await flushPromises()
+    const forcedHistoryCalls = h.callFunction.mock.calls.filter(([arg]) => arg.url?.endsWith('/v1/account/signin/history'))
+    expect(forcedHistoryCalls).toHaveLength(1)
+    calendar.unmount()
+    wrapper.unmount()
+  })
+
+  it('expires cached sign-in status across China midnight even within 30s TTL', async () => {
+    const wrapper = await mountSuspended(Harness)
+    const todayKey = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    useState<unknown>('signin_status').value = {
+      ...signed,
+      dateKey: '1999-12-31',
+      signedToday: true,
+    }
+    useState<number>('signin_status_loaded_at').value = Date.now()
+    h.callFunction.mockResolvedValueOnce({
+      result: { ...signed, dateKey: todayKey, signedToday: false },
+    })
+
+    const next = await signIn.fetchStatus()
+    expect(next?.signedToday).toBe(false)
+    expect(next?.dateKey).toBe(todayKey)
+    expect(h.callFunction).toHaveBeenCalledOnce()
     wrapper.unmount()
   })
 

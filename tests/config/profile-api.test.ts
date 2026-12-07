@@ -9,13 +9,16 @@ describe('public profile API configuration', () => {
     vi.unstubAllEnvs()
   })
 
-  it('defaults to guangzhou public profiles and omits legacy /account-api HTTP fallback', async () => {
-    vi.stubEnv('NUXT_PUBLIC_PROFILE_BACKEND', '')
-    vi.stubEnv('NUXT_ACCOUNT_API_HTTP_URL', '')
+  it('defaults to api.yunle.fun financeOrigin and omits retired CloudBase config keys', async () => {
+    vi.stubEnv('NUXT_PUBLIC_FINANCE_ORIGIN', '')
     const config = await loadNuxtConfig({ cwd: rootDir })
 
-    expect(config.runtimeConfig?.publicProfileBackend).toBe('guangzhou')
-    expect(config.runtimeConfig?.public?.publicProfileBackend).toBe('guangzhou')
-    expect(config.runtimeConfig?.accountApiHttpUrl).toBe('')
+    expect(config.runtimeConfig?.public?.financeOrigin).toBe('https://api.yunle.fun')
+    expect(config.runtimeConfig?.publicProfileBackend).toBeUndefined()
+    expect(config.runtimeConfig?.public?.publicProfileBackend).toBeUndefined()
+    expect(config.runtimeConfig?.accountApiHttpUrl).toBeUndefined()
+    expect(config.runtimeConfig?.public?.cloudbaseRegion).toBeUndefined()
+    expect(config.runtimeConfig?.public?.cloudbaseAccessKey).toBeUndefined()
+    expect(config.runtimeConfig?.public?.cookieSessionMemory).toBeUndefined()
   })
 })

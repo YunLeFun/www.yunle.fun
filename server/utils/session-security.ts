@@ -1,5 +1,5 @@
 /**
- * 双层会话端点的安全护栏（见 docs/cookie-session-migration.md · Phase 5）。
+ * Cookie 会话端点的安全护栏。
  *
  * `/api/session/*` 靠 httpOnly cookie 鉴权，天然受 CSRF 威胁。这里提供两道纵深防御，
  * 与 cookie 的 SameSite=Lax 形成双保险：

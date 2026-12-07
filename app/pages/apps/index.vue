@@ -4,7 +4,7 @@ import { isOfficialUser } from '~/config'
 import { resolveAppIconSrc } from '~/config/app-icons'
 
 definePageMeta({ layout: 'default' })
-useSeoMeta({ title: '我的应用 - YunLeFun', description: '管理您发布的应用' })
+useSeoMeta({ title: '我的应用', description: '管理您发布的应用' })
 
 const { user, loading: authLoading } = useTcbAuth()
 const { getMyApps } = useApps()
@@ -53,40 +53,44 @@ function appManagementHref(item: AppRecord) {
 </script>
 
 <template>
-  <AppContainer class="py-10 sm:py-12">
-    <div v-if="authLoading || loading" class="flex justify-center py-20">
-      <Icon name="i-lucide-loader-2" class="text-3xl text-muted animate-spin" />
+  <AppContainer class="py-8 sm:py-10">
+    <!-- 骨架屏 -->
+    <div v-if="authLoading || loading" class="mx-auto max-w-4xl space-y-5" aria-busy="true" aria-label="正在加载我的应用">
+      <div class="ylf-shimmer h-24 rounded-[var(--ylf-radius-xl)]" />
+      <div class="space-y-3">
+        <div v-for="n in 3" :key="n" class="ylf-card flex items-center gap-4 rounded-[var(--ylf-radius-lg)] p-4 sm:p-5">
+          <div class="ylf-shimmer size-11 shrink-0 rounded-[22%]" />
+          <div class="flex-1 space-y-2">
+            <div class="ylf-shimmer h-4 w-36 rounded-full" />
+            <div class="ylf-shimmer h-3 w-3/5 rounded-full" />
+          </div>
+        </div>
+      </div>
     </div>
 
-    <div v-else class="max-w-4xl mx-auto space-y-6">
-      <!-- 页面标题 -->
-      <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 class="text-2xl font-bold">
-            我的应用
-          </h1>
-          <p class="mt-1 text-sm text-muted">
-            管理发布到云乐坊的应用入口和链接信息
-          </p>
-        </div>
-        <AppButton
-          v-if="canCreate"
-          to="https://apps.yunle.fun/workshop/new"
-          label="创建应用"
-          icon="i-lucide-plus"
-          color="primary"
-          class="self-start sm:self-auto"
-        />
-      </div>
+    <div v-else class="mx-auto max-w-4xl space-y-5">
+      <SubpageHero title="我的应用" description="管理发布到云乐坊的应用入口与链接">
+        <template v-if="canCreate" #trailing>
+          <AppButton
+            to="https://apps.yunle.fun/workshop/new"
+            label="创建应用"
+            icon="i-lucide-plus"
+            size="lg"
+            class="ylf-glass-btn rounded-full"
+          />
+        </template>
+      </SubpageHero>
 
       <!-- 空状态 -->
-      <div v-if="apps.length === 0" class="ylf-empty-state rounded-lg px-4 py-16 text-center">
-        <Icon name="i-lucide-package" class="text-5xl text-muted mb-4" />
+      <div v-if="apps.length === 0" class="ylf-empty-state ylf-rise rounded-[var(--ylf-radius-lg)] px-4 py-16 text-center" style="--i: 1">
+        <span class="ylf-empty-cloud ylf-bob size-14!" aria-hidden="true">
+          <Icon name="i-lucide-package" class="size-7" />
+        </span>
         <template v-if="canCreate">
-          <p class="text-lg text-muted mb-2">
+          <p class="mb-2 text-lg font-medium text-highlighted">
             还没有发布任何应用
           </p>
-          <p class="text-sm text-muted mb-6">
+          <p class="mb-6 text-sm text-muted">
             创建你的第一个应用，像管理 GitHub 仓库一样管理它们
           </p>
           <AppButton
@@ -94,15 +98,15 @@ function appManagementHref(item: AppRecord) {
             label="创建第一个应用"
             icon="i-lucide-plus"
             color="primary"
-            variant="subtle"
+            variant="soft"
           />
         </template>
         <template v-else>
-          <p class="text-lg text-muted mb-2">
+          <p class="mb-2 text-lg font-medium text-highlighted">
             开发者发布功能即将开放
           </p>
           <p class="text-sm text-muted">
-            目前仅上架官方开发的应用，自助发布敬请期待 🚧
+            目前仅上架官方开发的应用，自助发布敬请期待
           </p>
         </template>
       </div>
@@ -110,58 +114,94 @@ function appManagementHref(item: AppRecord) {
       <!-- 应用列表 -->
       <div v-else class="space-y-3">
         <NuxtLink
-          v-for="item in apps"
+          v-for="(item, index) in apps"
           :key="item._id"
           :to="appManagementHref(item)"
-          class="block rounded-lg"
+          class="ylf-card ylf-rise my-app-row group flex items-start gap-4 rounded-[var(--ylf-radius-lg)] p-4 sm:p-5"
+          :style="{ '--i': 1 + Math.min(index, 8) * 0.5 }"
         >
-          <div class="ylf-interactive-card group flex items-start gap-4 rounded-lg p-4">
-            <!-- 图标 -->
-            <div class="ylf-icon-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-md">
-              <img
-                v-if="resolveAppIconSrc(item)"
-                :src="resolveAppIconSrc(item)"
-                :alt="item.name"
-                class="h-8 w-8 rounded"
-              >
-              <span v-else-if="item.emoji" class="text-2xl leading-none">{{ item.emoji }}</span>
-              <Icon v-else name="i-lucide-box" class="text-xl text-muted" />
-            </div>
-
-            <!-- 信息 -->
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2 mb-1">
-                <span class="font-semibold text-default group-hover:text-primary transition-colors truncate">
-                  {{ item.name }}
-                </span>
-                <AppBadge
-                  :label="audienceLabel(item)"
-                  :color="item.audience === 'public' || (!item.audience && item.isPublic) ? 'success' : 'neutral'"
-                  variant="subtle"
-                  size="xs"
-                />
-              </div>
-              <p v-if="item.description" class="text-sm text-muted truncate mb-2">
-                {{ item.description }}
-              </p>
-              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-                <span class="font-mono">{{ item.slug }}</span>
-                <span v-if="item.githubRepo" class="flex items-center gap-1">
-                  <Icon name="i-ri-github-fill" class="text-sm" />
-                  {{ item.githubRepo }}
-                </span>
-                <span>更新于 {{ formatDate(item.updatedAt) }}</span>
-              </div>
-            </div>
-
-            <!-- 箭头 -->
-            <Icon
-              name="i-lucide-chevron-right"
-              class="text-lg text-muted group-hover:text-primary transition-colors shrink-0 mt-1"
-            />
+          <div class="ylf-icon-tile flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[22%]">
+            <img
+              v-if="resolveAppIconSrc(item)"
+              :src="resolveAppIconSrc(item)"
+              :alt="item.name"
+              class="size-full object-cover"
+            >
+            <span v-else-if="item.emoji" class="text-2xl leading-none">{{ item.emoji }}</span>
+            <Icon v-else name="i-lucide-box" class="size-5 text-muted" />
           </div>
+
+          <div class="min-w-0 flex-1">
+            <div class="mb-1 flex flex-wrap items-center gap-2">
+              <span class="truncate font-semibold text-highlighted transition-colors group-hover:text-primary">
+                {{ item.name }}
+              </span>
+              <AppBadge
+                :label="audienceLabel(item)"
+                :color="item.audience === 'public' || (!item.audience && item.isPublic) ? 'success' : 'neutral'"
+                variant="subtle"
+                size="xs"
+              />
+            </div>
+            <p v-if="item.description" class="mb-2 truncate text-sm text-muted">
+              {{ item.description }}
+            </p>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-dimmed">
+              <span class="font-mono">{{ item.slug }}</span>
+              <span v-if="item.githubRepo" class="flex items-center gap-1">
+                <Icon name="i-ri-github-fill" class="size-3.5" aria-hidden="true" />
+                {{ item.githubRepo }}
+              </span>
+              <span class="tabular-nums">更新于 {{ formatDate(item.updatedAt) }}</span>
+            </div>
+          </div>
+
+          <Icon
+            name="i-lucide-chevron-right"
+            class="my-app-row__chevron mt-1 size-5 shrink-0 text-dimmed group-hover:text-primary"
+            aria-hidden="true"
+          />
         </NuxtLink>
       </div>
     </div>
   </AppContainer>
 </template>
+
+<style scoped>
+.my-app-row {
+  transition:
+    border-color var(--ylf-duration-fast) var(--ylf-ease-standard),
+    box-shadow var(--ylf-duration-fast) var(--ylf-ease-standard),
+    translate var(--ylf-duration-slow) var(--ylf-ease-spring);
+}
+
+.my-app-row__chevron {
+  transition:
+    color var(--ylf-duration-fast) var(--ylf-ease-standard),
+    translate var(--ylf-duration-slow) var(--ylf-ease-spring);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .my-app-row:hover {
+    border-color: var(--ylf-ring);
+    box-shadow: var(--ylf-paper-card-shadow-hover);
+    translate: 0 -2px;
+  }
+
+  .my-app-row:hover .my-app-row__chevron {
+    translate: 3px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .my-app-row,
+  .my-app-row__chevron {
+    transition: none;
+  }
+
+  .my-app-row:hover,
+  .my-app-row:hover .my-app-row__chevron {
+    translate: none;
+  }
+}
+</style>

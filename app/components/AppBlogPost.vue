@@ -109,7 +109,7 @@ const featured = computed(() => props.orientation === 'horizontal')
   border: 1px solid var(--ui-border-muted);
   border-radius: inherit;
   background: var(--ylf-surface);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
+  box-shadow: var(--ylf-paper-card-shadow);
   transition:
     translate var(--ylf-duration-slow) var(--ylf-ease-spring),
     border-color var(--ylf-duration-fast) var(--ylf-ease-standard),
@@ -118,7 +118,7 @@ const featured = computed(() => props.orientation === 'horizontal')
 
 .blog-card:hover .blog-card__surface {
   border-color: color-mix(in srgb, var(--ui-primary) 28%, var(--ui-border-muted));
-  box-shadow: 0 18px 40px -28px color-mix(in srgb, #0b82c4 55%, transparent);
+  box-shadow: var(--ylf-paper-card-shadow-hover);
   translate: 0 -3px;
 }
 
@@ -166,7 +166,7 @@ const featured = computed(() => props.orientation === 'horizontal')
   border-radius: var(--ylf-radius-pill);
   padding: 0.25rem 0.6rem;
   color: #fff;
-  background: color-mix(in srgb, #0a3161 55%, transparent);
+  background: rgb(10 10 12 / 64%);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   font-size: 0.75rem;

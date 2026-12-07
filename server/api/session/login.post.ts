@@ -1,5 +1,5 @@
 /**
- * 双层会话 · 种 cookie
+ * 持久会话 · 种 cookie
  *
  * 客户端完成 YunLeFun ID OIDC 登录后，把 accessToken 交给服务端向
  * `auth.yunle.fun/api/auth/oauth2/userinfo` 校验并取 uid，再封 sealed httpOnly cookie。

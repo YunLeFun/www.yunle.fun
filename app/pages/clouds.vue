@@ -6,7 +6,7 @@ definePageMeta({
 })
 
 useSeoMeta({
-  title: '我的天空 - YunLeFun',
+  title: '我的天空',
   description: '收集不同气象和性格的云朵，选择一朵在个人主页佩戴',
 })
 

@@ -370,7 +370,7 @@ onBeforeUnmount(() => {
 }
 
 .dark .home-cta__atmosphere {
-  background: radial-gradient(ellipse 60% 55% at 50% 48%, rgb(24 22 65 / 45%), transparent 75%);
+  background: radial-gradient(ellipse 60% 55% at 50% 48%, rgb(10 10 12 / 52%), transparent 75%);
 }
 
 .home-cta__stars {
@@ -611,6 +611,14 @@ onBeforeUnmount(() => {
 
 /* 窄屏标题占满整行，小形状退到上下边缘，不压住文字。 */
 @media (max-width: 639px) {
+  .home-cta {
+    padding: 2.75rem 1.25rem;
+  }
+
+  .home-cta__actions {
+    width: 100%;
+  }
+
   .home-cta__cloud--puff {
     top: 1%;
     right: -6%;

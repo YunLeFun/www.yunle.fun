@@ -10,20 +10,36 @@ function firstQueryString(value: unknown): string {
   return typeof candidate === 'string' ? candidate.trim() : ''
 }
 
-function buildCacheKey(backend: 'shanghai' | 'guangzhou', upstreamBase: string, lookup: PublicProfileLookup): string {
+function buildCacheKey(upstreamBase: string, lookup: PublicProfileLookup): string {
   if ('identifier' in lookup)
-    return `${backend}:${upstreamBase}:identifier:${lookup.identifier}`
+    return `${upstreamBase}:identifier:${lookup.identifier}`
   if ('userId' in lookup)
-    return `${backend}:${upstreamBase}:userId:${lookup.userId}`
-  return `${backend}:${upstreamBase}:login:${lookup.login.toLowerCase()}`
+    return `${upstreamBase}:userId:${lookup.userId}`
+  return `${upstreamBase}:login:${lookup.login.toLowerCase()}`
+}
+
+function resolveUpstreamOrigin(raw: unknown): string | null {
+  if (typeof raw !== 'string')
+    return null
+  const trimmed = raw.trim().replace(/\/+$/, '')
+  if (!trimmed)
+    return null
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')
+      return null
+    return parsed.origin
+  }
+  catch {
+    return null
+  }
 }
 
 /**
  * SSR 代理：服务端取用户公开资料，用于 /u/[login] 的 SSR 与 SEO/OG。
  *
- * 由服务端选择上海公开资料函数或广州只读入口。
  * 路由参数是公开 identifier：优先按合法 login 查询，否则/查不到时按 uid 查询。
- * 该接口是公开资料的唯一 Web 读取边界，不依赖浏览器 CloudBase 登录态。
+ * 该接口是公开资料的服务端读取边界，不依赖浏览器登录态。
  */
 export default defineEventHandler(async (event): Promise<UserProfile> => {
   setResponseHeader(event, 'cache-control', 'no-store')
@@ -47,28 +63,18 @@ export default defineEventHandler(async (event): Promise<UserProfile> => {
   }
 
   const config = useRuntimeConfig(event)
-  const backend = config.publicProfileBackend
-  if (backend !== 'shanghai' && backend !== 'guangzhou')
-    throw createError({ statusCode: 503, message: '公开用户资料读取来源未配置' })
-  if (backend === 'shanghai' && !config.accountApiHttpUrl)
+  const upstreamOrigin = resolveUpstreamOrigin(config.public?.financeOrigin)
+  if (!upstreamOrigin)
     throw createError({ statusCode: 503, message: '公开用户资料服务未配置' })
 
-  const upstreamBase = backend === 'shanghai' ? config.accountApiHttpUrl : 'https://api.yunle.fun/v1/account/profiles'
-  const cacheKey = buildCacheKey(backend, upstreamBase, lookup)
+  const upstreamBase = `${upstreamOrigin}/v1/account/profiles`
+  const cacheKey = buildCacheKey(upstreamBase, lookup)
 
   let profile: UserProfile | null
   try {
     profile = await fetchPublicProfileCached(event, cacheKey, () =>
       resolvePublicProfile(lookup, async (profileQuery) => {
-        if (backend === 'shanghai') {
-          return $fetch<UserProfile | null>(config.accountApiHttpUrl, {
-            method: 'POST',
-            body: { action: 'getProfile', ...profileQuery },
-            timeout: UPSTREAM_TIMEOUT_MS,
-            retry: 1,
-          })
-        }
-        const response = await $fetch.raw<UserProfile>('https://api.yunle.fun/v1/account/profiles', {
+        const response = await $fetch.raw<UserProfile>(upstreamBase, {
           query: profileQuery,
           redirect: 'error',
           retry: 0,
@@ -78,12 +84,12 @@ export default defineEventHandler(async (event): Promise<UserProfile> => {
         if (response.status === 404)
           return null
         if (response.status !== 200 || !response._data || typeof response._data.userId !== 'string')
-          throw new Error('Invalid Guangzhou public profile response')
+          throw new Error('Invalid public profile response')
         return response._data
       }))
   }
   catch (error) {
-    console.error('[profile-api] public profile request failed', backend)
+    console.error('[profile-api] public profile request failed')
     throw createError({
       statusCode: 502,
       message: '公开用户资料服务暂时不可用',

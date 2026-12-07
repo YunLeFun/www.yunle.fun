@@ -14,7 +14,7 @@ const LOGIN_PATTERN = /^[a-z][\w-]{2,24}$/i
 /**
  * Resolve the public `/u/:identifier` contract without depending on browser auth.
  * Explicit login/userId lookups stay exact; route identifiers prefer a valid login
- * and otherwise fall back to the immutable CloudBase user id.
+ * and otherwise fall back to the immutable user id.
  */
 export async function resolvePublicProfile(
   lookup: PublicProfileLookup,

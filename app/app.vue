@@ -5,7 +5,7 @@ const colorMode = useColorMode()
 const route = useRoute()
 const config = useRuntimeConfig()
 
-const color = computed(() => colorMode.value === 'dark' ? '#020618' : 'white')
+const color = computed(() => colorMode.value === 'dark' ? '#0a0a0a' : '#ffffff')
 const siteUrl = config.public.siteUrl.replace(/\/$/, '')
 const canonicalUrl = computed(() => `${siteUrl}${route.path}`)
 const socialImageUrl = `${siteUrl}/yunlefun-logo-1024.png`

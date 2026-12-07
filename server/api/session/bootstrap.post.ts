@@ -3,7 +3,7 @@ import { getCookie } from 'h3'
 const REFRESH_LEEWAY_MS = 60_000
 
 /**
- * 双层会话 · 取回或透明刷新 OIDC 会话令牌
+ * 持久会话 · 取回或透明刷新 OIDC 会话令牌
  *
  * 验 httpOnly cookie：若 accessToken 仍在有效期内直接回传；若临期或已过期，
  * 用 cookie 中封存的 refreshToken 向 auth.yunle.fun 换发新令牌并重封 cookie。

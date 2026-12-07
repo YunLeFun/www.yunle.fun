@@ -44,7 +44,7 @@ function getErrorMessage(error: unknown) {
   return String(error || '')
 }
 
-/** 把 CloudBase 原始错误收敛为可直接显示在用户名字段下方的消息。 */
+/** 把后端原始错误收敛为可直接显示在用户名字段下方的消息。 */
 export function getUsernameUpdateErrorMessage(error: unknown) {
   const message = getErrorMessage(error)
   if (/^用户名(?:至少|不能超过|必须以)|^只允许小写字母、数字、下划线和连字符$/.test(message))
@@ -87,7 +87,7 @@ export function generateTemporaryUsername(userId: string) {
 }
 
 /**
- * CloudBase 的 GitHub OAuth 默认会把 GitHub 数字用户 ID 写入 username。
+ * 历史第三方 OAuth（如 GitHub）可能会把数字用户 ID 写入 username。
  * 纯数字不符合公开用户名规则，因此即使身份源元数据暂时缺失，也可以安全地
  * 将其视为第三方身份占位值。
  */

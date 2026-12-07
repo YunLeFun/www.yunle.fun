@@ -1,6 +1,5 @@
 import type { UserProfile } from '~/types/social'
 
-export type PublicProfileBackend = 'shanghai' | 'guangzhou'
 export type PublicProfileLookup = { identifier: string } | { userId: string } | { login: string }
 
 export interface PublicProfileQuery {
@@ -15,7 +14,6 @@ export type PublicProfileRawFetch = (
 
 export interface PublicProfileDirectOptions {
   apiOrigin: string
-  backend: PublicProfileBackend
   fetchRaw?: PublicProfileRawFetch
 }
 
@@ -99,13 +97,12 @@ function readFreshCache(lookup: PublicProfileLookup): UserProfile | undefined {
   return readKey(`uid:${id}`)
 }
 
-function inflightKey(lookup: PublicProfileLookup, backend: PublicProfileBackend, apiOrigin: string): string {
-  const base = `${backend}:${apiOrigin}`
+function inflightKey(lookup: PublicProfileLookup, apiOrigin: string): string {
   if ('userId' in lookup)
-    return `${base}:uid:${lookup.userId}`
+    return `${apiOrigin}:uid:${lookup.userId}`
   if ('login' in lookup)
-    return `${base}:login:${lookup.login.trim().toLowerCase()}`
-  return `${base}:id:${lookup.identifier.trim()}`
+    return `${apiOrigin}:login:${lookup.login.trim().toLowerCase()}`
+  return `${apiOrigin}:id:${lookup.identifier.trim()}`
 }
 
 export async function fetchPublicProfileDirect(
@@ -116,31 +113,14 @@ export async function fetchPublicProfileDirect(
   const rawFetch: PublicProfileRawFetch = options.fetchRaw
     ?? ((url, init) => ($fetch.raw as unknown as PublicProfileRawFetch)(url, init))
 
-  if (options.backend === 'guangzhou') {
-    const response = await rawFetch(`${origin}/v1/account/profiles`, {
-      query,
-      redirect: 'error',
-      retry: 0,
-      timeout: DIRECT_TIMEOUT_MS,
-      ignoreResponseError: true,
-    })
-    if (response.status === 404)
-      return null
-    const data = response._data as UserProfile | undefined
-    if (response.status !== 200 || !data || typeof data.userId !== 'string')
-      throw new Error('Invalid Guangzhou public profile response')
-    return data
-  }
-
-  const response = await rawFetch(`${origin}/account-api`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: { action: 'getProfile', ...query },
+  const response = await rawFetch(`${origin}/v1/account/profiles`, {
+    query,
+    redirect: 'error',
     retry: 0,
     timeout: DIRECT_TIMEOUT_MS,
     ignoreResponseError: true,
   })
-  if (response.status === 200 && response._data === null)
+  if (response.status === 404)
     return null
   const data = response._data as UserProfile | undefined
   if (response.status !== 200 || !data || typeof data.userId !== 'string')
@@ -178,7 +158,7 @@ export async function getCachedPublicProfileDirect(
       return cached
   }
 
-  const key = inflightKey(lookup, options.backend, options.apiOrigin.replace(/\/+$/, ''))
+  const key = inflightKey(lookup, options.apiOrigin.replace(/\/+$/, ''))
   if (useCache && !options.bypassCache) {
     const existing = profileInflight.get(key)
     if (existing)

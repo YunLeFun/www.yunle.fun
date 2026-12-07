@@ -147,6 +147,13 @@ onBeforeUnmount(() => {
           @clear="clearFilters"
         />
       </section>
+
+      <LazyAppTipLeaderboard
+        :apps="apps"
+        :limit="10"
+        hydrate-on-visible
+        class="app-explorer-page__leaderboard"
+      />
     </AppContainer>
   </div>
 </template>
@@ -193,5 +200,9 @@ onBeforeUnmount(() => {
   color: var(--ui-text-muted);
   font-size: 0.82rem;
   white-space: nowrap;
+}
+
+.app-explorer-page__leaderboard {
+  margin-top: clamp(3rem, 6vw, 5rem);
 }
 </style>

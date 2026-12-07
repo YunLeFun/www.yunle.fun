@@ -22,8 +22,8 @@ export default defineEventHandler(async (event): Promise<CookHandoffReply> => {
     ? (await getUserSession(event)).user?.uid ?? ''
     : ''
   const authorization = getHeader(event, 'authorization')
-  // The relay is same-origin and private. The CloudBase function independently validates
-  // any live SDK session before comparing it to the App account.
+  // The relay is same-origin and private. The auth ticket service independently validates
+  // the forwarded session before comparing it to the App account.
   const response = await $fetch.raw<CookHandoffReply>('https://api.yunle.fun/v1/auth/sso/tickets', {
     method: 'POST',
     headers: {

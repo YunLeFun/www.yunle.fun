@@ -36,7 +36,7 @@ watch(() => user.value?.id, (id) => {
 // 手动兜底签到或新签到成功后刷新热力图（今日格点亮）
 watch(historyVersion, (v, old) => {
   if (v > old)
-    fetchHistory()
+    fetchHistory(undefined, { force: true })
 })
 
 interface SignInHeatmapCell {
@@ -118,7 +118,7 @@ function scrollToToday() {
   })
 }
 onMounted(scrollToToday)
-watch(() => history.value.length, scrollToToday)
+watch(() => history.value?.length ?? 0, scrollToToday)
 onBeforeUnmount(() => {
   if (typeof cancelAnimationFrame === 'function')
     cancelAnimationFrame(scrollFrame)

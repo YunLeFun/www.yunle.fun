@@ -527,47 +527,53 @@ const artwork = ['browse', 'launch', 'account'] as const
 
 @media (max-width: 767px) {
   .home-journey__steps li {
-    display: grid;
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.45fr);
-    min-height: 12.5rem;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
   }
 
   .home-journey__visual {
-    --journey-art-scale: 0.85;
-    height: 100%;
-    border-right: 1px solid color-mix(in srgb, var(--step-accent) 12%, var(--ui-border-muted));
-    border-bottom: none;
-    padding-top: 2.5rem;
+    --journey-art-scale: 0.82;
+    height: 9.5rem;
+    border-right: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--step-accent) 12%, var(--ui-border-muted));
+    padding-top: 2.25rem;
   }
 
   .home-journey__index {
-    top: 1rem;
+    top: 0.9rem;
     left: 1rem;
-    font-size: 1.35rem;
+    font-size: 0.8125rem;
   }
 
   .home-journey__route {
-    top: 2rem;
-    right: 1.25rem;
-    left: 3.5rem;
+    top: 1.8rem;
+    right: 3.3rem;
+    left: 3.75rem;
   }
 
   .home-journey__icon {
-    display: none;
+    top: 0.9rem;
+    right: 1rem;
   }
 
   .home-journey__copy {
-    padding: 1.5rem 1.25rem;
+    padding: 1.2rem 1.25rem 1.35rem;
+  }
+
+  .home-journey__copy p {
+    max-width: none;
   }
 }
 
 @media (max-width: 479px) {
   .home-journey__visual {
-    --journey-art-scale: 0.62;
+    --journey-art-scale: 0.76;
+    height: 9rem;
   }
 
   .home-journey__copy {
-    padding: 1.35rem 1rem;
+    padding: 1.1rem 1.1rem 1.25rem;
   }
 
   .home-journey__copy h3 {
@@ -592,12 +598,8 @@ const artwork = ['browse', 'launch', 'account'] as const
 }
 
 @media (max-width: 359px) {
-  .home-journey__steps li {
-    min-height: 14.5rem;
-  }
-
   .home-journey__visual {
-    --journey-art-scale: 0.5;
+    --journey-art-scale: 0.68;
   }
 }
 </style>

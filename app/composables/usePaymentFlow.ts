@@ -139,9 +139,8 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
       return
     }
 
-    // 关键：下单前确认存在有效登录会话（getSession 会在 refresh token 仍有效时自动续期）。
-    // 否则 CloudBase 会以公开 accessKey 的匿名身份调用云函数，付款将落到共享占位账户（uid='anon'），
-    // 导致「付了钱余额不变」。会话失效时直接拦截并提示重新登录，绝不带着匿名身份继续支付。
+    // 关键：下单前确认存在有效登录会话（getSession 会在 access token 临期时经服务端刷新）。
+    // 会话失效时直接拦截并提示重新登录，绝不带着匿名身份继续支付。
     const epoch = ++createEpoch
     loading.value = true
     let uid: string | undefined

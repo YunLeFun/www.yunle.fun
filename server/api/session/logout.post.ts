@@ -1,5 +1,5 @@
 /**
- * 双层会话 · 清 cookie
+ * 持久会话 · 清 cookie
  *
  * 清除持久会话 httpOnly cookie。客户端另行清理内存令牌并跳转 YunLeFun ID /logout。
  */

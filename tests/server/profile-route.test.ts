@@ -4,20 +4,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const h = vi.hoisted(() => ({
   upstreamFetch: Object.assign(vi.fn(), { raw: vi.fn() }),
   setResponseHeader: vi.fn(),
-  publicProfileBackend: 'shanghai',
-  accountApiHttpUrl: 'https://api.example.test/account-api',
+  financeOrigin: 'https://api.yunle.fun',
 }))
 
 vi.mock('#imports', () => ({
   useRuntimeConfig: () => ({
-    accountApiHttpUrl: h.accountApiHttpUrl,
-    publicProfileBackend: h.publicProfileBackend,
+    public: { financeOrigin: h.financeOrigin },
   }),
 }))
 vi.mock('#app/nuxt', () => ({
   useRuntimeConfig: () => ({
-    accountApiHttpUrl: h.accountApiHttpUrl,
-    publicProfileBackend: h.publicProfileBackend,
+    public: { financeOrigin: h.financeOrigin },
   }),
 }))
 
@@ -54,16 +51,14 @@ describe('get /api/profile', () => {
     h.upstreamFetch.mockReset()
     h.upstreamFetch.raw.mockReset()
     h.setResponseHeader.mockReset()
-    h.publicProfileBackend = 'shanghai'
-    h.accountApiHttpUrl = 'https://api.example.test/account-api'
+    h.financeOrigin = 'https://api.yunle.fun'
   })
 
   afterEach(() => {
     vi.useRealTimers()
   })
 
-  it('uses the selected Guangzhou endpoint for login and exact UID without forwarding auth', async () => {
-    h.publicProfileBackend = 'guangzhou'
+  it('uses /v1/account/profiles for login and exact UID without forwarding auth', async () => {
     h.upstreamFetch.raw.mockResolvedValueOnce({ status: 404 }).mockResolvedValueOnce({ status: 200, _data: profile })
     await expect(profileHandler({ query: { identifier: 'alice' } } as never)).resolves.toEqual(profile)
     expect(h.upstreamFetch.raw.mock.calls.map(call => [call[0], call[1].query])).toEqual([
@@ -78,24 +73,26 @@ describe('get /api/profile', () => {
     )
   })
 
-  it('does not read another authority after an unavailable Guangzhou response', async () => {
-    h.publicProfileBackend = 'guangzhou'
+  it('returns 502 after an unavailable upstream response', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     h.upstreamFetch.raw.mockResolvedValueOnce({ status: 503 })
     await expect(profileHandler({ query: { identifier: 'alice' } } as never)).rejects.toMatchObject({ statusCode: 502 })
     expect(h.upstreamFetch.raw).toHaveBeenCalledTimes(1)
-    expect(h.upstreamFetch).not.toHaveBeenCalled()
     expect(h.setResponseHeader).toHaveBeenLastCalledWith(expect.anything(), 'cache-control', 'no-store')
+    expect(log).toHaveBeenCalledOnce()
+    log.mockRestore()
   })
 
   it('returns a public profile for a numeric route identifier', async () => {
-    h.upstreamFetch.mockResolvedValue(profile)
+    h.upstreamFetch.raw.mockResolvedValue({ status: 200, _data: profile })
 
     await expect(profileHandler({ query: { identifier: profile.userId } } as never)).resolves.toEqual(profile)
-    expect(h.upstreamFetch).toHaveBeenCalledWith('https://api.example.test/account-api', {
-      method: 'POST',
-      body: { action: 'getProfile', userId: profile.userId },
+    expect(h.upstreamFetch.raw).toHaveBeenCalledWith('https://api.yunle.fun/v1/account/profiles', {
+      query: { userId: profile.userId },
+      redirect: 'error',
+      retry: 0,
       timeout: 5_000,
-      retry: 1,
+      ignoreResponseError: true,
     })
     expect(h.setResponseHeader).toHaveBeenLastCalledWith(
       expect.anything(),
@@ -106,19 +103,23 @@ describe('get /api/profile', () => {
 
   it('falls back from a valid login-shaped identifier to the immutable user id', async () => {
     const loginShapedProfile = { ...profile, userId: 'alice', login: null }
-    h.upstreamFetch.mockResolvedValueOnce(null).mockResolvedValueOnce(loginShapedProfile)
+    h.upstreamFetch.raw
+      .mockResolvedValueOnce({ status: 404 })
+      .mockResolvedValueOnce({ status: 200, _data: loginShapedProfile })
 
     await expect(profileHandler({ query: { identifier: 'alice' } } as never)).resolves.toEqual(loginShapedProfile)
-    expect(h.upstreamFetch).toHaveBeenNthCalledWith(1, h.accountApiHttpUrl, expect.objectContaining({
-      body: { action: 'getProfile', login: 'alice' },
+    expect(h.upstreamFetch.raw).toHaveBeenNthCalledWith(1, 'https://api.yunle.fun/v1/account/profiles', expect.objectContaining({
+      query: { login: 'alice' },
     }))
-    expect(h.upstreamFetch).toHaveBeenNthCalledWith(2, h.accountApiHttpUrl, expect.objectContaining({
-      body: { action: 'getProfile', userId: 'alice' },
+    expect(h.upstreamFetch.raw).toHaveBeenNthCalledWith(2, 'https://api.yunle.fun/v1/account/profiles', expect.objectContaining({
+      query: { userId: 'alice' },
     }))
   })
 
   it('returns 404 only after the upstream definitively reports no profile and never caches 404', async () => {
-    h.upstreamFetch.mockResolvedValueOnce(null).mockResolvedValueOnce(profile)
+    h.upstreamFetch.raw
+      .mockResolvedValueOnce({ status: 404 })
+      .mockResolvedValueOnce({ status: 200, _data: profile })
 
     await expect(profileHandler({ query: { identifier: profile.userId } } as never)).rejects.toMatchObject({
       statusCode: 404,
@@ -126,16 +127,16 @@ describe('get /api/profile', () => {
     expect(h.setResponseHeader).toHaveBeenLastCalledWith(expect.anything(), 'cache-control', 'no-store')
 
     await expect(profileHandler({ query: { identifier: profile.userId } } as never)).resolves.toEqual(profile)
-    expect(h.upstreamFetch).toHaveBeenCalledTimes(2)
+    expect(h.upstreamFetch.raw).toHaveBeenCalledTimes(2)
   })
 
   it('serves fresh SWR hits, deduplicates concurrent misses, and refreshes stale entries via waitUntil', async () => {
-    let resolveFirst!: (value: UserProfile) => void
-    h.upstreamFetch
+    let resolveFirst!: (value: { status: number, _data: UserProfile }) => void
+    h.upstreamFetch.raw
       .mockImplementationOnce(() => new Promise((resolve) => {
         resolveFirst = resolve
       }))
-      .mockResolvedValueOnce({ ...profile, nickname: 'updated' })
+      .mockResolvedValueOnce({ status: 200, _data: { ...profile, nickname: 'updated' } })
 
     const waitUntilPromises: Promise<unknown>[] = []
     const event = {
@@ -147,28 +148,28 @@ describe('get /api/profile', () => {
 
     const p1 = profileHandler(event as never)
     const p2 = profileHandler(event as never)
-    expect(h.upstreamFetch).toHaveBeenCalledTimes(1)
-    resolveFirst(profile)
+    expect(h.upstreamFetch.raw).toHaveBeenCalledTimes(1)
+    resolveFirst({ status: 200, _data: profile })
     await expect(Promise.all([p1, p2])).resolves.toEqual([profile, profile])
 
     // Fresh hit within 30s
     await expect(profileHandler(event as never)).resolves.toEqual(profile)
-    expect(h.upstreamFetch).toHaveBeenCalledTimes(1)
+    expect(h.upstreamFetch.raw).toHaveBeenCalledTimes(1)
 
     // Stale window (35s > 30s, < 150s): returns stale value immediately and refreshes in background
     vi.advanceTimersByTime(35_000)
     await expect(profileHandler(event as never)).resolves.toEqual(profile)
     expect(event.waitUntil).toHaveBeenCalledTimes(1)
-    expect(h.upstreamFetch).toHaveBeenCalledTimes(2)
+    expect(h.upstreamFetch.raw).toHaveBeenCalledTimes(2)
 
     await Promise.all(waitUntilPromises)
     await expect(profileHandler(event as never)).resolves.toEqual({ ...profile, nickname: 'updated' })
-    expect(h.upstreamFetch).toHaveBeenCalledTimes(2)
+    expect(h.upstreamFetch.raw).toHaveBeenCalledTimes(2)
   })
 
   it('reports a retryable gateway error instead of disguising an upstream failure as not found', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    h.upstreamFetch.mockRejectedValue(new Error('upstream offline'))
+    h.upstreamFetch.raw.mockRejectedValue(new Error('upstream offline'))
 
     await expect(profileHandler({ query: { identifier: profile.userId } } as never)).rejects.toMatchObject({
       statusCode: 502,
@@ -177,12 +178,16 @@ describe('get /api/profile', () => {
     log.mockRestore()
   })
 
-  it('fails fast with 503 when the server endpoint is not configured', async () => {
-    h.accountApiHttpUrl = ''
-
+  it('fails fast with 503 when financeOrigin is missing or invalid', async () => {
+    h.financeOrigin = ''
     await expect(profileHandler({ query: { identifier: profile.userId } } as never)).rejects.toMatchObject({
       statusCode: 503,
     })
-    expect(h.upstreamFetch).not.toHaveBeenCalled()
+
+    h.financeOrigin = 'ftp://invalid.example'
+    await expect(profileHandler({ query: { identifier: profile.userId } } as never)).rejects.toMatchObject({
+      statusCode: 503,
+    })
+    expect(h.upstreamFetch.raw).not.toHaveBeenCalled()
   })
 })

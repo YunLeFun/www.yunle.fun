@@ -158,6 +158,14 @@ const columns = [{
   vector-effect: non-scaling-stroke;
 }
 
+.dark .ylf-footer-horizon__back {
+  fill: #111113;
+}
+
+.dark .ylf-footer-horizon__front {
+  fill: #0d0d0f;
+}
+
 .ylf-footer-medallion {
   box-shadow: var(--ylf-paper-card-shadow);
 }

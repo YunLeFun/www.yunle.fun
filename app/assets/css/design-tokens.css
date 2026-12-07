@@ -88,6 +88,7 @@
 .ylf-theme-light {
   --ylf-social-github: #000000;
   --ylf-social-hover-tint: 8%;
+  --ylf-glass-bg: rgb(255 255 255 / 90%);
 }
 
 .dark,
@@ -107,4 +108,31 @@
   --ylf-cloud-rim: #ffd9c4;
   --ylf-cloud-face: #6d5a92;
   --ylf-cloud-haze-color: #a48cc4;
+
+  /* Unlayered Graphite Ink neutral dark skeleton: wins over @yunlefun/ui's @layer ylf.tokens
+     while keeping brand blue accents and dusk sky cloud illustrations untouched. */
+  --ylf-c-bg: #0a0a0a;
+  --ylf-c-bg-soft: #0f0f0f;
+  --ylf-c-surface-inset: #060606;
+  --ylf-c-surface: #131313;
+  --ylf-c-surface-raised: #1a1a1a;
+  --ylf-c-bg-mute: #202020;
+  --ylf-c-panel: rgb(19 19 19 / 96%);
+  --ylf-c-border: #222222;
+  --ylf-c-border-strong: #2e2e2e;
+  --ylf-c-border-control: #2e2e2e;
+  --ylf-c-border-indicator: #5c5c5c;
+  --ylf-c-text: #ededed;
+  --ylf-c-text-2: #a3a3a3;
+  --ylf-c-text-3: #808080;
+  --ylf-c-highlight: rgb(255 255 255 / 6%);
+  --ylf-c-edge: rgb(0 0 0 / 60%);
+  --ylf-c-overlay: rgb(0 0 0 / 72%);
+  --ylf-c-grid: rgb(255 255 255 / 4%);
+  --ylf-c-brand-soft: #11222e;
+  --ylf-glass-bg: rgb(10 10 10 / 84%);
+  --ylf-glass-border: rgb(255 255 255 / 8%);
+  --ylf-shadow-sm: 0 2px 10px -2px rgb(0 0 0 / 55%);
+  --ylf-shadow: 0 12px 30px -8px rgb(0 0 0 / 60%);
+  --ylf-shadow-lg: 0 24px 60px -14px rgb(0 0 0 / 65%);
 }

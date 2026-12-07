@@ -4,8 +4,8 @@ import { homePage as page } from '~/config/home'
 
 const title = page.seo.title || page.title
 const description = page.seo.description || page.description
-// 首页只消费页头恢复后的轻量共享状态，不直接导入 CloudBase 认证实现。
-// 匿名访客因此无需为首屏下载认证 SDK；已有会话仍会由 HeaderAuthArea 恢复并更新这里。
+// 首页只消费页头恢复后的轻量共享状态，不直接导入完整认证实现。
+// 匿名访客因此无需为首屏下载认证逻辑；已有会话仍会由 HeaderAuthArea 恢复并更新这里。
 const authReady = useState<boolean>('auth_ready', () => false)
 const user = useState<{ id?: string } | null>('auth_user', () => null)
 const authStatus = computed<'pending' | 'authenticated' | 'guest'>(() =>
@@ -228,8 +228,25 @@ onBeforeUnmount(() => {
     radial-gradient(1px 1px at 66% 10rem, rgb(255 240 225 / 40%), transparent),
     radial-gradient(1.5px 1.5px at 83% 5rem, rgb(255 240 225 / 50%), transparent),
     radial-gradient(1px 1px at 93% 18rem, rgb(255 240 225 / 30%), transparent),
-    linear-gradient(to bottom, var(--home-page-top) 0, #151a33 14rem, var(--ui-bg) 40rem);
+    linear-gradient(
+      to bottom,
+      var(--home-page-top) 0,
+      color-mix(in srgb, var(--cloud-sky-top) 18%, var(--ui-bg)) 14rem,
+      var(--ui-bg) 40rem
+    );
   background-repeat: no-repeat;
+}
+
+@media (max-width: 639px) {
+  .ylf-home-hero__inner {
+    padding-bottom: 6.25rem;
+  }
+
+  .home-hero__actions :is(.ylf-hero-btn, .ylf-glass-btn) {
+    height: 3rem;
+    padding-inline: 1.25rem;
+    font-size: 0.9375rem;
+  }
 }
 
 .ylf-home-hero {

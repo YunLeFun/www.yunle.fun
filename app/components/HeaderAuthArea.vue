@@ -17,7 +17,6 @@ const serverSession = cookieSessionEnabled ? useUserSession() : null
 const restorationState = computed(() => resolveAuthRestorationState({
   cookieSessionEnabled,
   hasCurrentUser: Boolean(user.value?.id),
-  hasPersistedCredentials: false,
   serverSessionLoggedIn: Boolean(serverSession?.loggedIn.value),
   serverSessionReady: !cookieSessionEnabled || Boolean(serverSession?.ready.value),
 }))
@@ -35,8 +34,8 @@ async function prepareAuthArea() {
   if (!isMounted.value || shouldMount.value || isPreparing.value || serverSessionPending.value)
     return
 
-  // 先用持久化凭据是否存在这一轻量信号分流。匿名首页不解析 CloudBase SDK，
-  // cookie 会话或 localStorage 会话存在时仍立即走完整的认证恢复。
+  // 先用持久化 cookie 会话是否存在这一轻量信号分流。匿名首页不加载完整认证模块，
+  // cookie 会话存在时仍立即走完整的认证恢复。
   if (!hasRestorableSession()) {
     authReady.value = true
     return

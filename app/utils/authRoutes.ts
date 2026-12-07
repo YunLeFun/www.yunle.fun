@@ -34,7 +34,6 @@ export type AuthRestorationState = 'anonymous' | 'pending' | 'restorable'
 export interface AuthRestorationSignals {
   cookieSessionEnabled: boolean
   hasCurrentUser: boolean
-  hasPersistedCredentials: boolean
   serverSessionLoggedIn: boolean
   serverSessionReady: boolean
 }
@@ -60,7 +59,6 @@ export function resolveAuthRestorationState(
 ): AuthRestorationState {
   if (
     signals.hasCurrentUser
-    || signals.hasPersistedCredentials
     || signals.serverSessionLoggedIn
   ) {
     return 'restorable'
@@ -70,27 +68,6 @@ export function resolveAuthRestorationState(
     return 'pending'
 
   return 'anonymous'
-}
-
-export function hasPersistedCloudbaseCredentials(
-  envId: unknown,
-  storage?: Pick<Storage, 'getItem'>,
-) {
-  const normalizedEnvId = String(envId || '')
-  if (!normalizedEnvId)
-    return false
-
-  try {
-    const resolvedStorage = storage
-      ?? (typeof localStorage === 'undefined' ? undefined : localStorage)
-    return resolvedStorage
-      ? resolvedStorage.getItem(`credentials_${normalizedEnvId}`) !== null
-      : false
-  }
-  catch {
-    // 隐私模式或受限 iframe 可能禁止访问 Storage；此时按无本地会话处理。
-    return false
-  }
 }
 
 export function getSafeLoginRedirect(value: unknown) {

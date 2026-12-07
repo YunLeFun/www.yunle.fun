@@ -1,8 +1,8 @@
 import type { CloudAchievementCollection } from './cloud-achievements'
 
-/** 用户公开资料 - 对应 CloudBase NoSQL 集合 `user_profiles` */
+/** 用户公开资料（来自 `/v1/account/profiles`） */
 export interface UserProfile {
-  /** 用户 ID（CloudBase uid，即文档 _id） */
+  /** 用户 ID（OIDC sub / 账户 uid） */
   userId: string
   /** 用户名（可用于 /u/[login] 主页地址，未设置为 null） */
   login: string | null

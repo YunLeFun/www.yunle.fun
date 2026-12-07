@@ -136,7 +136,7 @@ const shortcuts = computed(() => {
   return list
 })
 
-// 会话就绪后再拉数据：双层会话的 cookie→setSession 恢复窗口内 user 尚未就绪，直接发会 403。
+// 会话就绪后再拉数据：cookie→setSession 恢复窗口内 user 尚未就绪，直接发会 401/403。
 // 会员/账户 composable 的 watch（immediate:false）在「挂载时已登录」场景不触发，故这里手动刷新。
 onUserSession(async () => {
   refreshMembership()
@@ -633,7 +633,7 @@ function workshopInitial(name?: string) {
 
 .ylf-join-cta {
   background: var(--ylf-gradient-brand);
-  box-shadow: 0 16px 36px -20px color-mix(in srgb, #0b82c4 70%, transparent);
+  box-shadow: var(--ylf-paper-card-shadow);
   transition:
     translate var(--ylf-duration-slow) var(--ylf-ease-spring),
     box-shadow var(--ylf-duration-normal) var(--ylf-ease-standard);
@@ -641,7 +641,7 @@ function workshopInitial(name?: string) {
 
 .ylf-join-cta:hover {
   translate: 0 -2px;
-  box-shadow: 0 22px 44px -22px color-mix(in srgb, #0b82c4 75%, transparent);
+  box-shadow: var(--ylf-paper-card-shadow-hover);
 }
 
 .ylf-join-cta:hover .join-cloud {

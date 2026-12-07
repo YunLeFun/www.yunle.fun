@@ -205,9 +205,9 @@ onBeforeUnmount(() => {
 
 onMounted(() => {
   stopUserWatch = watch(
-    () => user.value?.id,
-    (uid) => {
-      if (!uid)
+    [() => user.value?.id, activeAsset],
+    ([uid, asset]) => {
+      if (!uid || asset !== 'coin')
         return
       void loadInitialWallet(uid, {
         onPaidReconcile: (paid) => {
@@ -664,9 +664,6 @@ onMounted(() => {
           </AppButton>
         </div>
       </section>
-
-      <!-- 应用支持榜 -->
-      <LazyAppTipLeaderboard :limit="10" class="ylf-rise" style="--i: 9" />
     </template>
 
     <LazyWalletAiPointsPanel v-else class="ylf-rise" style="--i: 2" @exchanged="loadTransactions(true)" />
@@ -748,13 +745,13 @@ onMounted(() => {
 
 .dark .wallet-member--active {
   background:
-    radial-gradient(80% 70% at 100% 0%, color-mix(in srgb, #818cf8 24%, transparent), transparent 70%),
+    radial-gradient(80% 70% at 100% 0%, color-mix(in srgb, var(--ylf-c-brand) 16%, transparent), transparent 70%),
     linear-gradient(
       140deg,
-      color-mix(in srgb, #3b82f6 14%, var(--ylf-surface)),
-      color-mix(in srgb, #ec4899 12%, var(--ylf-surface))
+      color-mix(in srgb, var(--ylf-c-brand) 8%, var(--ylf-surface)),
+      color-mix(in srgb, var(--ylf-palette-coral) 8%, var(--ylf-surface))
     );
-  border-color: color-mix(in srgb, #8b5cf6 36%, transparent);
+  border-color: color-mix(in srgb, var(--ylf-c-brand) 28%, var(--ui-border));
 }
 
 .wallet-member__cloud {

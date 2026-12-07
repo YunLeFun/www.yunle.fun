@@ -21,7 +21,7 @@ function deriveState(record: MembershipRecord | null, now: number): MembershipSt
 /**
  * 会员状态 composable
  *
- * - SSR 安全：模块层不直接访问 cloudbase
+ * - SSR 安全：模块层不直接读取浏览器会话
  * - 全局共享：通过 useState 在多个组件间复用同一份状态
  * - 与 useTcbAuth 联动：用户登出时自动清空
  */

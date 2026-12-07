@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   getSafeLoginRedirect,
-  hasPersistedCloudbaseCredentials,
   isPublicAuthRoute,
   resolveAuthRestorationState,
   shouldRestoreAuthOnRoute,
@@ -38,7 +37,6 @@ describe('public authentication routes', () => {
     expect(resolveAuthRestorationState({
       cookieSessionEnabled: true,
       hasCurrentUser: false,
-      hasPersistedCredentials: false,
       serverSessionLoggedIn: false,
       serverSessionReady: false,
     })).toBe('pending')
@@ -46,7 +44,6 @@ describe('public authentication routes', () => {
     expect(resolveAuthRestorationState({
       cookieSessionEnabled: true,
       hasCurrentUser: false,
-      hasPersistedCredentials: false,
       serverSessionLoggedIn: true,
       serverSessionReady: true,
     })).toBe('restorable')
@@ -54,29 +51,8 @@ describe('public authentication routes', () => {
     expect(resolveAuthRestorationState({
       cookieSessionEnabled: true,
       hasCurrentUser: false,
-      hasPersistedCredentials: false,
       serverSessionLoggedIn: false,
       serverSessionReady: true,
     })).toBe('anonymous')
-  })
-
-  it('detects the CloudBase credential key without parsing session contents', () => {
-    const storage = {
-      getItem: (key: string) => key === 'credentials_yunlefun' ? '{}' : null,
-    }
-
-    expect(hasPersistedCloudbaseCredentials('yunlefun', storage)).toBe(true)
-    expect(hasPersistedCloudbaseCredentials('other-env', storage)).toBe(false)
-    expect(hasPersistedCloudbaseCredentials('', storage)).toBe(false)
-  })
-
-  it('treats inaccessible browser storage as an anonymous session hint', () => {
-    const storage = {
-      getItem: () => {
-        throw new Error('storage unavailable')
-      },
-    }
-
-    expect(hasPersistedCloudbaseCredentials('yunlefun', storage)).toBe(false)
   })
 })

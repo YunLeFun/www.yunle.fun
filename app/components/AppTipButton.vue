@@ -9,8 +9,24 @@ import type { AppSupport } from '~/composables/useAppTips'
 import type { AppRecord } from '~/types/app'
 import { getAppDetailPath } from '~/utils/appRoutes'
 
-const props = defineProps<{
-  app: Pick<AppRecord, '_id' | 'slug' | 'name' | 'ownerId'> & Partial<Pick<AppRecord, 'ownerLogin'>>
+const props = withDefaults(defineProps<{
+  app: Pick<AppRecord, '_id' | 'slug' | 'name'> & Partial<Pick<AppRecord, 'ownerId' | 'ownerUid' | 'ownerLogin' | 'marketShortName'>>
+  size?: 'sm' | 'md' | 'lg'
+  block?: boolean
+  hideStats?: boolean
+  variant?: 'outline' | 'ghost'
+  showCount?: boolean
+}>(), {
+  size: 'md',
+  block: false,
+  hideStats: false,
+  variant: 'outline',
+  showCount: false,
+})
+
+const emit = defineEmits<{
+  supportChange: [support: AppSupport | null]
+  loadingChange: [loading: boolean]
 }>()
 
 const { user } = useTcbAuth()
@@ -18,12 +34,33 @@ const { getAppSupport, tip } = useAppTips()
 const toast = useAppToast()
 
 const support = ref<AppSupport | null>(null)
+const loadingSupport = ref(false)
 const submitting = ref(false)
 
-const isOwner = computed(() => !!user.value && user.value.id === props.app.ownerId)
+const isOwner = computed(() => Boolean(user.value && user.value.id === (props.app.ownerUid || props.app.ownerId)))
+
+const buttonLabel = computed(() => {
+  if (!props.hideStats)
+    return '投币'
+  if (isOwner.value)
+    return '这是你的应用'
+  if (props.showCount)
+    return '投币'
+  return support.value?.tippedByMe ? '再投 1 币' : '投币支持'
+})
 
 async function load() {
-  support.value = await getAppSupport(props.app._id)
+  loadingSupport.value = true
+  emit('loadingChange', true)
+  try {
+    const nextSupport = await getAppSupport(props.app._id)
+    support.value = nextSupport
+    emit('supportChange', nextSupport)
+  }
+  finally {
+    loadingSupport.value = false
+    emit('loadingChange', false)
+  }
 }
 onMounted(load)
 watch(() => props.app._id, load)
@@ -63,16 +100,35 @@ async function handleTip() {
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-3">
+  <AppButton
+    v-if="hideStats"
+    icon="i-lucide-coins"
+    :size="size"
+    :block="block"
+    :color="support?.tippedByMe ? 'primary' : 'neutral'"
+    :variant="support?.tippedByMe ? 'soft' : variant"
+    :loading="submitting"
+    :disabled="isOwner"
+    title="投币只花云币、不花真金，每日最多支持 2 次"
+    @click="handleTip"
+  >
+    {{ buttonLabel }}
+    <span v-if="showCount && !isOwner && support && support.totalCoins > 0" class="tabular-nums opacity-70">· {{ support.totalCoins }}</span>
+  </AppButton>
+
+  <div v-else class="flex flex-wrap items-center gap-3">
     <AppButton
       icon="i-lucide-coins"
+      :size="size"
+      :block="block"
       :color="support?.tippedByMe ? 'primary' : 'neutral'"
-      :variant="support?.tippedByMe ? 'soft' : 'outline'"
+      :variant="support?.tippedByMe ? 'soft' : variant"
       :loading="submitting"
       :disabled="isOwner"
+      title="投币只花云币、不花真金，每日最多支持 2 次"
       @click="handleTip"
     >
-      投币
+      {{ buttonLabel }}
       <span v-if="support && support.totalCoins > 0" class="opacity-70">· {{ support.totalCoins }}</span>
     </AppButton>
 

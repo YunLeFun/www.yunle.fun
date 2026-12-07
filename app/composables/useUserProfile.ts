@@ -1,6 +1,6 @@
 import type { User } from './auth/types'
 import type { MyProfileInput, UserProfile } from '~/types/social'
-import type { PublicProfileBackend, PublicProfileLookup } from '~/utils/public-profile-client'
+import type { PublicProfileLookup } from '~/utils/public-profile-client'
 import { isTestAccountFeatureRestriction } from '~/utils/account-feature-restriction'
 import { getCachedPublicProfileDirect, seedPublicProfileCache } from '~/utils/public-profile-client'
 import { resolveFinanceOrigin } from '~/utils/yunle-finance-http'
@@ -17,9 +17,6 @@ export function useUserProfile() {
   const callRest = useYunleRest()
   const config = useRuntimeConfig()
   const apiOrigin = resolveFinanceOrigin(config.public.financeOrigin).replace(/\/+$/, '')
-  const backend: PublicProfileBackend = config.public.publicProfileBackend === 'shanghai'
-    ? 'shanghai'
-    : 'guangzhou'
   // Read shared auth state directly: useTcbAuth itself depends on this composable.
   const user = useState<User | null>('auth_user', () => null)
   const restrictedFor = useState<string | null>('profile_sync_restricted_uid', () => null)
@@ -44,7 +41,6 @@ export function useUserProfile() {
       if (import.meta.client && apiOrigin) {
         return await getCachedPublicProfileDirect(lookup, {
           apiOrigin,
-          backend,
           bypassCache: options?.bypassCache,
           useCache: true,
         })

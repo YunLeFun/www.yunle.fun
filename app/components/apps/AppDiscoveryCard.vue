@@ -134,6 +134,10 @@ const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
   transition: transform 900ms var(--ylf-ease-spring);
 }
 
+.dark .app-discovery-card__cloud {
+  opacity: 0.4;
+}
+
 .app-discovery-card__cloud-edge {
   fill: color-mix(in srgb, var(--app-accent) 14%, transparent);
 }
@@ -327,6 +331,13 @@ const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
 
 .app-discovery-card__external-link {
   color: var(--ui-text-muted);
+}
+
+@media (max-width: 639px) {
+  .app-discovery-card,
+  .app-discovery-card__content {
+    min-height: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

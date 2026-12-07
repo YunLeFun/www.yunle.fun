@@ -98,22 +98,20 @@
 
   --ylf-paper-rim: var(--ylf-cloud-rim, #ffd9c4);
   --ylf-paper-shadow-color: color-mix(in srgb, #080d22 70%, var(--cloud-rail));
-  --ylf-paper-ui-shadow: #060918;
+  --ylf-paper-ui-shadow: #000000;
   --ylf-paper-card-shadow:
-    0 2px 0 color-mix(in srgb, #060918 55%, transparent),
-    0 12px 26px -16px color-mix(in srgb, #060918 72%, transparent), inset 0 1px 0 rgb(255 236 225 / 12%);
+    inset 0 1px 0 rgb(255 255 255 / 5%), 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px -16px rgb(0 0 0 / 60%);
   --ylf-paper-card-shadow-hover:
-    0 4px 0 color-mix(in srgb, #060918 65%, transparent),
-    0 20px 34px -18px color-mix(in srgb, #060918 82%, transparent), inset 0 1px 0 rgb(255 236 225 / 20%);
+    inset 0 1px 0 rgb(255 255 255 / 8%), 0 2px 6px rgb(0 0 0 / 45%), 0 18px 36px -16px rgb(0 0 0 / 72%);
   --ylf-paper-window-glow: #ffe4a3;
   --ylf-paper-window-bloom: rgb(255 216 140 / 68%);
-  --ylf-paper-crease: rgb(255 236 225 / 14%);
+  --ylf-paper-crease: transparent;
 
   --ylf-mat-sky-glass-bg: color-mix(in srgb, #0a244d 42%, transparent);
   --ylf-mat-sky-glass-border: rgb(255 230 225 / 26%);
-  --ylf-mat-bubble-bg: rgb(40 30 70 / 82%);
-  --ylf-mat-bubble-border: rgb(255 230 220 / 30%);
-  --ylf-mat-bubble-text: #ffeadf;
+  --ylf-mat-bubble-bg: rgb(18 18 20 / 82%);
+  --ylf-mat-bubble-border: rgb(255 255 255 / 14%);
+  --ylf-mat-bubble-text: #ededed;
   --ylf-mat-balloon-bg:
     radial-gradient(circle at 30% 24%, rgb(255 240 235 / 60%), transparent 34%), rgb(255 220 230 / 24%);
   --ylf-mat-balloon-border: rgb(255 230 225 / 42%);

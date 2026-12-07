@@ -10,6 +10,31 @@ interface WalletInitialLoadInflight {
   callbacks: Array<(paid: number) => void>
 }
 
+const WALLET_FRESH_TTL_MS = 30_000
+const PENDING_CHECKOUT_KEYS = ['wxpay:pending-recharge', 'wxpay:pending-order'] as const
+
+function hasPendingCheckoutInStorage(): boolean {
+  if (typeof sessionStorage === 'undefined')
+    return false
+  try {
+    return PENDING_CHECKOUT_KEYS.some(key => Boolean(sessionStorage.getItem(key)))
+  }
+  catch {
+    return false
+  }
+}
+
+function shouldReconcileOrders(
+  orders: readonly OrderSummary[],
+  hasMoreOrders: boolean,
+  orderLoadFailed: boolean,
+): boolean {
+  return orders.some(order => order.status === 'pending')
+    || hasMoreOrders
+    || orderLoadFailed
+    || hasPendingCheckoutInStorage()
+}
+
 /**
  * Shared wallet state and sessionStorage SWR cache so prerendered hydration and
  * return navigations render immediately while fresh data revalidates in parallel.
@@ -34,6 +59,11 @@ export function useWalletData() {
   const orderLoading = useState<boolean>('wallet_order_loading', () => false)
   const hydratedForUid = useState<string | null>('wallet_cache_hydrated_uid', () => null)
   const loadedForUid = useState<string | null>('wallet_loaded_uid', () => null)
+  const loadedAt = useState<number>('wallet_loaded_at', () => 0)
+  const loadedBalance = useState<number | null>('wallet_loaded_balance', () => null)
+  const orderLoadFailed = useState<boolean>('wallet_order_load_failed', () => false)
+  const reconcileCheckedForUid = useState<string | null>('wallet_reconcile_checked_uid', () => null)
+  const reconcileCheckedAt = useState<number>('wallet_reconcile_checked_at', () => 0)
 
   const hasMore = computed(() => nextSkip.value !== null)
   const rewardHasMore = computed(() => rewardNextSkip.value !== null)
@@ -54,6 +84,11 @@ export function useWalletData() {
     orderLoading.value = false
     hydratedForUid.value = null
     loadedForUid.value = null
+    loadedAt.value = 0
+    loadedBalance.value = null
+    orderLoadFailed.value = false
+    reconcileCheckedForUid.value = null
+    reconcileCheckedAt.value = 0
   }
 
   watch(() => user.value?.id ?? null, (uid) => {
@@ -202,6 +237,7 @@ export function useWalletData() {
     if (requestSkip === null)
       return
     orderLoading.value = true
+    orderLoadFailed.value = false
     try {
       const { items, nextSkip: ns } = await coin.listOrders({ skip: requestSkip, limit: 10 })
       if (!isActiveOwner(uid))
@@ -214,28 +250,107 @@ export function useWalletData() {
     }
     catch (err) {
       console.warn('[wallet] listOrders failed:', err)
-      if (isActiveOwner(uid))
+      if (isActiveOwner(uid)) {
+        orderLoadFailed.value = true
         orderNextSkip.value = null
+      }
     }
     finally {
       orderLoading.value = false
     }
   }
 
+  function maybeRunReconcile(
+    uid: string,
+    callbacks: Array<(paid: number) => void>,
+    allowReconcile: boolean,
+    force = false,
+    waitForLoad?: Promise<void>,
+  ) {
+    if (!allowReconcile || !isActiveOwner(uid))
+      return
+    const inflightReconcile = nuxtApp._walletReconcileInflight as { userId: string, promise: Promise<void> } | undefined
+    if (inflightReconcile?.userId === uid)
+      return
+    const hasPendingMarker = hasPendingCheckoutInStorage()
+    if (
+      !force
+      && !hasPendingMarker
+      && reconcileCheckedForUid.value === uid
+      && Date.now() - reconcileCheckedAt.value < WALLET_FRESH_TTL_MS
+    ) {
+      return
+    }
+    if (!shouldReconcileOrders(orders.value, orderHasMore.value, orderLoadFailed.value))
+      return
+
+    reconcileCheckedForUid.value = uid
+    reconcileCheckedAt.value = Date.now()
+    const entry: { userId: string, promise: Promise<void> } = {
+      userId: uid,
+      promise: Promise.resolve(),
+    }
+    entry.promise = Promise.resolve(coin.reconcileOrders())
+      .then(async ({ paid }) => {
+        if (paid > 0 && isActiveOwner(uid)) {
+          for (const cb of callbacks)
+            cb(paid)
+          await waitForLoad
+          if (isActiveOwner(uid)) {
+            await Promise.all([
+              coin.refresh({ force: true, ...(user.value?.id === uid ? {} : { userId: uid }) }),
+              loadTransactions(true, uid),
+              loadOrders(true, uid),
+            ])
+            persistSnapshot(uid)
+          }
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (nuxtApp._walletReconcileInflight === entry)
+          nuxtApp._walletReconcileInflight = undefined
+      })
+    nuxtApp._walletReconcileInflight = entry
+  }
+
   async function loadInitialWallet(
     uid: string,
-    options?: { onPaidReconcile?: (paid: number) => void },
+    options?: { onPaidReconcile?: (paid: number) => void, force?: boolean, allowReconcile?: boolean },
   ): Promise<void> {
     if (!uid || import.meta.server)
       return
     ownerUid.value = uid
     hydrateFromCache(uid)
 
+    const allowReconcile = options?.allowReconcile !== false
+    const currentAccount = coin.account?.value
+    const balanceChanged = currentAccount != null
+      && loadedBalance.value !== null
+      && currentAccount.coin !== loadedBalance.value
+    const force = Boolean(options?.force) || balanceChanged
+    if (!force && loadedForUid.value === uid && Date.now() - loadedAt.value < WALLET_FRESH_TTL_MS) {
+      maybeRunReconcile(
+        uid,
+        options?.onPaidReconcile ? [options.onPaidReconcile] : [],
+        allowReconcile,
+        false,
+      )
+      return
+    }
+
     const inflight = nuxtApp._walletInitialLoadInflight as WalletInitialLoadInflight | undefined
     if (inflight?.userId === uid) {
-      if (options?.onPaidReconcile)
+      if (options?.onPaidReconcile && allowReconcile)
         inflight.callbacks.push(options.onPaidReconcile)
-      return inflight.promise
+      await inflight.promise
+      maybeRunReconcile(
+        uid,
+        options?.onPaidReconcile ? [options.onPaidReconcile] : [],
+        allowReconcile,
+        force,
+      )
+      return
     }
 
     const callbacks: Array<(paid: number) => void> = options?.onPaidReconcile
@@ -247,34 +362,24 @@ export function useWalletData() {
       : { userId: uid }
 
     const run = (async () => {
+      const ordersPromise = loadOrders(true, uid)
       const initialLoad = Promise.all([
         refreshCoinArg ? coin.refresh(refreshCoinArg) : coin.refresh(),
         loadTransactions(true, uid),
-        loadOrders(true, uid),
+        ordersPromise,
         loadRewards(true, uid),
-      ])
+      ]).then(() => undefined)
 
-      void coin.reconcileOrders()
-        .then(async ({ paid }) => {
-          if (paid > 0 && isActiveOwner(uid)) {
-            for (const cb of callbacks)
-              cb(paid)
-            await initialLoad
-            if (isActiveOwner(uid)) {
-              await Promise.all([
-                coin.refresh({ force: true, ...(user.value?.id === uid ? {} : { userId: uid }) }),
-                loadTransactions(true, uid),
-                loadOrders(true, uid),
-              ])
-              persistSnapshot(uid)
-            }
-          }
-        })
-        .catch(() => {})
+      void ordersPromise.then(() => {
+        if (isActiveOwner(uid))
+          maybeRunReconcile(uid, callbacks, allowReconcile, force, initialLoad)
+      })
 
       await initialLoad
       if (isActiveOwner(uid)) {
         loadedForUid.value = uid
+        loadedAt.value = Date.now()
+        loadedBalance.value = coin.account?.value?.coin ?? null
         persistSnapshot(uid)
       }
     })()
@@ -314,8 +419,8 @@ export function useWalletData() {
  * Kick off wallet SWR hydration and parallel API fetches immediately after
  * bootstrapFromCookie() succeeds, before OIDC userinfo completes.
  */
-export async function prefetchWalletOnSession(): Promise<void> {
-  if (import.meta.server)
+export async function prefetchWalletOnSession(asset: 'coin' | 'ai-points' = 'coin'): Promise<void> {
+  if (import.meta.server || asset === 'ai-points')
     return
   const auth = useYunleAuthClient()
   const { data } = await auth.getSession()
@@ -327,7 +432,7 @@ export async function prefetchWalletOnSession(): Promise<void> {
   const { useSignIn } = await import('~/composables/useSignIn')
   const signIn = useSignIn()
   await Promise.all([
-    walletData.loadInitialWallet(uid),
+    walletData.loadInitialWallet(uid, { allowReconcile: false }),
     signIn.fetchStatus(uid),
     signIn.fetchHistory(uid),
   ])

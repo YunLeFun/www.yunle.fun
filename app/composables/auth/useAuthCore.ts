@@ -28,7 +28,7 @@ export function useTcbAuthCore() {
   const { getProfile, upsertMyProfile, syncRestricted } = useUserProfile()
   const { refresh: refreshAccountAccess, clear: clearAccountAccess } = useAccountAccess()
   const authOrigin = String(config.public.authOrigin || 'https://auth.yunle.fun').replace(/\/+$/, '')
-  // 双层会话编排（开关 cookieSession 开启时生效，见 docs/cookie-session-migration.md）
+  // cookie 会话编排（开关 cookieSession 开启时生效）
   const cookieSession = config.public.cookieSession as boolean
   const serverSession = (!import.meta.server && cookieSession)
     ? useUserSession()
@@ -251,7 +251,7 @@ export function useTcbAuthCore() {
       loading.value = true
       auth.clearSession()
       clearAuth()
-      // 双层会话：清 httpOnly cookie（若此时仍有封签请求在途，内部会等其落地后再清，防止旧 cookie 复活）
+      // 清 httpOnly cookie（若此时仍有封签请求在途，内部会等其落地后再清，防止旧 cookie 复活）
       if (cookieSession)
         await clearServerSession()
       toast.add({ title: '已退出登录', description: '期待您的再次光临', color: 'neutral' })

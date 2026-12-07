@@ -97,10 +97,11 @@ function clearFilters() {
   gap: 1rem;
   padding: 1rem;
   border: 1px solid color-mix(in srgb, var(--ui-border) 75%, transparent);
-  border-radius: 1.5rem;
-  background: color-mix(in srgb, var(--ui-bg) 78%, transparent);
-  box-shadow: 0 20px 60px color-mix(in srgb, var(--ylf-dopa-blue) 8%, transparent);
-  backdrop-filter: blur(18px);
+  border-radius: var(--ylf-radius-lg);
+  background: var(--ylf-glass-bg);
+  box-shadow: var(--ylf-paper-card-shadow);
+  backdrop-filter: var(--ylf-glass-blur);
+  -webkit-backdrop-filter: var(--ylf-glass-blur);
 }
 
 .app-discovery-toolbar__search {
@@ -111,6 +112,23 @@ function clearFilters() {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+@media (max-width: 639px) {
+  .app-discovery-toolbar__filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 0.125rem;
+    scrollbar-width: none;
+  }
+
+  .app-discovery-toolbar__filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app-discovery-toolbar__chip {
+    flex: none;
+  }
 }
 
 .app-discovery-toolbar__status {

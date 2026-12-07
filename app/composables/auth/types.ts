@@ -1,9 +1,9 @@
 /**
- * CloudBase Auth 类型定义和工具函数
+ * 认证类型定义与错误处理工具函数
  */
 import { isOAuthUsernamePlaceholder } from '../../utils/username'
 
-/** CloudBase Auth SDK 返回的原始用户类型 */
+/** 兼容历史原始用户映射结构 */
 export interface TcbRawUser {
   id: string
   aud: string
@@ -71,7 +71,7 @@ export interface LinkIdentityReq {
 }
 
 /**
- * 将 CloudBase User 转为本地 User 结构
+ * 将历史原始用户结构转为本地 User 结构
  */
 export function mapCloudbaseUser(cbUser: TcbRawUser): User | null {
   if (!cbUser)
@@ -95,7 +95,7 @@ export function mapCloudbaseUser(cbUser: TcbRawUser): User | null {
     role: cbUser.role?.[0] || 'USER',
     hasPassword: passwordStatus === 'SET',
     providers,
-    // 仅保留展示所需字段；CloudBase 不会持久回传第三方 OAuth access token，
+    // 仅保留展示所需字段；不会持久回传第三方 OAuth access token，
     // 故不要在此依赖 token 判断“是否绑定”——绑定状态以 providers / getUserIdentities() 为准。
     identities: (cbUser.identities || []).map(i => ({ id: i.id, name: i.name, picture: i.picture })),
     createdAt: cbUser.created_at || '',
@@ -118,8 +118,7 @@ export function getErrorMessage(err: unknown): string {
     raw = err.message
   }
   else if (err && typeof err === 'object') {
-    // CloudBase SDK 部分接口（如 grantProviderToken）失败时抛出
-    // { error, error_description } 形式的普通对象而非 Error 实例
+    // 部分接口失败时抛出 { error, error_description } 形式的普通对象而非 Error 实例
     const e = err as Record<string, unknown>
     raw = String(e.error_description || e.message || e.msg || e.error || err)
   }
@@ -188,7 +187,7 @@ function getErrorCode(err: unknown, message: string): string | null {
 
   if (err && typeof err === 'object') {
     const source = err as Record<string, unknown>
-    // CloudBase AuthError 将 OAuth 的 `error` 保存为 `status`，`code` 仅对应
+    // 部分认证错误将 OAuth 的 `error` 保存为 `status`，`code` 仅对应
     // 可选的 `error_code`；标准状态应优先，否则 already_exists 等错误会丢失。
     for (const candidate of [source.status, source.code, source.error]) {
       if (typeof candidate !== 'string')
@@ -404,7 +403,7 @@ export function getAuthErrorPresentation(err: unknown, fallbackTitle = '登录�
 
 /**
  * 邮箱验证码仅允许已绑定账号登录。对“用户不存在”和“禁止注册”使用同一提示，
- * 避免泄露邮箱是否已绑定，也不向用户展示 CloudBase 内部错误。
+ * 避免泄露邮箱是否已绑定，也不向用户展示内部认证错误。
  */
 export function getEmailLoginErrorPresentation(err: unknown, fallbackTitle = '登录失败'): AuthErrorPresentation {
   const message = getErrorMessage(err)

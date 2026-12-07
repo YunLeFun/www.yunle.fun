@@ -206,7 +206,7 @@ a.blog-author:hover {
   border-radius: var(--ylf-radius-pill);
   padding: 0.25rem 0.6rem;
   color: #fff;
-  background: color-mix(in srgb, #0a3161 50%, transparent);
+  background: rgb(10 10 12 / 64%);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   font-size: 0.75rem;

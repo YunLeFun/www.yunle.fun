@@ -1,7 +1,7 @@
 import { useTcbAuthSession } from '~/composables/auth/useAuthSession'
 
 /**
- * 客户端登录守卫（双层会话安全）。
+ * 客户端登录守卫。
  *
  * 仅在「会话检查完成（authReady）且确实未登录」时才跳转登录——避免 cookie→setSession 恢复窗口内
  * isAuthenticated 暂为 false 就把已登录用户误踢去登录页。公开路由不经全局中间件的登录态恢复，
@@ -10,7 +10,7 @@ import { useTcbAuthSession } from '~/composables/auth/useAuthSession'
  * @param redirect 登录后回跳地址，默认当前完整路径
  */
 export function useRequireAuth(redirect?: string) {
-  // SSR 只输出无用户数据的页面加载壳；登录态必须在浏览器内从 CloudBase / cookie 会话恢复。
+  // SSR 只输出无用户数据的页面加载壳；登录态必须在浏览器内从 cookie 会话恢复。
   if (import.meta.server)
     return
 

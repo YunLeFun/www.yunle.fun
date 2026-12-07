@@ -119,7 +119,6 @@ describe('auth session persistence & dual-layer synchronization', () => {
 
     const config = useRuntimeConfig()
     config.public.cookieSession = true
-    config.public.cookieSessionMemory = true
 
     useState<unknown>('auth_user').value = null
     useState<boolean>('auth_ready').value = false

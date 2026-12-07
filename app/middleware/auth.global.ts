@@ -26,7 +26,6 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const restorationState = () => resolveAuthRestorationState({
     cookieSessionEnabled,
     hasCurrentUser: Boolean(currentUser.value?.id),
-    hasPersistedCredentials: false,
     serverSessionLoggedIn: Boolean(serverSession?.loggedIn.value),
     serverSessionReady: !cookieSessionEnabled || Boolean(serverSession?.ready.value),
   })
@@ -45,7 +44,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   const hasRestorableSession = restorationState() === 'restorable'
 
-  // 公开页面无需为明确的匿名访客初始化 CloudBase。已有本地 / cookie 会话时仍恢复
+  // 公开页面无需为明确的匿名访客初始化 OIDC 会话。已有 cookie 会话时仍恢复
   // 完整认证态并执行账号限制检查；受保护页面则始终走原有认证门禁。
   if (!shouldRestoreAuthOnRoute(to.path, hasRestorableSession)) {
     useState<boolean>('auth_ready', () => false).value = true

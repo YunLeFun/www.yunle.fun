@@ -29,7 +29,7 @@ const RESTRICTED_STATES = new Set<AccountAccessState>([
   'admin_banned',
 ])
 
-/** 兼容 CloudBase SDK envelope；任何畸形响应均失败关闭，避免绕过服务端限制。 */
+/** 兼容历史 `{ result }` envelope；任何畸形响应均失败关闭，避免绕过服务端限制。 */
 export function normalizeAccountAccessResponse(response: unknown): AccountAccessStatus {
   if (!response || typeof response !== 'object')
     return { ...UNAVAILABLE_ACCESS }

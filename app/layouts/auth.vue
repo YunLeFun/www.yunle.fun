@@ -94,10 +94,24 @@ function trackFocus(event: FocusEvent) {
     100% 100%;
 }
 
+.dark .ylf-auth-shell {
+  background-image: radial-gradient(
+    ellipse 42rem 28rem at 75% 0%,
+    color-mix(in srgb, var(--ylf-c-brand) 9%, transparent),
+    transparent 70%
+  );
+  background-color: var(--ylf-c-bg);
+}
+
 .ylf-auth-cloud {
   position: absolute;
   opacity: 0.6;
   filter: drop-shadow(-3px 5px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 20%, transparent));
+}
+
+.dark .ylf-auth-cloud {
+  opacity: 0.22;
+  filter: none;
 }
 
 .ylf-auth-cloud--near {
@@ -111,6 +125,10 @@ function trackFocus(event: FocusEvent) {
   bottom: 10%;
   width: 17rem;
   opacity: 0.42;
+}
+
+.dark .ylf-auth-cloud--far {
+  opacity: 0.16;
 }
 
 .ylf-auth-mascot {

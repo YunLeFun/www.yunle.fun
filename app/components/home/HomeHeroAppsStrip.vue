@@ -43,8 +43,9 @@ const emit = defineEmits<{
 <style scoped>
 .home-hero-apps-strip {
   display: inline-flex;
+  max-width: 100%;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.55rem;
   min-height: 2.75rem;
   margin-top: 1.25rem;
   padding: 0.35rem 0.85rem 0.35rem 0.45rem;
@@ -75,9 +76,9 @@ const emit = defineEmits<{
 .home-hero-apps-strip__icons img {
   width: 1.5rem;
   height: 1.5rem;
-  border: 1.5px solid rgb(255 255 255 / 85%);
+  border: 1.5px solid var(--ylf-mat-bubble-border);
   border-radius: 0.45rem;
-  background: #fff;
+  background: var(--ui-bg-elevated);
   object-fit: contain;
 }
 

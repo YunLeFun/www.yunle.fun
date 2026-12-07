@@ -1,9 +1,9 @@
 /**
- * 双层会话客户端编排（见 docs/cookie-session-migration.md）。
+ * 持久会话客户端编排：
  *
- * 串起「自有 httpOnly cookie 会话」与「CloudBase SDK 会话」两层：
- * - setServerSession：CloudBase 登录成功后，把原始 access/refresh token 封进 httpOnly cookie
- * - bootstrapFromCookie：启动时凭 cookie 取回原始 token，并用 auth.setSession 恢复同一 CloudBase 会话
+ * 串起「自有 httpOnly cookie 会话」与「OIDC 内存会话」：
+ * - setServerSession：OIDC 登录成功后，把原始 access/refresh token 封进 httpOnly cookie
+ * - bootstrapFromCookie：启动时凭 cookie 取回短期 accessToken，并用 auth.setSession 恢复当前会话
  * - clearServerSession：登出清 cookie
  *
  * 全部容错：服务端会话端点不可用（如 SSR 运行时未托管）时不抛错，调用方回退到既有登录态。
@@ -189,7 +189,7 @@ export function useServerSession() {
     return await run
   }
 
-  /** 登出清 cookie 并同步清理前端 serverSession 缓存态（CloudBase signOut 由调用方另行处理）。 */
+  /** 登出清 cookie 并同步清理前端 serverSession 缓存态（OIDC 登出跳端由调用方另行处理）。 */
   async function clearServerSession(): Promise<void> {
     if (import.meta.server)
       return

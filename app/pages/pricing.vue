@@ -785,10 +785,10 @@ onBeforeUnmount(() => {
 .dark .ylf-coin-strip {
   background: linear-gradient(
     120deg,
-    color-mix(in srgb, #3b82f6 12%, var(--ylf-surface)),
-    color-mix(in srgb, #f59e0b 8%, var(--ylf-surface))
+    color-mix(in srgb, var(--ylf-dopa-amber) 10%, var(--ylf-surface)),
+    var(--ylf-surface)
   );
-  border-color: color-mix(in srgb, #38bdf8 24%, transparent);
+  border-color: color-mix(in srgb, var(--ylf-dopa-amber) 24%, var(--ui-border));
 }
 
 .ylf-coin-card {
