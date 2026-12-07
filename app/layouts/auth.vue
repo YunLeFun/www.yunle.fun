@@ -133,7 +133,7 @@ function trackFocus(event: FocusEvent) {
 }
 
 .ylf-auth-card {
-  box-shadow: var(--ylf-paper-card-shadow);
+  box-shadow: var(--ylf-paper-panel-shadow);
   overflow-anchor: none;
 }
 

@@ -85,14 +85,15 @@ const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
   border-radius: var(--ylf-radius-lg);
   background-color: var(--ui-bg-elevated);
   background-image: var(--ylf-liquid-card-sheen);
-  box-shadow: var(--ylf-liquid-card-rim), var(--ylf-paper-card-shadow);
+  box-shadow: var(--ylf-paper-card-shadow);
   transform-origin: 50% 100%;
   transition:
     border-color var(--ylf-duration-fast) var(--ylf-ease-standard),
     box-shadow var(--ylf-duration-fast) var(--ylf-ease-standard),
     translate var(--ylf-duration-slow) var(--ylf-ease-spring),
     scale var(--ylf-duration-slow) var(--ylf-ease-spring);
-  animation: discovery-card-in 760ms var(--ylf-popup-ease) calc(min(var(--i, 0), 12) * 40ms) backwards;
+  animation: discovery-card-in var(--ylf-popup-duration) var(--ylf-popup-ease) calc(min(var(--i, 0), 12) * 40ms)
+    backwards;
 }
 
 .app-discovery-card--static {
@@ -114,7 +115,7 @@ const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
 .app-discovery-card :deep(.app-explorer-icon) {
   transform-origin: 50% 90%;
   transition:
-    transform var(--ylf-duration-slow) var(--ylf-popup-ease),
+    transform var(--ylf-duration-slow) var(--ylf-ease-spring),
     filter var(--ylf-duration-slow) var(--ylf-ease-standard);
 }
 
@@ -143,10 +144,7 @@ const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
 @media (hover: hover) and (pointer: fine) {
   .app-discovery-card:hover {
     border-color: color-mix(in srgb, var(--app-accent) 20%, var(--ui-border));
-    box-shadow:
-      inset 0 1px 0 0 var(--ylf-liquid-specular-top),
-      inset 0 -1px 0 0 var(--ylf-liquid-specular-bottom),
-      var(--ylf-paper-card-shadow-hover);
+    box-shadow: var(--ylf-paper-card-shadow-hover);
     translate: 0 -3px;
   }
 

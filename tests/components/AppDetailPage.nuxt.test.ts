@@ -288,9 +288,10 @@ describe('appDetailPage', () => {
     expect(wrapper.find('[data-platform="windows"]').exists()).toBe(true)
     expect(wrapper.find('[data-platform="ios"]').exists()).toBe(false)
     expect(wrapper.find('[data-platform="android"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('原生桌面预览 · 支持脚本打包 DMG')
-    expect(wrapper.text()).toContain('双端与 AI 协同体验')
+    expect(wrapper.text()).toContain('桌面预览版 · 支持本地打包 DMG')
+    expect(wrapper.text()).toContain('创作体验预览')
     expect(wrapper.text()).toContain('使用说明')
+    expect(wrapper.text()).not.toContain('AI 协同')
     expect(wrapper.text()).not.toContain('找不到这个应用')
     expect(wrapper.get('a[href="https://saier.yunle.fun/"]').text()).toContain('打开应用')
     expect(wrapper.find('a[href="https://github.com/YunYouJun/saier/releases"]').exists()).toBe(true)
@@ -298,18 +299,22 @@ describe('appDetailPage', () => {
     expect(h.getAppSupport).not.toHaveBeenCalled()
     expect(h.getAppBySlug).toHaveBeenCalledTimes(1)
 
-    // Interactive web mini-canvas brush & color switcher updates without mutating layout.
+    // Interactive web mini-canvas brush, stabilizer toggle & color switcher update without mutating layout.
     const brushButtons = wrapper.findAll('[data-testid="saier-brush-btn"]')
     const colorSwatches = wrapper.findAll('[data-testid="saier-color-swatch"]')
+    const stabilizerToggle = wrapper.get('[data-testid="saier-stabilizer-toggle"]')
     expect(brushButtons).toHaveLength(3)
     expect(colorSwatches).toHaveLength(5)
     await brushButtons[1]!.trigger('click')
     expect(brushButtons[1]!.attributes('aria-pressed')).toBe('true')
-    expect(wrapper.text()).toContain('水彩 · 可直接试画')
+    expect(wrapper.text()).toContain('水彩 · 防抖开 · 直接在画纸上试画')
+    await stabilizerToggle.trigger('click')
+    expect(stabilizerToggle.attributes('aria-pressed')).toBe('false')
+    expect(wrapper.text()).toContain('水彩 · 原笔迹 · 直接在画纸上试画')
     await colorSwatches[2]!.trigger('click')
     expect(colorSwatches[2]!.attributes('aria-pressed')).toBe('true')
 
-    // All 4 showcase tabs & panels stay mounted; switching to AI协同 & 3D updates MVCC status interactively.
+    // All 4 showcase tabs & panels stay mounted; switching to 快速水印 previews presets & custom signature live.
     const tabs = wrapper.findAll('[role="tab"]')
     const panels = wrapper.findAll('[role="tabpanel"]')
     expect(tabs).toHaveLength(4)
@@ -321,14 +326,16 @@ describe('appDetailPage', () => {
     await tabs[2]!.trigger('click')
     expect(tabs[2]!.attributes('aria-selected')).toBe('true')
     expect(panels[2]!.attributes('aria-hidden')).toBe('false')
-    expect(wrapper.text()).toContain('proposal/ai-shading 待验收')
+    expect(wrapper.text()).toContain('原像素保护 · 自定义水印规划中')
 
-    const aiActions = wrapper.findAll('[data-testid="saier-ai-action"]')
-    expect(aiActions).toHaveLength(3)
-    await aiActions[0]!.trigger('click')
-    expect(wrapper.text()).toContain('已采纳至 main · Cmd+Z 可单步撤回')
-    await aiActions[1]!.trigger('click')
-    expect(wrapper.text()).toContain('已分叉为 AiDraft 图层')
+    const watermarkPresets = wrapper.findAll('[data-testid="saier-watermark-preset"]')
+    expect(watermarkPresets).toHaveLength(3)
+    await watermarkPresets[1]!.trigger('click')
+    expect(watermarkPresets[1]!.attributes('aria-pressed')).toBe('true')
+
+    const watermarkInput = wrapper.get('[data-testid="saier-watermark-text"]')
+    await watermarkInput.setValue('@画师小云')
+    expect(panels[2]!.text()).toContain('© @画师小云')
   })
 
   it('promotes download CTA to primary and omits web card for native-only apps', async () => {
@@ -532,6 +539,7 @@ describe('appDetailPage', () => {
       moveTo: vi.fn(),
       lineTo: vi.fn(),
       bezierCurveTo: vi.fn(),
+      quadraticCurveTo: vi.fn(),
       stroke: vi.fn(),
       arc: vi.fn(),
       fill: vi.fn(),
@@ -554,12 +562,12 @@ describe('appDetailPage', () => {
       await canvas.trigger('pointerup', { pointerId: 1 })
       expect(clearRect.mock.calls.length).toBe(callsBeforeFirstStroke + 1)
 
-      // Second stroke at fractional DPR (1.25 -> 300x140) must NOT reset width or call clearRect again.
+      // Second stroke at fractional DPR (1.25 -> 350x190) must NOT reset width or call clearRect again.
       await canvas.trigger('pointerdown', { clientX: 60, clientY: 40, pointerId: 1 })
       await canvas.trigger('pointerup', { pointerId: 1 })
       expect(clearRect.mock.calls.length).toBe(callsBeforeFirstStroke + 1)
-      expect((canvas.element as HTMLCanvasElement).width).toBe(300)
-      expect((canvas.element as HTMLCanvasElement).height).toBe(140)
+      expect((canvas.element as HTMLCanvasElement).width).toBe(350)
+      expect((canvas.element as HTMLCanvasElement).height).toBe(190)
     }
     finally {
       HTMLCanvasElement.prototype.getContext = origGetContext

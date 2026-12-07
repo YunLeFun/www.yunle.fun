@@ -21,12 +21,60 @@ describe('paper-craft pop-up book fold tokens and classes', () => {
     const tokensCss = await readFile(resolve(process.cwd(), 'app/assets/css/atmosphere-tokens.css'), 'utf8')
 
     expect(tokensCss).toContain('--ylf-paper-crease:')
+    expect(tokensCss).toContain('--ylf-paper-card-shadow-active:')
+    expect(tokensCss).toContain('--ylf-paper-panel-shadow:')
+    expect(tokensCss).toContain('--ylf-paper-ui-rim:')
     expect(tokensCss).toContain('--ylf-popup-perspective:')
     expect(tokensCss).toContain('--ylf-popup-angle: -34deg;')
     expect(tokensCss).toContain('--ylf-popup-ease:')
     expect(tokensCss).toContain('--ylf-popup-duration:')
     expect(tokensCss).toContain('--ylf-popup-angle: 0deg;')
     expect(tokensCss).toContain('--ylf-popup-duration: 0ms;')
+
+    const activeMatches = tokensCss.match(/--ylf-paper-card-shadow-active:/g) ?? []
+    expect(activeMatches.length).toBeGreaterThanOrEqual(2)
+    const panelMatches = tokensCss.match(/--ylf-paper-panel-shadow:/g) ?? []
+    expect(panelMatches.length).toBeGreaterThanOrEqual(2)
+    const uiRimMatches = tokensCss.match(/--ylf-paper-ui-rim:/g) ?? []
+    expect(uiRimMatches.length).toBeGreaterThanOrEqual(2)
+
+    const supportsIdx = tokensCss.indexOf('@supports (animation-timing-function: linear(0, 1))')
+    const reducedIdx = tokensCss.indexOf('@media (prefers-reduced-motion: reduce)')
+    expect(supportsIdx).toBeGreaterThan(-1)
+    expect(reducedIdx).toBeGreaterThan(supportsIdx)
+    expect(tokensCss.slice(supportsIdx, reducedIdx)).toContain('linear(')
+  })
+
+  it('applies cut-paper grain and restrained ui rim without backdrop-filter in HomeJourneyArt', async () => {
+    const journeyArt = await readFile(resolve(process.cwd(), 'app/components/home/HomeJourneyArt.vue'), 'utf8')
+
+    expect(journeyArt).toContain('var(--ylf-paper-grain)')
+    expect(journeyArt).toContain('var(--ylf-paper-ui-rim)')
+    expect(journeyArt).not.toContain('backdrop-filter')
+  })
+
+  it('keeps :active press rules after :hover and reserves --ylf-popup-ease for entrance keyframes', async () => {
+    const [balloons, journey, appCard, discoveryCard] = await Promise.all([
+      readFile(resolve(process.cwd(), 'app/components/home/HomeHeroBalloons.vue'), 'utf8'),
+      readFile(resolve(process.cwd(), 'app/components/home/HomeJourney.vue'), 'utf8'),
+      readFile(resolve(process.cwd(), 'app/components/home/HomeAppCard.vue'), 'utf8'),
+      readFile(resolve(process.cwd(), 'app/components/apps/AppDiscoveryCard.vue'), 'utf8'),
+    ])
+
+    expect(balloons.indexOf('.home-hero-balloons__link:active')).toBeGreaterThan(
+      balloons.indexOf('.home-hero-balloons__link:hover'),
+    )
+
+    expect(journey).not.toContain('.home-journey__steps li:active')
+    expect(journey.indexOf('.home-journey__steps li:has(a:active)')).toBeGreaterThan(
+      journey.indexOf('.home-journey__steps li:hover'),
+    )
+
+    for (const source of [journey, appCard, discoveryCard]) {
+      const transitions = source.match(/transition:[\s\S]*?;/g) ?? []
+      for (const block of transitions)
+        expect(block).not.toContain('var(--ylf-popup-ease)')
+    }
   })
 
   it('keeps pop-up reveal keyframes non-sticky and disabled under reduced-motion', async () => {

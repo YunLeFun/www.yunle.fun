@@ -70,7 +70,7 @@ withDefaults(defineProps<{
     box-shadow var(--ylf-duration-fast) var(--ylf-ease-standard),
     translate var(--ylf-duration-slow) var(--ylf-ease-spring),
     scale var(--ylf-duration-slow) var(--ylf-ease-spring);
-  animation: home-card-in 800ms var(--ylf-popup-ease) calc(var(--i, 0) * 45ms) backwards;
+  animation: home-card-in var(--ylf-popup-duration) var(--ylf-popup-ease) calc(var(--i, 0) * 45ms) backwards;
 }
 
 @keyframes home-card-in {
@@ -148,7 +148,7 @@ withDefaults(defineProps<{
   font-size: 1.2rem;
   transform-origin: 50% 90%;
   transition:
-    transform var(--ylf-duration-slow) var(--ylf-popup-ease),
+    transform var(--ylf-duration-slow) var(--ylf-ease-spring),
     filter var(--ylf-duration-slow) var(--ylf-ease-standard);
 }
 
@@ -270,9 +270,18 @@ withDefaults(defineProps<{
   translate: 0 -4px;
 }
 
-/* 按下时像轻按一张卡纸，松开后弹回。 */
+/* 按下时像轻按一张卡纸，贴回纸面，松开后弹回。 */
 .home-app-card:active {
-  scale: 0.985;
+  translate: -1px 2px;
+  box-shadow: var(--ylf-paper-card-shadow-active);
+  transition-duration: 90ms;
+  transition-timing-function: ease-out;
+}
+
+.home-app-card.is-highlighted:active {
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--app-accent) 28%, transparent),
+    var(--ylf-paper-card-shadow-active);
 }
 
 .home-app-card__link:focus-visible,

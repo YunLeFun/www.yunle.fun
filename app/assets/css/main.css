@@ -567,7 +567,7 @@ body {
   background: var(--ylf-surface);
   border: 1px solid var(--ui-border-muted);
   border-radius: var(--ylf-radius-lg);
-  box-shadow: var(--ylf-liquid-card-rim), var(--ylf-paper-card-shadow);
+  box-shadow: var(--ylf-paper-card-shadow);
 }
 
 /* hero 白字文字阴影 —— 叠在晴空上的标题/正文提升可读性 */

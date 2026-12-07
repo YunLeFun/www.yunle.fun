@@ -254,17 +254,12 @@ const artwork = ['browse', 'launch', 'account'] as const
     scale var(--ylf-duration-slow) var(--ylf-ease-spring);
 }
 
-/* 与戳云一致的按压回弹。 */
-.home-journey__steps li:active {
-  scale: 0.985;
-}
-
 .home-journey__visual :deep(.journey-art) {
   transform-origin: 50% 95%;
   transition:
-    translate var(--ylf-duration-slow) var(--ylf-popup-ease),
-    rotate var(--ylf-duration-slow) var(--ylf-popup-ease),
-    transform var(--ylf-duration-slow) var(--ylf-popup-ease);
+    translate var(--ylf-duration-slow) var(--ylf-ease-spring),
+    rotate var(--ylf-duration-slow) var(--ylf-ease-spring),
+    transform var(--ylf-duration-slow) var(--ylf-ease-spring);
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
@@ -300,10 +295,6 @@ const artwork = ['browse', 'launch', 'account'] as const
     animation: home-tile-hop 620ms var(--ylf-ease-spring);
   }
 
-  .home-journey__steps li:hover .home-journey__icon {
-    animation: home-icon-wiggle 600ms var(--ylf-ease-standard);
-  }
-
   .home-journey__steps li:hover :deep(.journey-art__click-ring) {
     animation: home-click-ripple calc(var(--ylf-duration-slow) * 2) var(--ylf-ease-standard);
   }
@@ -311,10 +302,14 @@ const artwork = ['browse', 'launch', 'account'] as const
   .home-journey__steps li:hover :deep(.journey-art__cursor) {
     animation: home-cursor-tap var(--ylf-duration-slow) var(--ylf-ease-spring);
   }
+}
 
-  .home-journey__steps li:hover :deep(.journey-art__connection) {
-    animation: home-connection-pulse calc(var(--ylf-duration-slow) * 2) var(--ylf-ease-standard) infinite alternate;
-  }
+/* 仅在按下卡片内真实链接时才轻压贴回纸面，避免整卡误导为可点击容器。 */
+.home-journey__steps li:has(a:active) {
+  translate: -1px 2px;
+  box-shadow: var(--ylf-paper-card-shadow-active);
+  transition-duration: 90ms;
+  transition-timing-function: ease-out;
 }
 
 @keyframes home-plane-fly {
@@ -346,15 +341,6 @@ const artwork = ['browse', 'launch', 'account'] as const
   }
 }
 
-@keyframes home-icon-wiggle {
-  25% {
-    rotate: -14deg;
-  }
-  60% {
-    rotate: 10deg;
-  }
-}
-
 @keyframes home-click-ripple {
   0% {
     opacity: 0.9;
@@ -370,15 +356,6 @@ const artwork = ['browse', 'launch', 'account'] as const
   40% {
     translate: -2px -2px;
     scale: 0.9;
-  }
-}
-
-@keyframes home-connection-pulse {
-  from {
-    border-color: color-mix(in srgb, var(--step-accent) 30%, transparent);
-  }
-  to {
-    border-color: color-mix(in srgb, var(--step-accent) 75%, transparent);
   }
 }
 
@@ -426,7 +403,9 @@ const artwork = ['browse', 'launch', 'account'] as const
   border: 1px solid color-mix(in srgb, var(--step-accent) 24%, transparent);
   border-radius: var(--ylf-radius-sm);
   background: var(--ui-bg-elevated);
-  box-shadow: 0 2px 0 color-mix(in srgb, var(--step-accent) 18%, transparent);
+  box-shadow:
+    inset -1px 1px 0 var(--ylf-paper-ui-rim),
+    -1.5px 2.5px 0 color-mix(in srgb, var(--step-accent) 22%, transparent);
   color: color-mix(in srgb, var(--step-accent) 82%, var(--ui-text-highlighted));
   font-family: var(--ylf-font-heading);
   font-size: 0.85rem;
@@ -592,8 +571,8 @@ const artwork = ['browse', 'launch', 'account'] as const
     transition: none;
   }
 
-  .home-journey__steps li:active {
-    scale: none;
+  .home-journey__steps li:has(a:active) {
+    translate: none;
   }
 }
 

@@ -39,7 +39,7 @@ defineProps<{
   background-size:
     64px 64px,
     100% 100%;
-  box-shadow: var(--ylf-paper-card-shadow);
+  box-shadow: var(--ylf-paper-panel-shadow);
 }
 .settings-header__copy {
   position: relative;

@@ -36,16 +36,25 @@
 
   /* Paper-Craft Theater Tokens: top-right light -> bottom-left colored shadow + crisp cut rim */
   --ylf-paper-rim: color-mix(in srgb, var(--cloud-light) 92%, #ffffff);
+  --ylf-paper-ui-rim: color-mix(in srgb, var(--ylf-paper-rim) 80%, transparent);
   --ylf-paper-shadow-color: color-mix(in srgb, var(--cloud-deep) 56%, var(--cloud-sky-horizon));
   --ylf-paper-ui-shadow: #638eaf;
   --ylf-paper-shadow-sm: -2px 4px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 24%, transparent);
   --ylf-paper-shadow-md: -4px 7px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 28%, transparent);
   --ylf-paper-card-shadow:
-    0 2px 0 color-mix(in srgb, var(--ylf-paper-ui-shadow) 16%, transparent),
-    0 10px 22px -14px color-mix(in srgb, var(--ylf-paper-ui-shadow) 28%, transparent);
+    inset -1px 1px 0 color-mix(in srgb, var(--ylf-paper-rim) 78%, transparent),
+    -1px 2px 0 color-mix(in srgb, var(--ylf-paper-ui-shadow) 13%, transparent),
+    -3px 10px 22px -12px color-mix(in srgb, var(--ylf-paper-ui-shadow) 30%, transparent);
   --ylf-paper-card-shadow-hover:
-    0 4px 0 color-mix(in srgb, var(--ylf-paper-ui-shadow) 22%, transparent),
-    0 18px 32px -16px color-mix(in srgb, var(--ylf-paper-ui-shadow) 36%, transparent);
+    inset -1px 1px 0 color-mix(in srgb, var(--ylf-paper-rim) 88%, transparent),
+    -2px 4px 0 color-mix(in srgb, var(--ylf-paper-ui-shadow) 19%, transparent),
+    -5px 18px 32px -14px color-mix(in srgb, var(--ylf-paper-ui-shadow) 38%, transparent);
+  --ylf-paper-card-shadow-active:
+    inset -1px 1px 0 color-mix(in srgb, var(--ylf-paper-rim) 55%, transparent),
+    0 1px 1px color-mix(in srgb, var(--ylf-paper-ui-shadow) 32%, transparent);
+  --ylf-paper-panel-shadow:
+    -1px 2px 0 color-mix(in srgb, var(--ylf-paper-ui-shadow) 13%, transparent),
+    -3px 10px 22px -12px color-mix(in srgb, var(--ylf-paper-ui-shadow) 30%, transparent);
   --ylf-paper-grain: url('/textures/paper-grain.png');
   --ylf-paper-window-glow: #fff2c6;
   --ylf-paper-window-bloom: rgb(255 232 168 / 0%);
@@ -77,11 +86,13 @@
 :root[data-sky-phase='dawn'] {
   --ylf-atmo-accent-from: #fff6e0;
   --ylf-atmo-accent-to: #ffd1dc;
+  --ylf-paper-ui-shadow: color-mix(in srgb, var(--cloud-deep) 18%, #638eaf);
 }
 
 :root[data-sky-phase='golden'] {
   --ylf-atmo-accent-from: #fff7d6;
   --ylf-atmo-accent-to: #ffcf9e;
+  --ylf-paper-ui-shadow: color-mix(in srgb, var(--cloud-deep) 18%, #638eaf);
 }
 
 :root[data-sky-phase='night'] {
@@ -97,12 +108,15 @@
   --ylf-atmo-accent-to: #ffe0cc;
 
   --ylf-paper-rim: var(--ylf-cloud-rim, #ffd9c4);
+  --ylf-paper-ui-rim: rgb(255 255 255 / 10%);
   --ylf-paper-shadow-color: color-mix(in srgb, #080d22 70%, var(--cloud-rail));
   --ylf-paper-ui-shadow: #000000;
   --ylf-paper-card-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 5%), 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px -16px rgb(0 0 0 / 60%);
+    inset -1px 1px 0 rgb(255 255 255 / 6%), -1px 2px 0 rgb(0 0 0 / 42%), -3px 12px 32px -16px rgb(0 0 0 / 60%);
   --ylf-paper-card-shadow-hover:
-    inset 0 1px 0 rgb(255 255 255 / 8%), 0 2px 6px rgb(0 0 0 / 45%), 0 18px 36px -16px rgb(0 0 0 / 72%);
+    inset -1px 1px 0 rgb(255 255 255 / 9%), -2px 4px 0 rgb(0 0 0 / 48%), -5px 18px 36px -16px rgb(0 0 0 / 72%);
+  --ylf-paper-card-shadow-active: inset -1px 1px 0 rgb(255 255 255 / 4%), 0 1px 2px rgb(0 0 0 / 54%);
+  --ylf-paper-panel-shadow: -1px 2px 0 rgb(0 0 0 / 42%), -3px 12px 32px -16px rgb(0 0 0 / 60%);
   --ylf-paper-window-glow: #ffe4a3;
   --ylf-paper-window-bloom: rgb(255 216 140 / 68%);
   --ylf-paper-crease: transparent;
@@ -136,6 +150,45 @@
   .dark,
   .ylf-theme-dark {
     --ylf-stage-inset: 1rem;
+  }
+}
+
+@supports (animation-timing-function: linear(0, 1)) {
+  :root,
+  .ylf-theme-light,
+  .dark,
+  .ylf-theme-dark {
+    --ylf-popup-ease: linear(
+      0,
+      0.024,
+      0.09,
+      0.19,
+      0.31,
+      0.46,
+      0.62,
+      0.78,
+      0.92,
+      1.04,
+      1.11,
+      1.12,
+      1.08,
+      1.02,
+      0.97,
+      0.955,
+      0.97,
+      1,
+      1.022,
+      1.026,
+      1.015,
+      1,
+      0.992,
+      0.995,
+      1.004,
+      1.004,
+      1,
+      1
+    );
+    --ylf-popup-duration: 860ms;
   }
 }
 

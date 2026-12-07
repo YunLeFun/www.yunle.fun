@@ -345,7 +345,7 @@ onBeforeUnmount(() => {
   border-radius: var(--ylf-radius-stage);
   padding: clamp(3.5rem, 8vw, 5.5rem) clamp(1.25rem, 5vw, 3rem);
   text-align: center;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%);
+  box-shadow: inset -1px 1px 0 color-mix(in srgb, var(--ylf-paper-rim) 45%, transparent);
   content-visibility: auto;
   contain-intrinsic-block-size: auto 24rem;
 }

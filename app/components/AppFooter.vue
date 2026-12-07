@@ -167,6 +167,6 @@ const columns = [{
 }
 
 .ylf-footer-medallion {
-  box-shadow: var(--ylf-paper-card-shadow);
+  box-shadow: var(--ylf-paper-panel-shadow);
 }
 </style>

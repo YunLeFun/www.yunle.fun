@@ -182,9 +182,7 @@ function pickRandomApp() {
   border: 1px solid var(--ylf-mat-stage-border);
   border-radius: var(--ylf-radius-stage);
   background: var(--ylf-mat-stage-bg);
-  box-shadow:
-    inset 0 1px 0 var(--ylf-glass-highlight),
-    var(--ylf-paper-card-shadow);
+  box-shadow: var(--ylf-paper-card-shadow);
 }
 
 .home-app-gallery__header {
@@ -240,7 +238,7 @@ function pickRandomApp() {
   border-radius: 1rem;
   padding: 0.6rem 0.85rem;
   background: var(--ui-bg-elevated);
-  box-shadow: var(--ylf-paper-card-shadow);
+  box-shadow: var(--ylf-paper-shadow-sm);
   transition:
     border-color var(--ylf-duration-fast) var(--ylf-ease-standard),
     box-shadow var(--ylf-duration-fast) var(--ylf-ease-standard),
@@ -282,10 +280,19 @@ function pickRandomApp() {
   color: var(--ui-text-muted);
 }
 
-.home-app-gallery__account:hover {
-  border-color: var(--ylf-ring);
-  box-shadow: var(--ylf-paper-card-shadow-hover);
-  translate: 0 -1px;
+@media (hover: hover) and (pointer: fine) {
+  .home-app-gallery__account:hover {
+    border-color: var(--ylf-ring);
+    box-shadow: var(--ylf-paper-card-shadow-hover);
+    translate: 0 -1px;
+  }
+}
+
+.home-app-gallery__account:active {
+  box-shadow: var(--ylf-paper-card-shadow-active);
+  translate: -1px 1.5px;
+  transition-duration: 90ms;
+  transition-timing-function: ease-out;
 }
 
 .home-app-gallery__apps {
@@ -383,10 +390,13 @@ function pickRandomApp() {
   border: 1px solid var(--ui-border);
   border-radius: 50%;
   background: var(--ui-bg-elevated);
+  box-shadow: var(--ylf-paper-shadow-sm);
   color: var(--ui-text-highlighted);
   transition:
     background-color 180ms ease,
-    border-color 180ms ease;
+    border-color 180ms ease,
+    box-shadow var(--ylf-duration-fast) var(--ylf-ease-standard),
+    translate var(--ylf-duration-fast) var(--ylf-ease-standard);
 }
 
 .home-app-gallery__controls .home-app-gallery__shuffle {
@@ -400,12 +410,24 @@ function pickRandomApp() {
   font-weight: 600;
 }
 
-.home-app-gallery__controls button:hover:not(:disabled) {
-  border-color: var(--ylf-ring);
-  background: var(--ylf-surface-hover);
+@media (hover: hover) and (pointer: fine) {
+  .home-app-gallery__controls button:hover:not(:disabled) {
+    border-color: var(--ylf-ring);
+    background: var(--ylf-surface-hover);
+    box-shadow: -2px 5px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 28%, transparent);
+    translate: 0 -1px;
+  }
+}
+
+.home-app-gallery__controls button:active:not(:disabled) {
+  box-shadow: 0 1px 1px color-mix(in srgb, var(--ylf-paper-ui-shadow) 24%, transparent);
+  translate: -1px 1.5px;
+  transition-duration: 90ms;
+  transition-timing-function: ease-out;
 }
 
 .home-app-gallery__controls button:disabled {
+  box-shadow: none;
   opacity: 0.35;
 }
 
@@ -485,6 +507,13 @@ function pickRandomApp() {
   .home-app-gallery__controls button,
   .home-app-gallery__progress span {
     transition: none;
+  }
+
+  .home-app-gallery__account:hover,
+  .home-app-gallery__account:active,
+  .home-app-gallery__controls button:hover,
+  .home-app-gallery__controls button:active {
+    translate: none;
   }
 }
 </style>

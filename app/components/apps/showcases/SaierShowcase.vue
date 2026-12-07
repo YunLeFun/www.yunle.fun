@@ -13,59 +13,62 @@ defineProps<{
 const saierTabs: ShowcaseTabItem[] = [
   {
     id: 'web',
-    label: 'Web 工作台',
-    icon: 'i-lucide-globe',
-    badge: 'saier.yunle.fun · PixiJS v8 + PWA',
-    headline: '零安装即开即画，防丢草稿与云端协作房间',
-    summary: '在浏览器内获得瓦片级光栅压感与多图层体验，自动本地防丢落盘，并支持云端共享房间与快速水印。',
+    label: '试画手感',
+    icon: 'i-lucide-pen-tool',
+    badge: 'saier.yunle.fun · 零安装即开即画',
+    headline: '顺滑压感与防抖，打开网页就能起稿',
+    summary: '在浏览器里直接感受贴近手绘软件的笔锋与混色质感，自动存稿不怕误关，还能拉朋友进共享画房一起画。',
     bullets: [
-      '勾线、铅笔、马克笔、喷枪与实验性书法引擎，支持防抖与压感曲线',
-      'IndexedDB 本地草稿自动防抖 + 云端项目库与账号级笔刷库同步',
-      '一键链接云端共享房间直播作画，支持快速水印工作台原地精修',
+      '勾线、铅笔、水彩、喷枪与书法笔刷，支持防抖与压感粗细变化',
+      '自动本地保存草稿，登录账号即可跨设备同步工程与个人笔刷库',
+      '一键分享链接进入共享画房，实时联机涂鸦或直播演示画法',
     ],
   },
   {
-    id: 'desktop',
-    label: '原生桌面端',
-    icon: 'i-lucide-cpu',
-    badge: 'Rust + SDL3 + wgpu · 120–240Hz',
-    headline: 'SAI2 级低延迟手感 + Procreate 风格纯净延时',
-    summary: 'Saier Studio 采用纯 Rust 场景图与 WGSL Compute 着色器，兼顾高速手绘响应、增量工程与一键成片。',
+    id: 'timelapse',
+    label: '纯净延时',
+    icon: 'i-lucide-film',
+    badge: '无 UI 遮挡 · 30s 精华成片',
+    headline: '后台安静录下每一笔，一键出片自证手绘',
+    summary: '不用额外开录屏软件，也不会把工具栏、缩放抖动和弹窗录进去，画完直接导出干净流畅的绘画过程视频。',
     bullets: [
-      'SDL3 原生压感 + SAI2 双模抖动修正（加权平滑与 S-1..S-7 牵引绳）与水彩湿混色',
-      'Commit 驱动纯净后台录制，零热路径遮挡，一键导出 30s MP4 / 轨迹 MP4 / PNG',
-      'SQLite WAL + zstd 增量 .saier 存盘，原生导入导出多图层 PSD（保留中文图层名）',
+      '桌面端后台记录画布变化，零界面遮挡，一键导出 30 秒精华 MP4',
+      '网页端支持笔迹回放，随时复盘起稿、铺色与细化节奏',
+      '原生支持多图层 PSD 导入导出（保留中文图层名）与安全增量存盘',
     ],
   },
   {
-    id: 'ai-mcp',
-    label: 'AI 协同 & 3D',
-    icon: 'i-lucide-sparkles',
-    badge: 'MCP stdio · MVCC 影子分支 · Blender 5.2',
-    headline: 'AI 在影子分支作画，绝不抢画师鼠标',
-    summary: '开放 11 个标准 MCP 原语供 AI 感知与绘制，所有提案隔离在 MVCC 分支中，经可视化对比后由画师决定去留。',
+    id: 'watermark',
+    label: '快速水印',
+    icon: 'i-lucide-shield-check',
+    badge: '原像素保护 · 支持后续自定义水印',
+    headline: '发图前一键加水印，把作品保护握在自己手里',
+    summary: '将成图拖入画板即可按原像素尺寸进入快速水印模式，实时预览防盗平铺与署名角标，后续还将开放自定义水印素材与预设模板。',
     bullets: [
-      'AI 始终在 proposal/* 影子分支运行，人类的 main 主画布零锁零卡顿',
-      '支持半透明叠加与卷帘分屏验收，一键采纳 / 分叉草稿 / 放弃，支持单步 Cmd/Ctrl+Z 撤回',
-      '内置纯 Rust 3D 参考引擎，并支持 Blender 5.2 LTS 双向实时桥接同步构图机位',
+      '拖入图片直达快速水印工作台，保留原始分辨率、不压缩画质',
+      '支持平铺防盗、角标署名与透明度切换，发图展示更安心',
+      '后续将支持自定义水印样式、个人签章与多套预设一键复用',
     ],
   },
   {
-    id: 'sdk',
-    label: '开源 SDK',
-    icon: 'i-lucide-code-2',
-    badge: 'MPL-2.0 · @saier/* · npm',
-    headline: '可脱离 PixiJS 复用的模块化光栅绘画内核',
-    summary: '面向前端与图形开发者提供 Pixi 无关的光栅核心与协议规范，自由组合画板能力、笔迹回放与自定义笔刷。',
+    id: 'ecosystem',
+    label: '桌面与开源',
+    icon: 'i-lucide-layers',
+    badge: '3D 参考 · @saier/* · MPL-2.0',
+    headline: '3D 构图联动与可复用的开源绘画内核',
+    summary: '桌面端支持 3D 构图参考与 Blender 5.2 实时同步机位；网页绘画引擎模块化开源，也面向开发者提供可选的开放扩展协议。',
     bullets: [
-      '@saier/core（光栅引擎）+ @saier/pixi（显示后端）+ @saier/vue（交互组件）',
-      '开放 .saier.project.json、saier.stroke-log.v1 与 .saierbrush 交换格式',
-      '支持运行时自定义笔刷预设、纸纹贴图以及外部 .myb（MyPaint）笔刷映射',
+      '桌面端内置 3D 参考视图，支持与 Blender 5.2 LTS 双向同步构图机位',
+      '模块化开源 @saier/core / @saier/pixi / @saier/vue，兼容 .myb 笔刷',
+      '提供默认关闭的可选画布扩展协议，隔离草稿层预览、不干扰正常手绘',
     ],
   },
 ]
 
 // ── Tab 1: Mini interactive brush sketchpad ──
+const LOGICAL_WIDTH = 280
+const LOGICAL_HEIGHT = 152
+
 type BrushKind = 'pen' | 'watercolor' | 'airbrush'
 
 const brushOptions: Array<{ id: BrushKind, label: string }> = [
@@ -75,19 +78,28 @@ const brushOptions: Array<{ id: BrushKind, label: string }> = [
 ]
 
 const colorSwatches = [
-  { label: '晴空蓝', hex: '#2563eb' },
-  { label: '青色', hex: '#06b6d4' },
-  { label: '鲜绿', hex: '#22c55e' },
-  { label: '珊瑚橙', hex: '#ff6b4a' },
-  { label: '桃粉', hex: '#ec4899' },
+  { label: '群青蓝', hex: '#2563eb' },
+  { label: '松石青', hex: '#0d9488' },
+  { label: '琥珀暖', hex: '#f59e0b' },
+  { label: '珊瑚红', hex: '#f43f5e' },
+  { label: '墨炭黑', hex: '#1e293b' },
 ]
 
 const selectedBrush = ref<BrushKind>('pen')
 const selectedColor = ref('#2563eb')
+const stabilizerEnabled = ref(true)
 const strokeCount = ref(0)
 const miniCanvasRef = shallowRef<HTMLCanvasElement | null>(null)
 const isDrawing = shallowRef(false)
-let lastPoint: { x: number, y: number } | null = null
+
+interface CanvasPoint {
+  x: number
+  y: number
+  pressure: number
+}
+
+let lastPoint: CanvasPoint | null = null
+let lastMidPoint: { x: number, y: number } | null = null
 
 const selectedBrushLabel = computed(() =>
   brushOptions.find(item => item.id === selectedBrush.value)?.label ?? '勾线',
@@ -108,17 +120,15 @@ function setupCanvasDpr(canvas: HTMLCanvasElement): CanvasRenderingContext2D | n
   const ctx = get2dContext(canvas)
   if (!ctx)
     return null
-  const logicalWidth = 240
-  const logicalHeight = 112
   const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1
-  const targetWidth = Math.round(logicalWidth * dpr)
-  const targetHeight = Math.round(logicalHeight * dpr)
+  const targetWidth = Math.round(LOGICAL_WIDTH * dpr)
+  const targetHeight = Math.round(LOGICAL_HEIGHT * dpr)
   if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
     canvas.width = targetWidth
     canvas.height = targetHeight
     strokeCount.value = 0
   }
-  ctx.setTransform(targetWidth / logicalWidth, 0, 0, targetHeight / logicalHeight, 0, 0)
+  ctx.setTransform(targetWidth / LOGICAL_WIDTH, 0, 0, targetHeight / LOGICAL_HEIGHT, 0, 0)
   return ctx
 }
 
@@ -129,24 +139,59 @@ function drawSampleStroke() {
   const ctx = setupCanvasDpr(canvas)
   if (!ctx)
     return
-  ctx.clearRect(0, 0, 240, 112)
+  ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT)
 
-  const gradient = ctx.createLinearGradient(22, 74, 214, 34)
-  gradient.addColorStop(0, '#2563eb')
-  gradient.addColorStop(0.28, '#06b6d4')
-  gradient.addColorStop(0.55, '#22c55e')
-  gradient.addColorStop(0.8, '#ff6b4a')
-  gradient.addColorStop(1, '#ec4899')
+  // Soft translucent watercolor washes in background
+  ctx.save()
+  ctx.globalAlpha = 0.2
+  ctx.fillStyle = '#0d9488'
+  ctx.beginPath()
+  ctx.arc(82, 88, 34, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.fillStyle = '#f59e0b'
+  ctx.beginPath()
+  ctx.arc(166, 62, 28, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.fillStyle = '#f43f5e'
+  ctx.beginPath()
+  ctx.arc(214, 78, 22, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+
+  // Expressive tapered calligraphy ribbon
+  const gradient = ctx.createLinearGradient(28, 108, 246, 44)
+  gradient.addColorStop(0, '#1e293b')
+  gradient.addColorStop(0.35, '#2563eb')
+  gradient.addColorStop(0.7, '#0d9488')
+  gradient.addColorStop(1, '#f43f5e')
 
   ctx.save()
   ctx.strokeStyle = gradient
-  ctx.lineWidth = 4.5
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
+
+  ctx.lineWidth = 5.2
   ctx.beginPath()
-  ctx.moveTo(22, 74)
-  ctx.bezierCurveTo(64, 22, 108, 92, 152, 42)
-  ctx.bezierCurveTo(176, 16, 198, 56, 216, 34)
+  ctx.moveTo(28, 108)
+  ctx.bezierCurveTo(72, 34, 122, 126, 174, 58)
+  ctx.stroke()
+
+  ctx.lineWidth = 3.2
+  ctx.beginPath()
+  ctx.moveTo(174, 58)
+  ctx.bezierCurveTo(202, 24, 226, 78, 248, 44)
+  ctx.stroke()
+
+  // Delicate botanical leaf flourish
+  ctx.strokeStyle = '#0d9488'
+  ctx.lineWidth = 1.6
+  ctx.globalAlpha = 0.85
+  ctx.beginPath()
+  ctx.moveTo(186, 98)
+  ctx.bezierCurveTo(198, 82, 220, 82, 232, 92)
+  ctx.bezierCurveTo(218, 106, 198, 108, 186, 98)
   ctx.stroke()
   ctx.restore()
 }
@@ -155,44 +200,92 @@ onMounted(() => {
   drawSampleStroke()
 })
 
-function getCanvasPoint(event: PointerEvent, canvas: HTMLCanvasElement) {
+function getCanvasPoint(event: PointerEvent, canvas: HTMLCanvasElement): CanvasPoint {
   const rect = canvas.getBoundingClientRect()
-  const scaleX = rect.width > 0 ? 240 / rect.width : 1
-  const scaleY = rect.height > 0 ? 112 / rect.height : 1
+  const scaleX = rect.width > 0 ? LOGICAL_WIDTH / rect.width : 1
+  const scaleY = rect.height > 0 ? LOGICAL_HEIGHT / rect.height : 1
+  const rawPressure = typeof event.pressure === 'number' && event.pressure > 0 ? event.pressure : 0.5
   return {
     x: (event.clientX - rect.left) * scaleX,
     y: (event.clientY - rect.top) * scaleY,
+    pressure: Math.min(1, Math.max(0.2, rawPressure)),
   }
 }
 
-function drawSegment(
+function drawSmoothStroke(
   ctx: CanvasRenderingContext2D,
-  from: { x: number, y: number },
-  to: { x: number, y: number },
+  from: CanvasPoint,
+  to: CanvasPoint,
 ) {
   ctx.save()
   if (selectedBrush.value === 'airbrush') {
     ctx.fillStyle = selectedColor.value
-    ctx.globalAlpha = 0.16
-    for (let i = 0; i < 6; i += 1) {
-      const offsetX = (Math.sin((to.x + i * 17) * 0.7) * 8)
-      const offsetY = (Math.cos((to.y + i * 23) * 0.7) * 8)
+    const steps = 7
+    for (let i = 0; i < steps; i += 1) {
+      const angle = (to.x * 0.37 + to.y * 0.53 + i * 1.15)
+      const radius = 2 + ((i * 3.1) % 8.5)
+      const offsetX = Math.cos(angle) * radius
+      const offsetY = Math.sin(angle) * radius
+      ctx.globalAlpha = 0.08 + (i % 3) * 0.04
       ctx.beginPath()
-      ctx.arc(to.x + offsetX, to.y + offsetY, 2.2, 0, Math.PI * 2)
+      ctx.arc(to.x + offsetX, to.y + offsetY, 2.4, 0, Math.PI * 2)
       ctx.fill()
     }
+    ctx.restore()
+    return
   }
-  else {
+
+  const mid = {
+    x: (from.x + to.x) / 2,
+    y: (from.y + to.y) / 2,
+  }
+  const start = lastMidPoint ?? from
+  const dist = Math.hypot(to.x - from.x, to.y - from.y)
+
+  if (selectedBrush.value === 'watercolor') {
     ctx.strokeStyle = selectedColor.value
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
-    ctx.lineWidth = selectedBrush.value === 'watercolor' ? 8 : 3
-    ctx.globalAlpha = selectedBrush.value === 'watercolor' ? 0.34 : 0.95
+
+    // Outer translucent wash halo
+    ctx.globalAlpha = 0.18
+    ctx.lineWidth = 10 + to.pressure * 3
     ctx.beginPath()
-    ctx.moveTo(from.x, from.y)
-    ctx.lineTo(to.x, to.y)
+    ctx.moveTo(start.x, start.y)
+    if (typeof ctx.quadraticCurveTo === 'function')
+      ctx.quadraticCurveTo(from.x, from.y, mid.x, mid.y)
+    else
+      ctx.lineTo(mid.x, mid.y)
+    ctx.stroke()
+
+    // Core pigment glaze
+    ctx.globalAlpha = 0.28
+    ctx.lineWidth = 6.2 + to.pressure * 2
+    ctx.beginPath()
+    ctx.moveTo(start.x, start.y)
+    if (typeof ctx.quadraticCurveTo === 'function')
+      ctx.quadraticCurveTo(from.x, from.y, mid.x, mid.y)
+    else
+      ctx.lineTo(mid.x, mid.y)
     ctx.stroke()
   }
+  else {
+    const speedFactor = Math.max(0.55, 1.25 - Math.min(dist, 24) / 36)
+    ctx.strokeStyle = selectedColor.value
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.globalAlpha = 0.94
+    ctx.lineWidth = Math.max(1.6, 2.8 * speedFactor * (0.75 + to.pressure * 0.5))
+    ctx.beginPath()
+    ctx.moveTo(start.x, start.y)
+    if (typeof ctx.quadraticCurveTo === 'function')
+      ctx.quadraticCurveTo(from.x, from.y, mid.x, mid.y)
+    else
+      ctx.lineTo(mid.x, mid.y)
+    ctx.stroke()
+  }
+
+  lastMidPoint = mid
   ctx.restore()
 }
 
@@ -204,12 +297,13 @@ function handleCanvasPointerDown(event: PointerEvent) {
   if (!ctx)
     return
   if (strokeCount.value === 0)
-    ctx.clearRect(0, 0, 240, 112)
+    ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT)
 
   isDrawing.value = true
   const pt = getCanvasPoint(event, canvas)
   lastPoint = pt
-  drawSegment(ctx, pt, pt)
+  lastMidPoint = { x: pt.x, y: pt.y }
+  drawSmoothStroke(ctx, pt, pt)
   strokeCount.value += 1
   canvas.setPointerCapture?.(event.pointerId)
 }
@@ -223,9 +317,15 @@ function handleCanvasPointerMove(event: PointerEvent) {
   const ctx = get2dContext(canvas)
   if (!ctx)
     return
-  const pt = getCanvasPoint(event, canvas)
-  drawSegment(ctx, lastPoint, pt)
-  lastPoint = pt
+  const raw = getCanvasPoint(event, canvas)
+  const alpha = stabilizerEnabled.value ? 0.35 : 1
+  const smoothed: CanvasPoint = {
+    x: lastPoint.x + (raw.x - lastPoint.x) * alpha,
+    y: lastPoint.y + (raw.y - lastPoint.y) * alpha,
+    pressure: lastPoint.pressure + (raw.pressure - lastPoint.pressure) * 0.5,
+  }
+  drawSmoothStroke(ctx, lastPoint, smoothed)
+  lastPoint = smoothed
 }
 
 function handleCanvasPointerUp(event: PointerEvent) {
@@ -233,16 +333,23 @@ function handleCanvasPointerUp(event: PointerEvent) {
     return
   isDrawing.value = false
   lastPoint = null
+  lastMidPoint = null
   miniCanvasRef.value?.releasePointerCapture?.(event.pointerId)
 }
 
 function clearMiniCanvas() {
   strokeCount.value = 0
+  lastPoint = null
+  lastMidPoint = null
   drawSampleStroke()
 }
 
 // ── Tab 2: Pure-Canvas Timelapse preview ──
 const timelapseProgress = ref(75)
+const isCleanCapture = ref(true)
+const isTimelapsePlaying = ref(false)
+let timelapseTimer: ReturnType<typeof setInterval> | undefined
+
 const timelapseStages = [
   { label: '线稿', value: 25 },
   { label: '铺色', value: 50 },
@@ -250,45 +357,75 @@ const timelapseStages = [
   { label: '成图', value: 100 },
 ]
 
-// ── Tab 3: MVCC Shadow Branch Proposal Reviewer ──
-type AiBranchState = 'pending' | 'accepted' | 'forked' | 'rejected'
-
-const aiSplitPercent = ref(55)
-const aiBranchState = ref<AiBranchState>('pending')
-
-const aiBranchStatusLabel = computed(() => {
-  switch (aiBranchState.value) {
-    case 'accepted':
-      return '已采纳至 main · Cmd+Z 可单步撤回'
-    case 'forked':
-      return '已分叉为 AiDraft 图层'
-    case 'rejected':
-      return '已丢弃提案 · main 零污染'
-    default:
-      return 'proposal/ai-shading 待验收'
+function stopTimelapsePlayback() {
+  isTimelapsePlaying.value = false
+  if (timelapseTimer !== undefined) {
+    clearInterval(timelapseTimer)
+    timelapseTimer = undefined
   }
+}
+
+function toggleTimelapsePlayback() {
+  if (isTimelapsePlaying.value) {
+    stopTimelapsePlayback()
+    return
+  }
+  if (timelapseProgress.value >= 100)
+    timelapseProgress.value = 15
+  isTimelapsePlaying.value = true
+  timelapseTimer = setInterval(() => {
+    if (timelapseProgress.value >= 100)
+      timelapseProgress.value = 15
+    else
+      timelapseProgress.value = Math.min(100, timelapseProgress.value + 5)
+  }, 220)
+}
+
+function selectTimelapseStage(value: number) {
+  stopTimelapsePlayback()
+  timelapseProgress.value = value
+}
+
+onBeforeUnmount(() => {
+  stopTimelapsePlayback()
 })
 
-// ── Copyable CLI snippets ──
-const MCP_COMMAND = 'saier-studio mcp-stdio'
+// ── Tab 3: Quick Watermark & Custom Signature Preview ──
+type WatermarkPreset = 'tiled' | 'corner' | 'stamp'
+
+const watermarkPresets: Array<{ id: WatermarkPreset, label: string }> = [
+  { id: 'tiled', label: '斜向平铺' },
+  { id: 'corner', label: '角标署名' },
+  { id: 'stamp', label: '居中防盗' },
+]
+
+const watermarkSplitPercent = ref(45)
+const watermarkPreset = ref<WatermarkPreset>('tiled')
+const watermarkText = ref('@云绘原创')
+
+const effectiveWatermarkText = computed(() =>
+  watermarkText.value.trim() || '@云绘原创',
+)
+
+// ── Tab 4: Copyable SDK snippet ──
 const SDK_COMMAND = 'pnpm add saier'
-const { copiedKey: copiedTarget, failedKey: failedTarget, copy: copyCommand } = useCopyFeedback<'mcp' | 'sdk'>()
+const { copiedKey: copiedTarget, failedKey: failedTarget, copy: copyCommand } = useCopyFeedback<'sdk'>()
 </script>
 
 <template>
   <AppShowcaseTabs
     section-id="saier-showcase"
-    title="双端与 AI 协同体验"
+    title="创作体验预览"
     :subtitle="landing.eyebrowTag || `${appName} 双端工作台`"
     tablist-label="切换云绘能力预览"
     :tabs="saierTabs"
-    stage-width="17.5rem"
+    stage-width="20rem"
   >
     <template #stage="{ tab }">
-      <!-- Tab 1: Web 迷你互动试画板 -->
+      <!-- Tab 1: 互动试画纸 -->
       <div
         v-if="tab.id === 'web'"
-        class="rounded-[var(--ylf-radius)] border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] p-3 shadow-xs"
+        class="rounded-[var(--ylf-radius)] border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] p-3.5 shadow-xs"
       >
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-1">
@@ -307,22 +444,36 @@ const { copiedKey: copiedTarget, failedKey: failedTarget, copy: copyCommand } = 
               {{ brush.label }}
             </button>
           </div>
-          <button
-            type="button"
-            data-testid="saier-canvas-clear"
-            class="cursor-pointer rounded px-1.5 py-0.5 text-[11px] text-dimmed transition-colors hover:bg-[var(--ui-bg-muted)] hover:text-highlighted"
-            @click="clearMiniCanvas"
-          >
-            重置
-          </button>
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              data-testid="saier-stabilizer-toggle"
+              :aria-pressed="stabilizerEnabled"
+              class="cursor-pointer rounded px-1.5 py-0.5 text-[11px] font-medium transition-colors"
+              :class="stabilizerEnabled
+                ? 'bg-primary/12 text-primary'
+                : 'bg-[var(--ui-bg-muted)] text-muted hover:text-highlighted'"
+              @click="stabilizerEnabled = !stabilizerEnabled"
+            >
+              防抖
+            </button>
+            <button
+              type="button"
+              data-testid="saier-canvas-clear"
+              class="cursor-pointer rounded px-1.5 py-0.5 text-[11px] text-dimmed transition-colors hover:bg-[var(--ui-bg-muted)] hover:text-highlighted"
+              @click="clearMiniCanvas"
+            >
+              重置
+            </button>
+          </div>
         </div>
 
-        <div class="saier-sketchpad mt-2 overflow-hidden rounded-[var(--ylf-radius-sm)] border border-[var(--ui-border-muted)]">
+        <div class="saier-sketchpad mt-2.5 overflow-hidden rounded-[var(--ylf-radius-sm)] border border-[var(--ui-border-muted)]">
           <canvas
             ref="miniCanvasRef"
             data-testid="saier-mini-canvas"
             aria-label="云绘迷你试画板"
-            class="block h-28 w-full cursor-crosshair touch-none"
+            class="block h-38 w-full cursor-crosshair touch-none"
             @pointerdown="handleCanvasPointerDown"
             @pointermove="handleCanvasPointerMove"
             @pointerup="handleCanvasPointerUp"
@@ -345,51 +496,133 @@ const { copiedKey: copiedTarget, failedKey: failedTarget, copy: copyCommand } = 
               @click="selectedColor = swatch.hex"
             />
           </div>
-          <span class="font-mono text-[10px] text-dimmed">
-            {{ selectedBrushLabel }} · {{ strokeCount > 0 ? `${strokeCount} 笔` : '可直接试画' }}
+          <span class="truncate font-mono text-[10px] text-dimmed">
+            {{ selectedBrushLabel }} · {{ stabilizerEnabled ? '防抖开' : '原笔迹' }} · {{ strokeCount > 0 ? `${strokeCount} 笔` : '直接在画纸上试画' }}
           </span>
         </div>
       </div>
 
-      <!-- Tab 2: 原生桌面端 30s 纯净延时预览 -->
+      <!-- Tab 2: 30s 纯净延时预览 -->
       <div
-        v-else-if="tab.id === 'desktop'"
-        class="rounded-[var(--ylf-radius)] border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] p-3 shadow-xs"
+        v-else-if="tab.id === 'timelapse'"
+        class="rounded-[var(--ylf-radius)] border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] p-3.5 shadow-xs"
       >
         <div class="flex items-center justify-between gap-2 text-[11px]">
           <span class="font-semibold text-highlighted">纯净画布延时</span>
-          <div class="flex items-center gap-1.5 font-mono text-[10px]">
-            <span class="rounded bg-[var(--ui-bg-muted)] px-1.5 py-0.5 text-muted">SDL3 · &lt;4ms</span>
-            <span class="rounded bg-primary/12 px-1.5 py-0.5 font-medium text-primary">30s MP4</span>
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="saier-timelapse-clean-toggle"
+              :aria-pressed="isCleanCapture"
+              class="cursor-pointer rounded px-1.5 py-0.5 font-mono text-[10px] font-medium transition-colors"
+              :class="isCleanCapture
+                ? 'bg-primary/12 text-primary'
+                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'"
+              @click="isCleanCapture = !isCleanCapture"
+            >
+              {{ isCleanCapture ? '纯净画布' : '含 UI 录屏' }}
+            </button>
+            <button
+              type="button"
+              data-testid="saier-timelapse-play"
+              :aria-label="isTimelapsePlaying ? '暂停过程回放' : '播放过程回放'"
+              class="inline-flex cursor-pointer items-center gap-1 rounded bg-[var(--ui-bg-muted)] px-1.5 py-0.5 text-[10px] font-medium text-highlighted transition-colors hover:bg-[var(--ylf-surface-hover)]"
+              @click="toggleTimelapsePlayback"
+            >
+              <Icon :name="isTimelapsePlaying ? 'i-lucide-pause' : 'i-lucide-play'" class="size-3" aria-hidden="true" />
+              <span>{{ isTimelapsePlaying ? '暂停' : '播放' }}</span>
+            </button>
           </div>
         </div>
 
-        <div class="mt-2 overflow-hidden rounded-[var(--ylf-radius-sm)] border border-[var(--ui-border-muted)] bg-zinc-50 p-2 dark:bg-zinc-900/80">
-          <svg viewBox="0 0 220 88" class="block h-22 w-full" aria-hidden="true">
-            <!-- 底层底色（>= 45%） -->
+        <div class="relative mt-2.5 overflow-hidden rounded-[var(--ylf-radius-sm)] border border-[var(--ui-border-muted)] bg-slate-950/95">
+          <svg viewBox="0 0 280 128" class="block h-32 w-full" aria-hidden="true">
+            <defs>
+              <linearGradient id="saier-sky-wash" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#1e1b4b" />
+                <stop offset="65%" stop-color="#4338ca" />
+                <stop offset="100%" stop-color="#fb7185" stop-opacity="0.72" />
+              </linearGradient>
+              <linearGradient id="saier-lake-wash" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#312e81" />
+                <stop offset="100%" stop-color="#0f172a" />
+              </linearGradient>
+              <radialGradient id="saier-lantern-glow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#fde68a" stop-opacity="0.9" />
+                <stop offset="50%" stop-color="#f59e0b" stop-opacity="0.35" />
+                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+
+            <!-- 铺色层（>= 45%） -->
             <g :opacity="timelapseProgress >= 45 ? 1 : 0.08">
-              <circle cx="110" cy="44" r="28" fill="#93c5fd" />
-              <path d="M84 56 Q110 74 136 56 L132 76 L88 76 Z" fill="#60a5fa" />
+              <rect x="0" y="0" width="280" height="86" fill="url(#saier-sky-wash)" />
+              <rect x="0" y="86" width="280" height="42" fill="url(#saier-lake-wash)" />
+              <path d="M0 86 L58 44 L108 72 L168 34 L232 76 L280 54 L280 86 Z" fill="#312e81" />
+              <path d="M0 86 L42 62 L92 80 L146 58 L204 86 Z" fill="#1e1b4b" />
+              <circle cx="218" cy="30" r="13" fill="#fef3c7" />
+              <circle cx="223" cy="28" r="11" fill="#2e2a72" />
             </g>
-            <!-- 光影体积（>= 70%） -->
+
+            <!-- 光影与倒影层（>= 70%） -->
             <g :opacity="timelapseProgress >= 70 ? 1 : 0">
-              <path d="M110 16 A28 28 0 0 1 138 44 A24 24 0 0 1 108 68 Z" fill="#2563eb" opacity="0.4" />
-              <circle cx="98" cy="36" r="8" fill="#facc15" opacity="0.5" />
+              <path d="M168 34 L196 64 L172 68 L154 52 Z" fill="#a5b4fc" opacity="0.28" />
+              <path d="M58 44 L76 62 L52 66 Z" fill="#fda4af" opacity="0.24" />
+              <circle cx="88" cy="74" r="22" fill="url(#saier-lantern-glow)" />
+              <ellipse cx="88" cy="98" rx="18" ry="4" fill="#fbbf24" opacity="0.35" />
+              <ellipse cx="218" cy="100" rx="14" ry="2.5" fill="#fde68a" opacity="0.3" />
             </g>
-            <!-- 高光与彩笔点缀（>= 90%） -->
+
+            <!-- 成图点缀层（>= 90%） -->
             <g :opacity="timelapseProgress >= 90 ? 1 : 0">
-              <circle cx="96" cy="32" r="3" fill="#ffffff" />
-              <path d="M40 62 C64 26, 86 24, 102 30" fill="none" stroke="#ff6b4a" stroke-width="2.5" stroke-linecap="round" />
-              <path d="M142 36 C160 28, 174 44, 186 26" fill="none" stroke="#ec4899" stroke-width="2.5" stroke-linecap="round" />
+              <circle cx="48" cy="22" r="1.3" fill="#fef9c3" />
+              <circle cx="116" cy="18" r="1.1" fill="#e0e7ff" />
+              <circle cx="144" cy="28" r="1.5" fill="#fef9c3" />
+              <circle cx="252" cy="20" r="1.2" fill="#e0e7ff" />
+              <circle cx="64" cy="64" r="1.6" fill="#fde047" />
+              <circle cx="108" cy="60" r="1.4" fill="#fde047" />
+              <circle cx="122" cy="70" r="1.1" fill="#fed7aa" />
             </g>
-            <!-- 线稿（>= 15%） -->
-            <g :opacity="timelapseProgress >= 15 ? 1 : 0.15" fill="none" stroke="currentColor" class="text-zinc-800 dark:text-zinc-200" stroke-width="1.8" stroke-linecap="round">
-              <circle cx="110" cy="44" r="28" />
-              <path d="M98 42 Q102 38 106 42 M116 42 Q120 38 124 42" />
-              <path d="M104 52 Q111 57 118 52" />
-              <path d="M84 58 Q110 74 136 58" />
+
+            <!-- 线稿层（>= 15%） -->
+            <g
+              :opacity="timelapseProgress >= 15 ? 1 : 0.18"
+              fill="none"
+              stroke="#e2e8f0"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M0 86 L58 44 L108 72 L168 34 L232 76 L280 54" stroke-width="1.2" opacity="0.7" />
+              <path d="M14 86 L42 62 L92 80 L146 58 L204 86" stroke-width="1.3" opacity="0.8" />
+              <line x1="0" y1="86" x2="280" y2="86" stroke-width="1.1" opacity="0.65" />
+              <!-- 湖畔灯笼与小舟线稿 -->
+              <line x1="88" y1="62" x2="88" y2="86" stroke-width="1.4" />
+              <rect x="83" y="69" width="10" height="9" rx="2.5" stroke-width="1.3" fill="#fde68a" :fill-opacity="timelapseProgress >= 45 ? 0.85 : 0" />
+              <path d="M132 95 Q150 99 170 95" stroke-width="1.2" opacity="0.7" />
+              <path d="M74 106 Q88 109 102 106" stroke-width="1" opacity="0.5" />
             </g>
           </svg>
+
+          <!-- 对比开关：模拟含 UI 录屏时叠加半透明工具栏遮挡 -->
+          <div
+            v-if="!isCleanCapture"
+            class="pointer-events-none absolute inset-0 flex flex-col justify-between p-1.5"
+            aria-hidden="true"
+          >
+            <div class="flex items-center justify-between rounded bg-black/65 px-2 py-0.5 font-mono text-[9px] text-white/85 backdrop-blur-xs">
+              <span>笔刷 12px · 抖动 S-3</span>
+              <span>125%</span>
+            </div>
+            <div class="flex items-end justify-between">
+              <div class="space-y-1 rounded bg-black/60 p-1 text-[8px] text-white/75">
+                <div class="h-1.5 w-5 rounded bg-white/40" />
+                <div class="h-1.5 w-4 rounded bg-white/25" />
+              </div>
+              <div class="rounded bg-black/60 px-1.5 py-0.5 font-mono text-[8px] text-white/75">
+                图层 4 / 线稿
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="mt-2.5 space-y-2">
@@ -403,6 +636,7 @@ const { copiedKey: copiedTarget, failedKey: failedTarget, copy: copyCommand } = 
               step="5"
               aria-label="拖动预览延时进度"
               class="h-1.5 flex-1 cursor-pointer accent-[var(--app-accent,var(--ui-primary))]"
+              @input="stopTimelapsePlayback"
             >
             <span class="w-8 text-right font-mono text-[10px] text-dimmed tabular-nums">
               {{ timelapseProgress }}%
@@ -417,7 +651,7 @@ const { copiedKey: copiedTarget, failedKey: failedTarget, copy: copyCommand } = 
               :class="timelapseProgress >= stage.value && (stage.value === 100 || timelapseProgress < stage.value + 25)
                 ? 'bg-primary/15 text-primary'
                 : 'bg-[var(--ui-bg-muted)] text-muted hover:text-highlighted'"
-              @click="timelapseProgress = stage.value"
+              @click="selectTimelapseStage(stage.value)"
             >
               {{ stage.label }}
             </button>
@@ -425,126 +659,160 @@ const { copiedKey: copiedTarget, failedKey: failedTarget, copy: copyCommand } = 
         </div>
       </div>
 
-      <!-- Tab 3: AI 协同 MVCC 影子分支验收 -->
+      <!-- Tab 3: 快速水印与自定义署名预览 -->
       <div
-        v-else-if="tab.id === 'ai-mcp'"
-        class="space-y-2.5"
+        v-else-if="tab.id === 'watermark'"
+        class="rounded-[var(--ylf-radius)] border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] p-3.5 shadow-xs"
       >
-        <div class="rounded-[var(--ylf-radius)] border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] p-3 shadow-xs">
-          <div class="flex items-center justify-between gap-2 text-[10px]">
-            <span class="font-mono font-semibold text-highlighted">MVCC 卷帘验收</span>
-            <span class="truncate font-mono text-primary">
-              {{ aiBranchStatusLabel }}
-            </span>
-          </div>
-
-          <div class="relative mt-2 h-20 overflow-hidden rounded-[var(--ylf-radius-sm)] border border-[var(--ui-border-muted)] bg-zinc-50 dark:bg-zinc-900/80">
-            <!-- 左侧：main 原画布线稿 -->
-            <div class="absolute inset-0 flex items-center justify-center">
-              <svg viewBox="0 0 200 76" class="h-full w-full" aria-hidden="true">
-                <rect x="44" y="14" width="112" height="48" rx="10" fill="none" stroke="currentColor" class="text-zinc-500" stroke-width="1.5" stroke-dasharray="4 3" />
-                <path d="M62 50 C82 20, 118 20, 138 50" fill="none" stroke="currentColor" class="text-zinc-800 dark:text-zinc-200" stroke-width="2" stroke-linecap="round" />
-              </svg>
-            </div>
-            <!-- 右侧：proposal/* AI 影子分支铺色层 -->
-            <div
-              class="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-blue-500/18 via-cyan-500/14 to-pink-500/18"
-              :style="{ clipPath: `inset(0 0 0 ${aiSplitPercent}%)` }"
-            >
-              <svg viewBox="0 0 200 76" class="h-full w-full" aria-hidden="true">
-                <rect x="44" y="14" width="112" height="48" rx="10" fill="#3b82f6" fill-opacity="0.22" stroke="#2563eb" stroke-width="1.5" />
-                <path d="M62 50 C82 20, 118 20, 138 50 Z" fill="#06b6d4" fill-opacity="0.45" />
-              </svg>
-            </div>
-            <!-- 卷帘分割线 -->
-            <div
-              class="pointer-events-none absolute inset-y-0 w-0.5 bg-primary"
-              :style="{ left: `${aiSplitPercent}%` }"
-            />
-            <span class="pointer-events-none absolute bottom-1 left-1.5 rounded bg-black/55 px-1 py-0.5 font-mono text-[9px] text-white">
-              main
-            </span>
-            <span class="pointer-events-none absolute right-1.5 bottom-1 rounded bg-primary px-1 py-0.5 font-mono text-[9px] text-white">
-              proposal/*
-            </span>
-          </div>
-
-          <input
-            v-model.number="aiSplitPercent"
-            data-testid="saier-ai-split"
-            type="range"
-            min="15"
-            max="85"
-            aria-label="拖动卷帘对比 main 与 AI 影子分支"
-            class="mt-2 h-1.5 w-full cursor-pointer accent-[var(--app-accent,var(--ui-primary))]"
-          >
-
-          <div class="mt-2 grid grid-cols-3 gap-1.5">
-            <button
-              type="button"
-              data-testid="saier-ai-action"
-              class="cursor-pointer rounded bg-primary/12 px-2 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/20"
-              @click="aiBranchState = 'accepted'"
-            >
-              采纳
-            </button>
-            <button
-              type="button"
-              data-testid="saier-ai-action"
-              class="cursor-pointer rounded bg-[var(--ui-bg-muted)] px-2 py-1 text-[11px] font-medium text-highlighted transition-colors hover:bg-[var(--ylf-surface-hover)]"
-              @click="aiBranchState = 'forked'"
-            >
-              分叉草稿
-            </button>
-            <button
-              type="button"
-              data-testid="saier-ai-action"
-              class="cursor-pointer rounded bg-[var(--ui-bg-muted)] px-2 py-1 text-[11px] font-medium text-muted transition-colors hover:text-highlighted"
-              @click="aiBranchState = 'rejected'"
-            >
-              放弃
-            </button>
-          </div>
+        <div class="flex items-center justify-between gap-2 text-[11px]">
+          <span class="font-semibold text-highlighted">快速水印预览</span>
+          <span class="rounded bg-primary/12 px-1.5 py-0.5 font-mono text-[10px] font-medium text-primary">
+            原像素保护 · 自定义水印规划中
+          </span>
         </div>
 
-        <div class="flex items-center justify-between gap-2 rounded-[var(--ylf-radius-sm)] border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] px-2.5 py-1.5">
-          <code class="truncate font-mono text-[11px] text-highlighted">
-            {{ MCP_COMMAND }}
-          </code>
-          <button
-            type="button"
-            data-testid="saier-copy-mcp"
-            class="shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-[11px] font-medium transition-colors"
-            :class="failedTarget === 'mcp' ? 'text-amber-600 dark:text-amber-400 hover:bg-amber-500/10' : 'text-primary hover:bg-primary/10'"
-            :aria-label="copiedTarget === 'mcp' ? '已复制 MCP 命令' : failedTarget === 'mcp' ? '复制失败，请手动复制' : '复制 MCP 命令'"
-            @click="copyCommand(MCP_COMMAND, 'mcp')"
+        <div class="relative mt-2.5 h-28 overflow-hidden rounded-[var(--ylf-radius-sm)] border border-[var(--ui-border-muted)] bg-sky-50 dark:bg-slate-900">
+          <!-- 底层：原图插画 -->
+          <svg viewBox="0 0 280 112" class="absolute inset-0 h-full w-full" aria-hidden="true">
+            <defs>
+              <linearGradient id="saier-wm-bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#e0f2fe" />
+                <stop offset="55%" stop-color="#ede9fe" />
+                <stop offset="100%" stop-color="#fce7f3" />
+              </linearGradient>
+            </defs>
+            <rect x="0" y="0" width="280" height="112" fill="url(#saier-wm-bg)" />
+            <circle cx="72" cy="40" r="24" fill="#fde68a" opacity="0.8" />
+            <path d="M0 112 Q74 62 148 92 T280 78 L280 112 Z" fill="#93c5fd" opacity="0.65" />
+            <path d="M0 112 Q95 76 196 102 T280 94 L280 112 Z" fill="#6366f1" opacity="0.35" />
+            <path d="M186 84 C190 54, 212 36, 232 34 C224 58, 206 76, 186 84 Z" fill="#0d9488" opacity="0.7" />
+            <path d="M178 86 C164 66, 152 54, 138 52 C148 70, 162 82, 178 86 Z" fill="#14b8a6" opacity="0.6" />
+          </svg>
+
+          <!-- 右侧：水印保护层 -->
+          <div
+            class="absolute inset-0 overflow-hidden"
+            :style="{ clipPath: `inset(0 0 0 ${watermarkSplitPercent}%)` }"
           >
-            {{ copiedTarget === 'mcp' ? '已复制' : failedTarget === 'mcp' ? '复制失败' : '复制' }}
+            <div class="relative h-full w-full">
+              <!-- 斜向平铺 -->
+              <div
+                v-if="watermarkPreset === 'tiled'"
+                class="pointer-events-none absolute -inset-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-5 -rotate-18 opacity-70"
+              >
+                <span
+                  v-for="idx in 9"
+                  :key="idx"
+                  class="font-mono text-[11px] font-semibold tracking-wide text-slate-900/55 select-none"
+                >
+                  {{ effectiveWatermarkText }}
+                </span>
+              </div>
+
+              <!-- 角标署名 -->
+              <div
+                v-else-if="watermarkPreset === 'corner'"
+                class="pointer-events-none absolute right-2.5 bottom-6 rounded-full border border-white/60 bg-slate-900/55 px-2.5 py-0.5 font-mono text-[10px] font-medium text-white backdrop-blur-xs"
+              >
+                © {{ effectiveWatermarkText }}
+              </div>
+
+              <!-- 居中防盗 -->
+              <div
+                v-else
+                class="pointer-events-none absolute inset-0 flex items-center justify-center"
+              >
+                <div class="rounded-md border border-slate-900/35 bg-white/55 px-3 py-1 text-center backdrop-blur-xs">
+                  <div class="font-mono text-[11px] font-semibold text-slate-900">
+                    {{ effectiveWatermarkText }}
+                  </div>
+                  <div class="text-[9px] text-slate-700">
+                    禁止商用与喂图
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 卷帘分割线 -->
+          <div
+            class="pointer-events-none absolute inset-y-0 w-0.5 bg-primary shadow-xs"
+            :style="{ left: `${watermarkSplitPercent}%` }"
+          />
+          <span class="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-black/55 px-1.5 py-0.5 font-mono text-[9px] text-white">
+            原图
+          </span>
+          <span class="pointer-events-none absolute right-1.5 bottom-1.5 rounded bg-primary px-1.5 py-0.5 font-mono text-[9px] text-white">
+            加水印
+          </span>
+        </div>
+
+        <input
+          v-model.number="watermarkSplitPercent"
+          data-testid="saier-watermark-split"
+          type="range"
+          min="15"
+          max="85"
+          aria-label="拖动卷帘对比原图与水印效果"
+          class="mt-2.5 h-1.5 w-full cursor-pointer accent-[var(--app-accent,var(--ui-primary))]"
+        >
+
+        <div class="mt-2 grid grid-cols-3 gap-1.5">
+          <button
+            v-for="preset in watermarkPresets"
+            :key="preset.id"
+            type="button"
+            data-testid="saier-watermark-preset"
+            :aria-pressed="watermarkPreset === preset.id"
+            class="cursor-pointer rounded px-2 py-1 text-[11px] font-medium transition-colors"
+            :class="watermarkPreset === preset.id
+              ? 'bg-primary/14 text-primary'
+              : 'bg-[var(--ui-bg-muted)] text-muted hover:text-highlighted'"
+            @click="watermarkPreset = preset.id"
+          >
+            {{ preset.label }}
           </button>
+        </div>
+
+        <div class="mt-2 space-y-1">
+          <input
+            v-model="watermarkText"
+            data-testid="saier-watermark-text"
+            type="text"
+            maxlength="24"
+            placeholder="输入你的署名试试…"
+            aria-label="自定义测试水印署名"
+            class="w-full rounded-[var(--ylf-radius-sm)] border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)]/60 px-2.5 py-1 text-xs text-highlighted placeholder:text-dimmed focus:border-primary focus:outline-none"
+          >
+          <p class="text-[10px] text-dimmed">
+            试改署名 · 后续支持上传自定义水印图与模板
+          </p>
         </div>
       </div>
 
-      <!-- Tab 4: 开源 SDK 分层与安装命令 -->
+      <!-- Tab 4: 原生桌面端 3D 参考与开源内核 -->
       <div
         v-else
         class="space-y-2.5"
       >
-        <div class="space-y-1.5 rounded-[var(--ylf-radius)] border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] p-3 shadow-xs">
-          <div class="flex items-center justify-between font-mono text-[10px] text-dimmed">
-            <span>PACKAGES &amp; CRATES</span>
-            <span>MPL-2.0</span>
+        <div class="space-y-1.5 rounded-[var(--ylf-radius)] border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] p-3.5 shadow-xs">
+          <div class="flex items-center justify-between gap-2 font-mono text-[10px] text-dimmed">
+            <span>ECOSYSTEM · MPL-2.0</span>
+            <span class="rounded bg-[var(--ui-bg-muted)] px-1.5 py-0.5 text-[10px] text-muted">
+              默认纯手绘 · 扩展协议可选
+            </span>
           </div>
           <div class="rounded-[var(--ylf-radius-xs)] border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)]/60 px-2.5 py-1.5 font-mono text-[11px] text-highlighted">
-            saier / @saier/vue
-            <span class="block text-[10px] text-muted">开箱画板 + Vue 交互控制层</span>
+            Saier Studio 原生桌面端 &amp; 3D 参考
+            <span class="block font-sans text-[10px] text-muted">低延迟压感 · 30s 延时 · Blender 5.2 构图联动</span>
           </div>
           <div class="rounded-[var(--ylf-radius-xs)] border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)]/60 px-2.5 py-1.5 font-mono text-[11px] text-highlighted">
-            @saier/pixi
-            <span class="block text-[10px] text-muted">PixiJS v8 RenderTexture &amp; Tile 后端</span>
+            saier · @saier/vue · @saier/pixi
+            <span class="block font-sans text-[10px] text-muted">开箱即用的网页画板运行时与显示层</span>
           </div>
           <div class="rounded-[var(--ylf-radius-xs)] border border-primary/30 bg-primary/8 px-2.5 py-1.5 font-mono text-[11px] text-primary">
-            @saier/core · crates/saier-*
-            <span class="block text-[10px] text-muted">Pixi 无关光栅引擎 + Rust 原生内核</span>
+            @saier/core · 开源光栅引擎
+            <span class="block font-sans text-[10px] text-muted">支持 .myb 笔刷与可选开放扩展接口</span>
           </div>
         </div>
 
@@ -570,26 +838,13 @@ const { copiedKey: copiedTarget, failedKey: failedTarget, copy: copyCommand } = 
 
 <style scoped>
 .saier-sketchpad {
-  background-color: #fafafa;
-  background-image:
-    linear-gradient(45deg, rgb(0 0 0 / 3.5%) 25%, transparent 25%),
-    linear-gradient(-45deg, rgb(0 0 0 / 3.5%) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgb(0 0 0 / 3.5%) 75%),
-    linear-gradient(-45deg, transparent 75%, rgb(0 0 0 / 3.5%) 75%);
-  background-size: 12px 12px;
-  background-position:
-    0 0,
-    0 6px,
-    6px -6px,
-    -6px 0;
+  background-color: #fcfbf9;
+  background-image: radial-gradient(rgb(15 23 42 / 7%) 1px, transparent 1px);
+  background-size: 14px 14px;
 }
 
 .dark .saier-sketchpad {
   background-color: #18181b;
-  background-image:
-    linear-gradient(45deg, rgb(255 255 255 / 4%) 25%, transparent 25%),
-    linear-gradient(-45deg, rgb(255 255 255 / 4%) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgb(255 255 255 / 4%) 75%),
-    linear-gradient(-45deg, transparent 75%, rgb(255 255 255 / 4%) 75%);
+  background-image: radial-gradient(rgb(255 255 255 / 7%) 1px, transparent 1px);
 }
 </style>

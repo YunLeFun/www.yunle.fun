@@ -10,21 +10,25 @@ defineProps<{
   <div class="journey-art" :class="`journey-art--${kind}`" aria-hidden="true">
     <span class="journey-art__orbit" />
 
-    <div v-if="kind === 'browse'" class="journey-art__window journey-art__catalog">
-      <div class="journey-art__chrome">
-        <span /><span /><span />
-        <i />
+    <template v-if="kind === 'browse'">
+      <span class="journey-art__sheet journey-art__sheet--catalog" />
+      <div class="journey-art__window journey-art__catalog">
+        <div class="journey-art__chrome">
+          <span /><span /><span />
+          <i />
+        </div>
+        <div class="journey-art__apps">
+          <span class="journey-art__app journey-art__app--blue"><CloudIcon /></span>
+          <span class="journey-art__app journey-art__app--coral"><PaletteIcon /></span>
+          <span class="journey-art__app journey-art__app--green"><Gamepad2Icon /></span>
+          <span class="journey-art__app journey-art__app--sun"><LayersIcon /></span>
+        </div>
+        <span class="journey-art__catalog-label"><span /><span /></span>
       </div>
-      <div class="journey-art__apps">
-        <span class="journey-art__app journey-art__app--blue"><CloudIcon /></span>
-        <span class="journey-art__app journey-art__app--coral"><PaletteIcon /></span>
-        <span class="journey-art__app journey-art__app--green"><Gamepad2Icon /></span>
-        <span class="journey-art__app journey-art__app--sun"><LayersIcon /></span>
-      </div>
-      <span class="journey-art__catalog-label"><span /><span /></span>
-    </div>
+    </template>
 
     <template v-else-if="kind === 'launch'">
+      <span class="journey-art__sheet journey-art__sheet--launch" />
       <div class="journey-art__window journey-art__launch">
         <div class="journey-art__chrome">
           <span /><span /><span />
@@ -80,6 +84,31 @@ defineProps<{
   inset: -1.1rem;
 }
 
+.journey-art__sheet {
+  position: absolute;
+  width: 11.5rem;
+  height: 6.7rem;
+  border: 1px solid color-mix(in srgb, var(--step-accent) 22%, var(--ui-border-muted));
+  border-radius: 0.85rem;
+  background-color: color-mix(in srgb, var(--step-accent) 12%, var(--ui-bg-elevated));
+  background-image: var(--ylf-paper-grain);
+  background-size: 64px 64px;
+  box-shadow:
+    inset -1px 1px 0 var(--ylf-paper-ui-rim),
+    -2px 4px 0 color-mix(in srgb, var(--step-accent) 16%, var(--ylf-paper-shadow-color) 16%);
+}
+
+.journey-art__sheet--catalog {
+  inset: 0.45rem auto auto 1.25rem;
+  transform: rotate(3deg);
+}
+
+.journey-art__sheet--launch {
+  height: 6.9rem;
+  inset: 0.35rem auto auto 0.45rem;
+  transform: rotate(-4deg);
+}
+
 .journey-art__window {
   position: absolute;
   overflow: hidden;
@@ -87,8 +116,9 @@ defineProps<{
   border-radius: 0.85rem;
   background: var(--ui-bg-elevated);
   box-shadow:
-    0 12px 22px -15px color-mix(in srgb, var(--step-accent) 45%, transparent),
-    0 3px 0 color-mix(in srgb, var(--step-accent) 10%, var(--ui-bg-elevated));
+    inset -1px 1px 0 var(--ylf-paper-ui-rim),
+    -2px 3px 0 color-mix(in srgb, var(--step-accent) 20%, var(--ylf-paper-shadow-color) 18%),
+    -5px 11px 18px -10px color-mix(in srgb, var(--step-accent) 44%, transparent);
 }
 
 .journey-art__chrome {
@@ -134,7 +164,10 @@ defineProps<{
   place-items: center;
   border: 1px solid color-mix(in srgb, var(--art-accent) 18%, transparent);
   border-radius: 0.65rem;
-  background: color-mix(in srgb, var(--art-accent) 8%, var(--ui-bg-elevated));
+  background: color-mix(in srgb, var(--art-accent) 10%, var(--ui-bg-elevated));
+  box-shadow:
+    inset -1px 1px 0 var(--ylf-paper-ui-rim),
+    -1.5px 2px 0 color-mix(in srgb, var(--art-accent) 26%, transparent);
   color: var(--art-accent);
 }
 
@@ -191,8 +224,12 @@ defineProps<{
   width: 2.1rem;
   height: 2.1rem;
   place-items: center;
+  border: 1px solid color-mix(in srgb, var(--step-accent) 20%, transparent);
   border-radius: 0.65rem;
-  background: color-mix(in srgb, var(--step-accent) 10%, var(--ui-bg-elevated));
+  background: color-mix(in srgb, var(--step-accent) 12%, var(--ui-bg-elevated));
+  box-shadow:
+    inset -1px 1px 0 var(--ylf-paper-ui-rim),
+    -1.5px 2px 0 color-mix(in srgb, var(--step-accent) 26%, transparent);
   color: var(--step-accent);
 }
 
@@ -225,6 +262,9 @@ defineProps<{
   place-items: center;
   border-radius: 0.5rem;
   background: var(--step-accent);
+  box-shadow:
+    inset -1px 1px 0 color-mix(in srgb, var(--ylf-sso-cloud-top) 36%, transparent),
+    -1.5px 2.5px 0 color-mix(in srgb, var(--step-accent) 32%, transparent);
   color: var(--ylf-sso-cloud-top);
 }
 
@@ -237,7 +277,7 @@ defineProps<{
   position: absolute;
   width: 2.6rem;
   height: 2.6rem;
-  border: 1px solid color-mix(in srgb, var(--step-accent) 30%, transparent);
+  border: 1.5px dashed color-mix(in srgb, var(--step-accent) 48%, transparent);
   border-radius: 50%;
   inset: 5.65rem auto auto 9.65rem;
 }
@@ -248,7 +288,7 @@ defineProps<{
   height: 2.75rem;
   color: var(--ui-text-highlighted);
   fill: var(--ui-bg-elevated);
-  filter: drop-shadow(0 3px 2px color-mix(in srgb, var(--ylf-shadow-color) 12%, transparent));
+  filter: drop-shadow(-2px 3px 0 color-mix(in srgb, var(--step-accent) 26%, transparent));
   inset: 6rem auto auto 10rem;
   stroke-width: 1.25;
 }
@@ -265,12 +305,20 @@ defineProps<{
   border: 1px solid color-mix(in srgb, var(--ylf-sso-cloud-top) 25%, var(--step-accent));
   border-radius: var(--ylf-radius-art);
   padding: 0.95rem;
-  background: linear-gradient(
-    135deg,
-    var(--ylf-sso-accent-strong),
-    color-mix(in srgb, var(--step-accent) 36%, var(--ylf-sso-accent-strong))
-  );
-  box-shadow: 0 12px 22px -15px color-mix(in srgb, var(--step-accent) 55%, transparent);
+  background-image:
+    var(--ylf-paper-grain),
+    linear-gradient(
+      135deg,
+      var(--ylf-sso-accent-strong),
+      color-mix(in srgb, var(--step-accent) 36%, var(--ylf-sso-accent-strong))
+    );
+  background-size:
+    64px 64px,
+    auto;
+  box-shadow:
+    inset -1px 1px 0 color-mix(in srgb, var(--ylf-paper-rim) 42%, transparent),
+    -2px 3px 0 color-mix(in srgb, var(--step-accent) 28%, var(--ylf-paper-shadow-color) 24%),
+    -5px 12px 20px -10px color-mix(in srgb, var(--step-accent) 52%, transparent);
   color: var(--ylf-sso-cloud-top);
   inset: 0.15rem auto auto 0.85rem;
   transform: rotate(-5deg);
@@ -355,6 +403,10 @@ defineProps<{
   border: 1px solid color-mix(in srgb, var(--step-accent) 20%, var(--ui-border-muted));
   border-radius: 0.75rem;
   background: var(--ui-bg-elevated);
+  box-shadow:
+    inset -1px 1px 0 var(--ylf-paper-ui-rim),
+    -2px 3px 0 color-mix(in srgb, var(--step-accent) 22%, transparent),
+    -4px 8px 14px -8px color-mix(in srgb, var(--step-accent) 38%, transparent);
   color: var(--step-accent);
   inset: 6rem auto auto;
 }

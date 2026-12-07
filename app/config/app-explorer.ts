@@ -47,7 +47,7 @@ export const explorerCategories: ExplorerCategory[] = [
 
 export const appExplorerMeta: Record<string, AppExplorerMeta> = {
   'ai-sfc': { category: 'inspiration', tags: ['AI', 'Vue', '生成器'], featured: true },
-  'saier': { category: 'inspiration', tags: ['绘画', '原生引擎', 'AI 协同', '开源'], featured: true },
+  'saier': { category: 'creative', tags: ['绘画', '压感笔刷', '延时录像', '快速水印', '开源'], featured: true },
   'pixi-painter': { category: 'inspiration', tags: ['绘画', 'PixiJS'], featured: true },
   'explosions': { category: 'creative', tags: ['动画', '实验'] },
   'normal-puppy': { category: 'creative', tags: ['互动', '创意'], featured: true },

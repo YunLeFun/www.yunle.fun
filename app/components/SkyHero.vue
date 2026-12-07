@@ -248,7 +248,7 @@ function poke(cloud: HeroCloud, event: MouseEvent) {
 
 <style scoped>
 .ylf-sky-hero {
-  box-shadow: var(--ylf-paper-card-shadow);
+  box-shadow: var(--ylf-paper-panel-shadow);
   container-type: inline-size;
 }
 

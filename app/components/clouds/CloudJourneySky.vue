@@ -292,7 +292,7 @@ onBeforeUnmount(() => {
   height: 34%;
   animation:
     cloud-sky-drift 240s linear infinite,
-    cloud-paper-popup 860ms var(--ylf-popup-ease) backwards;
+    cloud-paper-popup var(--ylf-popup-duration) var(--ylf-popup-ease) backwards;
   transform-origin: 50% 100%;
 }
 
@@ -302,7 +302,7 @@ onBeforeUnmount(() => {
   height: 3.4rem;
   opacity: 1;
   transform-origin: 50% 100%;
-  animation: cloud-paper-popup 860ms var(--ylf-popup-ease) 60ms backwards;
+  animation: cloud-paper-popup var(--ylf-popup-duration) var(--ylf-popup-ease) 60ms backwards;
   transition: opacity 400ms var(--ylf-ease-standard);
 }
 
@@ -361,7 +361,7 @@ onBeforeUnmount(() => {
   height: 34%;
   animation:
     cloud-sky-drift 157s linear infinite,
-    cloud-paper-popup 860ms var(--ylf-popup-ease) 120ms backwards;
+    cloud-paper-popup var(--ylf-popup-duration) var(--ylf-popup-ease) 120ms backwards;
   transform-origin: 50% 100%;
 }
 
@@ -377,7 +377,7 @@ onBeforeUnmount(() => {
   height: 28%;
   animation:
     cloud-sky-drift 109s linear infinite,
-    cloud-paper-popup 860ms var(--ylf-popup-ease) 190ms backwards;
+    cloud-paper-popup var(--ylf-popup-duration) var(--ylf-popup-ease) 190ms backwards;
   transform-origin: 50% 100%;
 }
 

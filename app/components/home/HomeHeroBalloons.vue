@@ -134,11 +134,6 @@ const layout = [
     -4px 7px 0 color-mix(in srgb, #080d22 44%, transparent);
 }
 
-/* 捏一下气球：按下时压扁，松开后弹回。 */
-.home-hero-balloons__link:active .home-hero-balloons__bubble {
-  scale: 1.08 0.86;
-}
-
 .home-hero-balloons__bubble img {
   width: 66%;
   height: 66%;
@@ -185,8 +180,33 @@ const layout = [
   opacity: 1;
   transform: scale(1.14) rotate(-4deg);
   box-shadow:
+    inset -1.5px 1.5px 0 var(--ylf-paper-rim),
     inset -3px -5px 0 color-mix(in srgb, var(--cloud-shade) 34%, transparent),
-    -6px 10px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 36%, transparent);
+    -5px 9px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 32%, transparent);
+}
+
+.dark .home-hero-balloons__link:hover .home-hero-balloons__bubble,
+.dark .home-hero-balloons__link:focus-visible .home-hero-balloons__bubble {
+  box-shadow:
+    inset -1.5px 1.5px 0 var(--ylf-paper-rim),
+    inset -3px -5px 0 color-mix(in srgb, #080d22 36%, transparent),
+    -5px 9px 0 color-mix(in srgb, #080d22 46%, transparent);
+}
+
+/* 捏一下气球：位于 hover 之后，桌面端按住时收拢落影并压扁，松开后弹回。 */
+.home-hero-balloons__link:active .home-hero-balloons__bubble {
+  scale: 1.08 0.86;
+  box-shadow:
+    inset -1.5px 1.5px 0 var(--ylf-paper-rim),
+    inset -3px -5px 0 color-mix(in srgb, var(--cloud-shade) 34%, transparent),
+    -2px 4px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 32%, transparent);
+}
+
+.dark .home-hero-balloons__link:active .home-hero-balloons__bubble {
+  box-shadow:
+    inset -1.5px 1.5px 0 var(--ylf-paper-rim),
+    inset -3px -5px 0 color-mix(in srgb, #080d22 36%, transparent),
+    -2px 4px 0 color-mix(in srgb, #080d22 48%, transparent);
 }
 
 .home-hero-balloons__link:hover .home-hero-balloons__label,
