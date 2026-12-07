@@ -71,12 +71,10 @@ function handlePointerLeave() {
   }
 }
 
-const copiedShare = shallowRef(false)
-let shareResetTimer: ReturnType<typeof setTimeout> | undefined
+const { copiedKey, copy: copyToClipboard } = useCopyFeedback<'share'>()
+const copiedShare = computed(() => copiedKey.value === 'share')
 
 onBeforeUnmount(() => {
-  if (shareResetTimer !== undefined)
-    clearTimeout(shareResetTimer)
   if (spotlightFrame)
     cancelAnimationFrame(spotlightFrame)
 })
@@ -84,28 +82,8 @@ onBeforeUnmount(() => {
 async function copyShareUrl() {
   if (!import.meta.client)
     return
-  const shareUrl = window.location.href
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(shareUrl)
-    }
-    else {
-      const textarea = document.createElement('textarea')
-      textarea.value = shareUrl
-      textarea.setAttribute('readonly', '')
-      textarea.style.position = 'fixed'
-      textarea.style.opacity = '0'
-      document.body.appendChild(textarea)
-      textarea.select()
-      document.execCommand('copy')
-      document.body.removeChild(textarea)
-    }
-    copiedShare.value = true
-    if (shareResetTimer !== undefined)
-      clearTimeout(shareResetTimer)
-    shareResetTimer = setTimeout(() => {
-      copiedShare.value = false
-    }, 2000)
+  const ok = await copyToClipboard(window.location.href, 'share')
+  if (ok) {
     toast.add({
       title: '已复制应用链接',
       description: '快去分享给朋友吧',
@@ -113,7 +91,7 @@ async function copyShareUrl() {
       color: 'success',
     })
   }
-  catch {
+  else {
     toast.add({
       title: '复制失败',
       description: '请直接复制浏览器地址栏链接',
@@ -185,10 +163,18 @@ function handleLaunchClick() {
         class="app-detail-hero__cta w-full sm:w-auto"
         @click="handleLaunchClick"
       />
+      <AppButton
+        v-else-if="meta.clients.hasNativeClients"
+        href="#downloads"
+        size="lg"
+        icon="i-lucide-download"
+        label="下载客户端"
+        class="app-detail-hero__cta w-full sm:w-auto"
+      />
 
       <div class="app-detail-hero__secondary">
         <AppButton
-          v-if="meta.clients.hasNativeClients"
+          v-if="meta.primaryUrl && meta.clients.hasNativeClients"
           href="#downloads"
           color="neutral"
           variant="ghost"
@@ -262,7 +248,7 @@ function handleLaunchClick() {
   position: absolute;
   z-index: -2;
   inset: -4.5rem auto auto -6rem;
-  width: min(40rem, 115vw);
+  width: min(40rem, calc(100% + 6rem));
   height: 24rem;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--app-accent) 22%, transparent), transparent);
   filter: blur(52px);
@@ -277,19 +263,34 @@ function handleLaunchClick() {
 }
 
 .app-detail-hero__spotlight {
-  position: absolute;
-  z-index: -1;
-  inset: -2rem;
-  border-radius: var(--ylf-radius-xl);
-  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 35%), rgb(255 255 255 / 4.5%), transparent 72%);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 260ms var(--ylf-ease-standard);
+  display: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .dark .app-detail-hero__spotlight {
+    display: block;
+    position: absolute;
+    z-index: -1;
+    inset: -2rem -1rem;
+    border-radius: var(--ylf-radius-xl);
+    background: radial-gradient(
+      320px circle at var(--mx, 50%) var(--my, 35%),
+      rgb(255 255 255 / 4.5%),
+      transparent 72%
+    );
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 260ms var(--ylf-ease-standard);
+  }
+
   .dark .app-detail-hero.is-spotlight-active .app-detail-hero__spotlight {
     opacity: 1;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
+  .dark .app-detail-hero__spotlight {
+    inset: -2rem;
   }
 }
 
@@ -443,6 +444,7 @@ function handleLaunchClick() {
   margin-top: 1.5rem;
   color: var(--ui-text-dimmed);
   font-size: 0.8125rem;
+  overflow-wrap: anywhere;
   animation: hero-item-in 520ms var(--ylf-ease-standard) calc(var(--i, 5) * 60ms) backwards;
 }
 

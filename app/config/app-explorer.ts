@@ -47,6 +47,7 @@ export const explorerCategories: ExplorerCategory[] = [
 
 export const appExplorerMeta: Record<string, AppExplorerMeta> = {
   'ai-sfc': { category: 'inspiration', tags: ['AI', 'Vue', '生成器'], featured: true },
+  'saier': { category: 'inspiration', tags: ['绘画', '原生引擎', 'AI 协同', '开源'], featured: true },
   'pixi-painter': { category: 'inspiration', tags: ['绘画', 'PixiJS'], featured: true },
   'explosions': { category: 'creative', tags: ['动画', '实验'] },
   'normal-puppy': { category: 'creative', tags: ['互动', '创意'], featured: true },
@@ -63,7 +64,8 @@ export const appExplorerMeta: Record<string, AppExplorerMeta> = {
   'chat-generator': { category: 'play', tags: ['生成器', '聊天'] },
   'birthday': { category: 'play', tags: ['生日', '祝福'] },
   'go-far-away': { category: 'play', tags: ['互动', '小游戏'] },
-  'cook': { category: 'life', tags: ['做饭', '生活'] },
+  'cook': { category: 'life', tags: ['做饭', '菜谱', '跨端', '开源'], featured: true },
+  'life': { category: 'life', tags: ['人生成就', '纪念章', 'iOS 原生', '开源'], featured: true },
   'todo': { category: 'life', tags: ['待办', '跨端同步', '开源'], featured: true },
   'electric-fan': { category: 'life', tags: ['风扇', '解暑'] },
   'air-conditioner': { category: 'life', tags: ['空调', '解暑'] },

@@ -75,6 +75,24 @@ describe('namespaced application lookup and direct api.yunle.fun calls', () => {
     })
   })
 
+  it('throws 410 instead of falling back when public lookup reports delisted or suspended', async () => {
+    requestFetch.mockRejectedValueOnce(Object.assign(new Error('App delisted'), {
+      statusCode: 404,
+      data: {
+        code: 'APP_UNAVAILABLE',
+        reasonCode: 'delisted',
+      },
+    }))
+
+    await expect(useApps().getAppBySlug('cook')).rejects.toMatchObject({
+      statusCode: 410,
+      data: {
+        code: 'APP_DELISTED',
+        reasonCode: 'delisted',
+      },
+    })
+  })
+
   it('fetches workshops overview and deletes apps directly against api.yunle.fun', async () => {
     currentUser.value = { id: 'alice-id', login: 'Alice' }
     const ownedWorkshop = { _id: '7KM2QX', ownerUid: 'alice-id', ownerName: 'Alice', name: 'Owned', joinPolicy: 'approval', status: 'active' }

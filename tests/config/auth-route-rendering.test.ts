@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { loadNuxtConfig } from '@nuxt/kit'
 import { describe, expect, it } from 'vitest'
+import { CURATED_APP_LANDING_SLUGS } from '../../app/config/app-landings'
 
 const rootDir = fileURLToPath(new URL('../..', import.meta.url))
 
@@ -76,5 +77,27 @@ describe('edgeOne client route rendering', () => {
       },
     })
     expect(config.nitro?.prerender?.routes).toContain('/claim')
+  })
+
+  it('serves curated app landing routes and /apps/** via SSR with private no-store cache headers', async () => {
+    const config = await loadNuxtConfig({ cwd: rootDir })
+    const routeRules = config.routeRules ?? {}
+
+    expect(routeRules['/apps/**']).toMatchObject({
+      ssr: true,
+      headers: {
+        'cache-control': 'private, no-store',
+      },
+    })
+
+    expect(CURATED_APP_LANDING_SLUGS).toEqual(expect.arrayContaining(['todo', 'saier', 'cook', 'life']))
+    for (const slug of CURATED_APP_LANDING_SLUGS) {
+      expect(routeRules[`/apps/${slug}`]).toMatchObject({
+        ssr: true,
+        headers: {
+          'cache-control': 'private, no-store',
+        },
+      })
+    }
   })
 })

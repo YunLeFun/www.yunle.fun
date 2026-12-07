@@ -29,6 +29,7 @@ const presentationByAppId: Record<string, SsoPresentation> = {
     description: '在线绘画、云端工程与协作房间',
     fallbackMark: '绘',
     accent: 'var(--ylf-dopa-blue)',
+    detailSlug: 'saier',
     // 使用 YunLeFun/icons 应用素材目录（assets/catalog/app-assets.json，slug: pixi-painter）
     // 选定的「画笔与彩虹笔触」原图。saier.yunle.fun 的 favicon-brush-v1.svg 只是标签页用的
     // 小尺寸简化伴随图，不能代替应用图标；签名注册表仍指向旧的 /favicon.svg。
@@ -114,9 +115,11 @@ const presentationByAppId: Record<string, SsoPresentation> = {
     position: { x: 50, y: 71 },
   },
   'cook': {
-    description: '收藏菜谱、记录烹饪灵感与日常饮食',
+    name: '云食册',
+    description: '食用手册 · 收藏菜谱、记录烹饪灵感与日常饮食',
     fallbackMark: '食',
     accent: 'var(--ylf-dopa-amber)',
+    detailSlug: 'cook',
     position: { x: 24, y: 50 },
   },
   'advjs-studio': {

@@ -8,7 +8,9 @@ import smapIcon from '@yunlefun/icons/svg/smap-app-icon?url&no-inline'
 import supportIcon from '@yunlefun/icons/svg/support-app-icon?url&no-inline'
 import wentaIcon from '@yunlefun/icons/svg/wenta-app-icon?url&no-inline'
 import driveIcon from '~/assets/icons/drive-app-icon.svg?url&no-inline'
+import lifeIcon from '~/assets/icons/life-app-icon.svg?url&no-inline'
 import todoIcon from '~/assets/icons/todo-app-icon.svg?url&no-inline'
+import { isOfficialOwner } from './apps'
 
 // Full app icons include their own background and optical spacing. The card
 // applies the display mask once, without adding another layer of padding.
@@ -20,6 +22,7 @@ export const appIcons: Readonly<Record<string, string>> = {
   'drive': driveIcon,
   'fc': fcIcon,
   'home': homeIcon,
+  'life': lifeIcon,
   'play': playIcon,
   'smap': smapIcon,
   'support': supportIcon,
@@ -37,11 +40,13 @@ const legacyAppIconUrlOverrides: Readonly<Record<string, string>> = {
 }
 
 export function resolveAppIconSrc(
-  app: { slug?: string | null, logo?: string | null, icon?: string | null },
+  app: { slug?: string | null, logo?: string | null, icon?: string | null, ownerLogin?: string | null, isOfficial?: boolean },
   options: { preferLogo?: boolean } = {},
 ): string | undefined {
   const slug = app.slug?.trim()
-  if (slug && !registryAppIconIds.has(slug) && appIcons[slug])
+  const hasOwnerContext = app.ownerLogin !== undefined || app.isOfficial !== undefined
+  const canUseBundledIcon = !hasOwnerContext || Boolean(app.isOfficial) || isOfficialOwner(app.ownerLogin)
+  if (slug && canUseBundledIcon && !registryAppIconIds.has(slug) && appIcons[slug])
     return appIcons[slug]
 
   const primary = options.preferLogo

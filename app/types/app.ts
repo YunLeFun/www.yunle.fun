@@ -1,15 +1,46 @@
-/** 多端客户端下载配置（iOS / Android / 开源发行版） */
+/** 多端客户端下载配置（Web / 移动端 / 桌面端 / 开源发行版） */
 export interface AppClientDownloads {
+  web?: false | {
+    description?: string
+    badgeLabel?: string
+    actionLabel?: string
+  }
   ios?: {
     appStoreUrl?: string
     testFlightUrl?: string
     minimumVersion?: string
+    statusLabel?: string
+    description?: string
   }
   android?: {
     apkUrl?: string
     minimumVersion?: string
+    statusLabel?: string
+    description?: string
+  }
+  macos?: {
+    dmgUrl?: string
+    minimumVersion?: string
+    statusLabel?: string
+    description?: string
+    actionLabel?: string
+  }
+  windows?: {
+    installerUrl?: string
+    minimumVersion?: string
+    statusLabel?: string
+    description?: string
+    actionLabel?: string
+  }
+  linux?: {
+    packageUrl?: string
+    minimumVersion?: string
+    statusLabel?: string
+    description?: string
+    actionLabel?: string
   }
   githubReleasesUrl?: string
+  releasesDescription?: string
 }
 
 /** 应用数据模型 */

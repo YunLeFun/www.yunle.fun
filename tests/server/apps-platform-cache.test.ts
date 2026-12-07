@@ -96,4 +96,43 @@ describe('apps platform in-process SWR cache', () => {
     ).resolves.toEqual({ items: ['recovered'] })
     expect(h.fetch).toHaveBeenCalledTimes(2)
   })
+
+  it('invalidates stale cached entry and preserves reasonCode on 404/403/410/451', async () => {
+    const waitUntilPromises: Promise<unknown>[] = []
+    const event = {
+      waitUntil: vi.fn((promise: Promise<unknown>) => {
+        waitUntilPromises.push(promise)
+      }),
+    }
+
+    h.fetch
+      .mockResolvedValueOnce({ app: { slug: 'cook' } })
+      .mockRejectedValueOnce(Object.assign(new Error('App delisted'), {
+        statusCode: 404,
+        data: { code: 'APP_UNAVAILABLE', reasonCode: 'delisted' },
+      }))
+      .mockRejectedValueOnce(Object.assign(new Error('App delisted'), {
+        statusCode: 404,
+        data: { code: 'APP_UNAVAILABLE', reasonCode: 'delisted' },
+      }))
+
+    await expect(
+      fetchAppsPlatformCached<{ app: { slug: string } }>(event as never, '/v1/apps/public/cook', { freshMs: 1_000, staleMs: 5_000 }),
+    ).resolves.toEqual({ app: { slug: 'cook' } })
+
+    vi.advanceTimersByTime(1_500)
+
+    await expect(
+      fetchAppsPlatformCached<{ app: { slug: string } }>(event as never, '/v1/apps/public/cook', { freshMs: 1_000, staleMs: 5_000 }),
+    ).resolves.toEqual({ app: { slug: 'cook' } })
+    await Promise.all(waitUntilPromises)
+
+    await expect(
+      fetchAppsPlatformCached<{ app: { slug: string } }>(event as never, '/v1/apps/public/cook', { freshMs: 1_000, staleMs: 5_000 }),
+    ).rejects.toMatchObject({
+      statusCode: 404,
+      data: { code: 'APP_UNAVAILABLE', reasonCode: 'delisted' },
+    })
+    expect(h.fetch).toHaveBeenCalledTimes(3)
+  })
 })

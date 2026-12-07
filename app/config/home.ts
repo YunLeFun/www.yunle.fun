@@ -28,7 +28,7 @@ export const homePage = {
     balloons: [
       { appId: 'play', name: '云乐坊间', href: 'https://play.yunle.fun' },
       { appId: 'wenta', name: '问 TA', href: 'https://wenta.yunle.fun' },
-      { appId: 'cook', name: '食用手册', href: 'https://cook.yunle.fun' },
+      { appId: 'cook', name: '云食册', href: 'https://cook.yunle.fun' },
       { appId: 'drive', name: '云乐盘', href: 'https://drive.yunle.fun' },
       { appId: 'cms', name: '云栈', href: 'https://cms.yunle.fun' },
     ],

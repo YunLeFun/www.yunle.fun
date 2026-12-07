@@ -1,5 +1,7 @@
 import type { AppRecord } from '../../app/types/app'
 import { describe, expect, it } from 'vitest'
+import { appIcons } from '../../app/config/app-icons'
+import { resolveLandingClientOverrides } from '../../app/config/app-landings'
 import {
   buildAppHeroEyebrow,
   formatAppDate,
@@ -33,9 +35,11 @@ describe('app-detail utilities', () => {
       expect(formatDisplayUrl('https://github.com/YunYouJun/ai-sfc/')).toBe('github.com/YunYouJun/ai-sfc')
     })
 
-    it('rejects non-http(s) and invalid URLs', () => {
+    it('rejects non-http(s), credentials, non-strings, and invalid URLs', () => {
       expect(isSafeHttpUrl('javascript:alert(1)')).toBe(false)
       expect(isSafeHttpUrl('data:text/html,hi')).toBe(false)
+      expect(isSafeHttpUrl('https://user:pass@example.com')).toBe(false)
+      expect(isSafeHttpUrl(123)).toBe(false)
       expect(isSafeHttpUrl('not-a-url')).toBe(false)
       expect(isSafeHttpUrl('')).toBe(false)
       expect(isSafeHttpUrl(undefined)).toBe(false)
@@ -145,9 +149,202 @@ describe('app-detail utilities', () => {
       expect(meta.clients.hasNativeClients).toBe(true)
       expect(meta.clients.hasAnyDownloadLink).toBe(true)
       expect(meta.clients.iosAppStoreUrl).toBe('https://apps.apple.com/app/id9999999999')
-      expect(meta.clients.iosTestFlightUrl).toBeNull()
+      expect(meta.clients.iosTestFlightUrl).toBe('https://testflight.apple.com/join/5hP2TQn8')
+      expect(meta.clients.iosStatusLabel).toBeNull()
       expect(meta.clients.androidApkUrl).toBe('https://github.com/YunLeFun/todo/releases/latest/download/yunle-todo.apk')
+      expect(meta.clients.androidStatusLabel).toBeNull()
       expect(meta.clients.githubReleasesUrl).toBe('https://github.com/YunLeFun/todo/releases')
+    })
+
+    it('resolves saier desktop clients, runtime overrides, docsUrl, and rejects unsafe download URLs', () => {
+      const app = makeApp('saier', {
+        marketShortName: 'saier',
+        name: '云绘 Saier',
+        githubRepo: 'YunYouJun/saier',
+        websiteUrl: 'https://saier.yunle.fun',
+        themeColor: '#2563eb',
+      })
+
+      const meta = resolveAppDetailMeta(app, {
+        clientOverrides: {
+          macos: {
+            dmgUrl: 'https://github.com/YunYouJun/saier/releases/latest/download/Saier-Studio.dmg',
+          },
+          windows: {
+            installerUrl: 'javascript:alert(1)',
+          },
+        },
+      })
+
+      expect(meta.landing?.slug).toBe('saier')
+      expect(meta.docsUrl).toBe('https://docs.saier.yunle.fun/')
+      expect(meta.isSso).toBe(true)
+      expect(meta.category).toBe('inspiration')
+      expect(meta.clients.hasNativeClients).toBe(true)
+      expect(meta.clients.hasMacosClient).toBe(true)
+      expect(meta.clients.hasWindowsClient).toBe(true)
+      expect(meta.clients.hasIosClient).toBe(false)
+      expect(meta.clients.hasAndroidClient).toBe(false)
+      expect(meta.clients.macosDmgUrl).toBe('https://github.com/YunYouJun/saier/releases/latest/download/Saier-Studio.dmg')
+      expect(meta.clients.macosStatusLabel).toBe('原生桌面预览 · 支持脚本打包 DMG')
+      expect(meta.clients.windowsInstallerUrl).toBeNull()
+      expect(meta.clients.windowsStatusLabel).toBe('桌面安装包适配中 · 支持源码构建')
+      expect(meta.clients.githubReleasesUrl).toBe('https://github.com/YunYouJun/saier/releases')
+    })
+
+    it('supports native-only apps without a Web client card', () => {
+      const app = makeApp('native-only-demo', {
+        name: '纯原生示例',
+        clients: {
+          web: false,
+          ios: {
+            minimumVersion: 'iOS 17+',
+            statusLabel: '即将上线',
+          },
+        },
+      })
+
+      const meta = resolveAppDetailMeta(app)
+
+      expect(meta.primaryUrl).toBeNull()
+      expect(meta.clients.hasWebClient).toBe(false)
+      expect(meta.clients.hasNativeClients).toBe(true)
+      expect(meta.clients.hasIosClient).toBe(true)
+      expect(meta.clients.iosStatusLabel).toBe('即将上线')
+    })
+
+    it('resolves cook and life curated landings cleanly', () => {
+      const cookMeta = resolveAppDetailMeta(makeApp('cook', {
+        marketShortName: 'cook',
+        name: '云食册',
+        websiteUrl: 'https://cook.yunyoujun.cn',
+      }))
+      expect(cookMeta.landing?.slug).toBe('cook')
+      expect(cookMeta.docsUrl).toBe('https://cook.yunle.fun/')
+      expect(cookMeta.privacyPolicyUrl).toBe('https://cook.yunle.fun/privacy')
+      expect(cookMeta.clients.hasWebClient).toBe(true)
+      expect(cookMeta.clients.iosAppStoreUrl).toBe('https://apps.apple.com/cn/app/id6824589542')
+      expect(cookMeta.clients.androidStatusLabel).toBe('原生预览开发中')
+
+      const lifeMeta = resolveAppDetailMeta(makeApp('life', {
+        marketShortName: 'life',
+        name: '云生',
+      }))
+      expect(lifeMeta.landing?.slug).toBe('life')
+      expect(lifeMeta.primaryUrl).toBeNull()
+      expect(lifeMeta.clients.hasWebClient).toBe(false)
+      expect(lifeMeta.clients.hasNativeClients).toBe(true)
+      expect(lifeMeta.clients.iosTestFlightUrl).toBe('https://testflight.apple.com/join/uDjccAxy')
+      expect(lifeMeta.clients.hasAndroidClient).toBe(true)
+      expect(lifeMeta.clients.androidStatusLabel).toBe('离线指南预览开发中')
+      expect(lifeMeta.iconCandidates).toContain(appIcons.life)
+    })
+
+    it('rejects unverified download URLs (http, credentials, untrusted hosts)', () => {
+      const app = makeApp('todo', {
+        marketShortName: 'todo',
+        name: '云待办',
+        websiteUrl: 'https://todo.yunle.fun',
+      })
+
+      const meta = resolveAppDetailMeta(app, {
+        clientOverrides: {
+          ios: {
+            appStoreUrl: 'https://evil.example.com/app/id1',
+            testFlightUrl: 'https://user:pass@testflight.apple.com/join/abc',
+          },
+          android: {
+            apkUrl: 'http://yunle.fun/app.apk',
+          },
+          macos: {
+            dmgUrl: 'https://github.com/evil/repo/releases/download/v1/Todo.dmg',
+          },
+          windows: {
+            installerUrl: 'https://other.myqcloud.com/Todo.exe',
+          },
+          linux: {
+            packageUrl: 'https://other.tcloudbase.com/Todo.AppImage',
+          },
+          githubReleasesUrl: 'https://evil.example.com/releases',
+        },
+      })
+
+      expect(meta.clients.iosAppStoreUrl).toBeNull()
+      expect(meta.clients.iosTestFlightUrl).toBe('https://testflight.apple.com/join/5hP2TQn8')
+      expect(meta.clients.androidApkUrl).toBeNull()
+      expect(meta.clients.macosDmgUrl).toBeNull()
+      expect(meta.clients.windowsInstallerUrl).toBeNull()
+      expect(meta.clients.linuxPackageUrl).toBeNull()
+      expect(meta.clients.githubReleasesUrl).toBe('https://github.com/YunLeFun/todo/releases')
+    })
+
+    it('blocks unrelated publishers with matching slugs from inheriting official branding and landings', () => {
+      const thirdPartyCook = makeApp('cook', {
+        ownerLogin: 'someone',
+        isOfficial: false,
+        name: '我的私房菜',
+        logo: 'https://someone.example.com/logo.png',
+        websiteUrl: 'https://someone.example.com',
+      })
+
+      const meta = resolveAppDetailMeta(thirdPartyCook)
+
+      expect(meta.isOfficial).toBe(false)
+      expect(meta.isSso).toBe(false)
+      expect(meta.featured).toBe(false)
+      expect(meta.landing).toBeNull()
+      expect(meta.iconCandidates).toEqual(['https://someone.example.com/logo.png'])
+      expect(meta.iconCandidates).not.toContain(appIcons.cook)
+    })
+
+    it('keeps primaryUrl null and surfaces infoWebsiteUrl when web client is disabled', () => {
+      const app = makeApp('life', {
+        marketShortName: 'life',
+        websiteUrl: 'https://life.yunle.fun',
+        clients: {
+          web: false,
+        },
+      })
+
+      const meta = resolveAppDetailMeta(app)
+
+      expect(meta.primaryUrl).toBeNull()
+      expect(meta.infoWebsiteUrl).toBe('https://life.yunle.fun/')
+      expect(meta.clients.hasWebClient).toBe(false)
+      expect(meta.clients.hasNativeClients).toBe(true)
+    })
+  })
+
+  describe('resolveLandingClientOverrides', () => {
+    it('maps publicConfig keys for todo, saier, cook, and life and returns undefined when empty or unknown', () => {
+      expect(resolveLandingClientOverrides('todo', {
+        todoIosAppStoreUrl: ' https://apps.apple.com/app/id1 ',
+        todoAndroidApkUrl: 'https://example.com/app.apk',
+      })).toEqual({
+        ios: { appStoreUrl: 'https://apps.apple.com/app/id1' },
+        android: { apkUrl: 'https://example.com/app.apk' },
+      })
+
+      expect(resolveLandingClientOverrides('saier', {
+        saierMacosDmgUrl: 'https://example.com/saier.dmg',
+      })).toEqual({
+        macos: { dmgUrl: 'https://example.com/saier.dmg' },
+      })
+
+      expect(resolveLandingClientOverrides('cook', {
+        cookAndroidApkUrl: 'https://example.com/cook.apk',
+      })).toEqual({
+        android: { apkUrl: 'https://example.com/cook.apk' },
+      })
+
+      expect(resolveLandingClientOverrides('life', {
+        lifeIosAppStoreUrl: 'https://apps.apple.com/app/id6824286526',
+      })).toEqual({
+        ios: { appStoreUrl: 'https://apps.apple.com/app/id6824286526' },
+      })
+
+      expect(resolveLandingClientOverrides('saier', { saierMacosDmgUrl: '   ' })).toBeUndefined()
+      expect(resolveLandingClientOverrides('unknown-slug', { todoIosAppStoreUrl: 'https://x.test' })).toBeUndefined()
     })
   })
 
@@ -159,7 +356,7 @@ describe('app-detail utilities', () => {
         makeApp('sponsors'), // community
         makeApp('fc'), // play, featured
         makeApp('pixi-painter'), // inspiration, featured
-        makeApp('cook'), // life
+        makeApp('electric-fan'), // life
       ]
 
       const related = selectRelatedApps(current, catalog, 3)
@@ -182,7 +379,8 @@ describe('app-detail utilities', () => {
   })
 
   describe('formatAppDate', () => {
-    it('formats valid timestamps in Chinese locale and returns dash for invalid values', () => {
+    it('formats valid timestamps consistently in Asia/Shanghai and returns dash for invalid values', () => {
+      expect(formatAppDate(Date.UTC(2026, 11, 7, 0, 0, 0))).toBe('2026年12月7日')
       expect(formatAppDate(1780942778261)).toMatch(/^\d{4}年\d{1,2}月\d{1,2}日$/)
       expect(formatAppDate(undefined)).toBe('—')
       expect(formatAppDate(0)).toBe('—')

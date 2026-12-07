@@ -148,8 +148,20 @@ export function useApps() {
         return response.app
       }
       catch (error) {
-        if (errorStatus(error) === 404)
+        if (errorStatus(error) === 404) {
+          const reasonCode = errorReasonCode(error)
+          if (reasonCode === 'delisted' || reasonCode === 'suspended') {
+            throw createError({
+              statusCode: 410,
+              message: reasonCode === 'suspended' ? '该应用已暂停访问' : '该应用已下架，暂不可访问',
+              data: {
+                code: reasonCode === 'suspended' ? 'APP_SUSPENDED' : 'APP_DELISTED',
+                reasonCode,
+              },
+            })
+          }
           return null
+        }
         throw error
       }
     }
@@ -266,6 +278,16 @@ export function useApps() {
     getMyWorkshops,
     deleteApp,
   }
+}
+
+function errorReasonCode(error: unknown): string | undefined {
+  if (!error || typeof error !== 'object')
+    return undefined
+  const record = error as Record<string, unknown>
+  const outer = record.data && typeof record.data === 'object' ? record.data as Record<string, unknown> : undefined
+  const nested = outer?.data && typeof outer.data === 'object' ? outer.data as Record<string, unknown> : undefined
+  const reason = outer?.reasonCode ?? nested?.reasonCode
+  return typeof reason === 'string' ? reason.toLowerCase() : undefined
 }
 
 function errorStatus(error: unknown): number | undefined {

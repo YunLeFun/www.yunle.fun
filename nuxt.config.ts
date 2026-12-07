@@ -1,6 +1,7 @@
 import type { Plugin } from 'vite'
 import process from 'node:process'
 import yaml from '@rollup/plugin-yaml'
+import { CURATED_APP_LANDING_SLUGS } from './app/config/app-landings'
 
 const DEFAULT_CLOUDBASE_ENV_ID = 'yunlefun-8g7ybcxc7345c490'
 const CLOUDBASE_ENV_ID = process.env.NUXT_PUBLIC_CLOUDBASE_ENV_ID || DEFAULT_CLOUDBASE_ENV_ID
@@ -29,6 +30,18 @@ const EDGEONE_ACCOUNT_CLIENT_SHELL_RULES = Object.fromEntries(
   EDGEONE_ACCOUNT_CLIENT_SHELL_ROUTES.map(route => [
     route,
     { prerender: true, ssr: false },
+  ]),
+)
+const CURATED_APP_LANDING_ROUTE_RULES = Object.fromEntries(
+  CURATED_APP_LANDING_SLUGS.map(slug => [
+    `/apps/${slug}`,
+    {
+      ssr: true,
+      headers: {
+        // SSR runs session.server.ts per request; never allow shared CDN caching of session-aware HTML.
+        'cache-control': 'private, no-store',
+      },
+    },
   ]),
 )
 
@@ -133,6 +146,14 @@ export default defineNuxtConfig({
       todoAndroidApkUrl: process.env.NUXT_PUBLIC_TODO_ANDROID_APK_URL || '',
       todoIosAppStoreUrl: process.env.NUXT_PUBLIC_TODO_IOS_APP_STORE_URL || '',
       todoIosTestFlightUrl: process.env.NUXT_PUBLIC_TODO_IOS_TESTFLIGHT_URL || '',
+      saierMacosDmgUrl: process.env.NUXT_PUBLIC_SAIER_MACOS_DMG_URL || '',
+      saierWindowsInstallerUrl: process.env.NUXT_PUBLIC_SAIER_WINDOWS_INSTALLER_URL || '',
+      cookAndroidApkUrl: process.env.NUXT_PUBLIC_COOK_ANDROID_APK_URL || '',
+      cookIosAppStoreUrl: process.env.NUXT_PUBLIC_COOK_IOS_APP_STORE_URL || '',
+      cookIosTestFlightUrl: process.env.NUXT_PUBLIC_COOK_IOS_TESTFLIGHT_URL || '',
+      lifeAndroidApkUrl: process.env.NUXT_PUBLIC_LIFE_ANDROID_APK_URL || '',
+      lifeIosAppStoreUrl: process.env.NUXT_PUBLIC_LIFE_IOS_APP_STORE_URL || '',
+      lifeIosTestFlightUrl: process.env.NUXT_PUBLIC_LIFE_IOS_TESTFLIGHT_URL || '',
     },
   },
 
@@ -191,14 +212,15 @@ export default defineNuxtConfig({
     '/auth/**': { ssr: false },
     '/app': { redirect: { to: '/explore', statusCode: 301 } },
     '/apps/download': { redirect: { to: '/download', statusCode: 301 } },
-    '/apps/todo': {
+    '/privacy': { redirect: { to: '/docs/privacy-policy', statusCode: 301 } },
+    ...CURATED_APP_LANDING_ROUTE_RULES,
+    // 动态应用路由无法枚举预渲染；保留 SSR 加载壳，数据仍在 onMounted / 会话就绪后从客户端读取。
+    '/apps/**': {
       ssr: true,
       headers: {
-        'cache-control': 'public, max-age=60, stale-while-revalidate=600',
+        'cache-control': 'private, no-store',
       },
     },
-    // 动态应用路由无法枚举预渲染；保留 SSR 加载壳，数据仍在 onMounted / 会话就绪后从客户端读取。
-    '/apps/**': { ssr: true },
     // 公开用户主页：SSR（SEO / 分享 OG），数据经 server route 代理 getProfile；关系 / 应用等客户端补
     '/u/**': { ssr: true },
     '/test/**': { ssr: false },

@@ -302,7 +302,7 @@ describe('sso explorer configuration', () => {
       .toEqual([
         expect.objectContaining({
           clientId: 'cook-web',
-          name: '食用手册',
+          name: '云食册',
           origin: 'https://cook.yunyoujun.cn',
         }),
       ])

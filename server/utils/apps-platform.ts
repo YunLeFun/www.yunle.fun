@@ -31,6 +31,26 @@ function upstreamMessage(error: unknown): string | undefined {
   return typeof record.message === 'string' ? record.message : undefined
 }
 
+function upstreamErrorData(error: unknown): { code?: string, reasonCode?: string } | undefined {
+  if (!error || typeof error !== 'object')
+    return undefined
+  const record = error as Record<string, unknown>
+  const outer = record.data && typeof record.data === 'object' ? record.data as Record<string, unknown> : undefined
+  const nested = outer?.data && typeof outer.data === 'object' ? outer.data as Record<string, unknown> : undefined
+  const code = typeof outer?.code === 'string'
+    ? outer.code
+    : (typeof nested?.code === 'string' ? nested.code : undefined)
+  const reasonCode = typeof outer?.reasonCode === 'string'
+    ? outer.reasonCode
+    : (typeof nested?.reasonCode === 'string' ? nested.reasonCode : undefined)
+  if (!code && !reasonCode)
+    return undefined
+  return {
+    ...(code ? { code } : {}),
+    ...(reasonCode ? { reasonCode } : {}),
+  }
+}
+
 function appsPlatformUrl(event: H3Event, path: string): string {
   const base = String(useRuntimeConfig(event).appsPlatformApiUrl || '').replace(/\/+$/, '')
   if (!base)
@@ -62,9 +82,11 @@ export async function fetchAppsPlatform<T>(
   catch (error) {
     const statusCode = upstreamStatus(error)
     if (statusCode && PASSTHROUGH_ERROR_STATUSES.has(statusCode)) {
+      const data = upstreamErrorData(error)
       throw createError({
         statusCode,
         message: upstreamMessage(error) || '云乐坊应用请求失败',
+        ...(data ? { data } : {}),
         cause: error,
       })
     }
@@ -117,6 +139,8 @@ function storePublicCache(key: string, value: unknown, freshMs: number, staleMs:
  * - 命中陈旧窗口（默认 300s）立即返回旧值并在后台单飞刷新；
  * - 并发缓存穿透共享同一上游请求，且绝不缓存失败响应。
  */
+const CACHE_INVALIDATION_STATUSES = new Set([403, 404, 410, 451])
+
 export async function fetchAppsPlatformCached<T>(
   event: H3Event,
   path: string,
@@ -136,6 +160,12 @@ export async function fetchAppsPlatformCached<T>(
       .then((value) => {
         storePublicCache(key, value, freshMs, staleMs)
         return value
+      })
+      .catch((error: unknown) => {
+        const statusCode = upstreamStatus(error)
+        if (statusCode && CACHE_INVALIDATION_STATUSES.has(statusCode))
+          publicAppsCache.delete(key)
+        throw error
       })
       .finally(() => {
         if (publicAppsInflight.get(key) === promise)

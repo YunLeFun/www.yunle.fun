@@ -5,7 +5,12 @@ import type { ExplorerApp } from '~/types/app-explorer'
 import type { UserProfile } from '~/types/social'
 import AppDetailHero from '~/components/apps/AppDetailHero.vue'
 import AppDiscoveryCard from '~/components/apps/AppDiscoveryCard.vue'
-import { getAppLandingFallbackRecord, isFallbackAppRecord } from '~/config/app-landings'
+import { isOfficialOwner } from '~/config'
+import {
+  getAppLandingFallbackRecord,
+  isFallbackAppRecord,
+  resolveLandingClientOverrides,
+} from '~/config/app-landings'
 import {
   formatAppDate,
   formatDisplayUrl,
@@ -32,32 +37,94 @@ const AppLandingShowcase = defineAsyncComponent(() => import('~/components/apps/
 const slug = computed(() => String(route.params.slug || ''))
 const ownerParam = computed(() => route.params.owner ? String(route.params.owner) : undefined)
 const isNew = computed(() => route.query.new === '1')
+const detailScopeKey = computed(() =>
+  ownerParam.value
+    ? `owner:${ownerParam.value.toLowerCase()}:${slug.value}`
+    : `public:${slug.value}`,
+)
 
 const apiOrigin = resolveFinanceOrigin(config.public.financeOrigin).replace(/\/+$/, '')
 
+const ssrFailed = useState<boolean>(`app-detail-failed:${detailScopeKey.value}`, () => false)
+const ssrRemovalReason = useState<string | null>(`app-detail-removed:${detailScopeKey.value}`, () => null)
+
+const REMOVED_PUBLICATION_STATUSES = new Set(['delisted', 'suspended'])
+const REMOVAL_STATUS_CODES = new Set([403, 410, 451])
+const REMOVAL_REASON_BY_CODE: Record<string, string> = {
+  APP_DELISTED: '该应用已下架，暂不可访问',
+  DELISTED: '该应用已下架，暂不可访问',
+  APP_SUSPENDED: '该应用已暂停访问',
+  SUSPENDED: '该应用已暂停访问',
+}
+
+function isRemovedAppRecord(app: Pick<AppRecord, 'publicationStatus'>): boolean {
+  return Boolean(app.publicationStatus && REMOVED_PUBLICATION_STATUSES.has(app.publicationStatus))
+}
+
+function resolveRemovalMessage(err: unknown): string | null {
+  if (!err || typeof err !== 'object')
+    return null
+  const candidate = err as {
+    statusCode?: number
+    status?: number
+    response?: { status?: number }
+    data?: { code?: string }
+  }
+  const code = typeof candidate.data?.code === 'string' ? candidate.data.code.toUpperCase() : ''
+  if (code && REMOVAL_REASON_BY_CODE[code])
+    return REMOVAL_REASON_BY_CODE[code]
+  const status = candidate.statusCode ?? candidate.status ?? candidate.response?.status
+  if (typeof status === 'number' && REMOVAL_STATUS_CODES.has(status))
+    return '该应用已下架或暂不可访问'
+  return null
+}
+
 // Preload public app details during SSR so visitors and crawlers receive full HTML and SEO metadata.
 const { data: ssrApp } = await useAsyncData<AppRecord | null>(
-  () => `app-detail:${slug.value}`,
+  () => `app-detail:${detailScopeKey.value}`,
   async () => {
+    ssrFailed.value = false
+    ssrRemovalReason.value = null
     if (ownerParam.value || isNew.value || !slug.value)
       return null
     try {
       const found = await getAppBySlug(slug.value)
-      return found ?? getAppLandingFallbackRecord(slug.value)
-    }
-    catch {
+      if (found) {
+        if (isRemovedAppRecord(found)) {
+          ssrRemovalReason.value = found.publicationStatus === 'suspended'
+            ? '该应用已暂停访问'
+            : '该应用已下架，暂不可访问'
+          return null
+        }
+        return found
+      }
       return getAppLandingFallbackRecord(slug.value)
+    }
+    catch (err: unknown) {
+      const reason = resolveRemovalMessage(err)
+      if (reason) {
+        ssrRemovalReason.value = reason
+        return null
+      }
+      ssrFailed.value = true
+      return null
     }
   },
 )
 
-const initialFallback = !ownerParam.value && !isNew.value
+const initialFallback = !ownerParam.value && !isNew.value && !ssrFailed.value && !ssrRemovalReason.value
   ? getAppLandingFallbackRecord(slug.value)
   : null
 
-const appData = ref<AppRecord | null>(ssrApp.value ?? initialFallback)
-const loading = ref(!appData.value)
-const loadError = ref(false)
+const appData = ref<AppRecord | null>(
+  ownerParam.value
+    ? null
+    : (ssrApp.value ?? initialFallback),
+)
+const hadLiveSsrApp = Boolean(!ownerParam.value && ssrApp.value && !isFallbackAppRecord(ssrApp.value))
+const loading = ref(!appData.value && !ssrFailed.value && !ssrRemovalReason.value)
+const loadError = ref(ssrFailed.value)
+const removalReason = ref<string | null>(ssrRemovalReason.value)
 const deleting = ref(false)
 const showDeleteConfirm = ref(false)
 
@@ -65,14 +132,11 @@ const ownerProfile = ref<UserProfile | null>(null)
 const relatedApps = ref<ExplorerApp[]>([])
 const supportStats = ref<AppSupport | null>(null)
 const supportLoading = ref(true)
-const copiedField = shallowRef<'url' | 'slug' | null>(null)
+const { copiedKey: copiedField, copy: copyToClipboard } = useCopyFeedback<'url' | 'slug'>()
 const flashedKey = shallowRef<string | null>(null)
-let copyTimer: ReturnType<typeof setTimeout> | undefined
 let flashTimer: ReturnType<typeof setTimeout> | undefined
 
 onBeforeUnmount(() => {
-  if (copyTimer !== undefined)
-    clearTimeout(copyTimer)
   if (flashTimer !== undefined)
     clearTimeout(flashTimer)
 })
@@ -97,30 +161,21 @@ const isOwner = computed(() => {
 const ownerId = computed(() => appData.value?.ownerUid || appData.value?.ownerId)
 const resolvedOwnerId = computed(() => ownerProfile.value?.userId || ownerId.value)
 
-const todoRuntimeClientOverrides = computed<AppClientDownloads | undefined>(() => {
-  const activeSlug = (appData.value?.marketShortName || appData.value?.slug || slug.value).toLowerCase()
-  if (activeSlug !== 'todo')
+const runtimeClientOverrides = computed<AppClientDownloads | undefined>(() => {
+  if (!appData.value)
     return undefined
-  const pub = config.public as Record<string, unknown>
-  const iosAppStoreUrl = typeof pub.todoIosAppStoreUrl === 'string' ? pub.todoIosAppStoreUrl : ''
-  const iosTestFlightUrl = typeof pub.todoIosTestFlightUrl === 'string' ? pub.todoIosTestFlightUrl : ''
-  const androidApkUrl = typeof pub.todoAndroidApkUrl === 'string' ? pub.todoAndroidApkUrl : ''
-  if (!iosAppStoreUrl && !iosTestFlightUrl && !androidApkUrl)
+  const trustedOfficial = Boolean(appData.value.isOfficial) || isOfficialOwner(appData.value.ownerLogin)
+  if (!trustedOfficial)
     return undefined
-  return {
-    ios: {
-      ...(iosAppStoreUrl ? { appStoreUrl: iosAppStoreUrl } : {}),
-      ...(iosTestFlightUrl ? { testFlightUrl: iosTestFlightUrl } : {}),
-    },
-    android: {
-      ...(androidApkUrl ? { apkUrl: androidApkUrl } : {}),
-    },
-  }
+  if (ownerParam.value && !isOfficialOwner(ownerParam.value))
+    return undefined
+  const activeSlug = appData.value.marketShortName || appData.value.slug
+  return resolveLandingClientOverrides(activeSlug, config.public as Record<string, unknown>)
 })
 
 const detailMeta = computed(() =>
   appData.value
-    ? resolveAppDetailMeta(appData.value, { clientOverrides: todoRuntimeClientOverrides.value })
+    ? resolveAppDetailMeta(appData.value, { clientOverrides: runtimeClientOverrides.value })
     : null,
 )
 
@@ -157,6 +212,16 @@ const serviceLinks = computed(() => {
       label: hasWebsite ? '网页入口' : '备用入口',
       display: formatDisplayUrl(detailMeta.value.primaryUrl),
       href: detailMeta.value.primaryUrl,
+      icon: 'i-lucide-globe',
+      copyable: true,
+    })
+  }
+  else if (detailMeta.value.infoWebsiteUrl) {
+    links.push({
+      key: 'website',
+      label: '官方网站',
+      display: formatDisplayUrl(detailMeta.value.infoWebsiteUrl),
+      href: detailMeta.value.infoWebsiteUrl,
       icon: 'i-lucide-globe',
       copyable: true,
     })
@@ -232,11 +297,13 @@ async function loadApp(options: { silent?: boolean, bypassCache?: boolean, maxRe
   if (!options.silent && !appData.value)
     loading.value = true
   loadError.value = false
+  removalReason.value = null
 
   try {
     // Newly created apps may take a moment to appear in search/index projections.
     const maxRetries = options.maxRetries ?? (isNew.value ? 6 : 3)
     const baseDelay = isNew.value ? 600 : 500
+    const wasFallback = isFallbackRecord.value
 
     for (let i = 0; i < maxRetries; i++) {
       const found = await getAppBySlug(slug.value, ownerParam.value, {
@@ -244,14 +311,23 @@ async function loadApp(options: { silent?: boolean, bypassCache?: boolean, maxRe
       })
       if (sequence !== loadSequence)
         return
-      if (found || !options.silent)
+      if (found) {
+        if (isRemovedAppRecord(found)) {
+          appData.value = null
+          removalReason.value = found.publicationStatus === 'suspended'
+            ? '该应用已暂停访问'
+            : '该应用已下架，暂不可访问'
+          return
+        }
         appData.value = found
-      if (found)
         break
+      }
+      if (!options.silent || !wasFallback)
+        appData.value = null
       if (i < maxRetries - 1)
         await new Promise(resolve => setTimeout(resolve, baseDelay * (i + 1)))
     }
-    if (!appData.value && !ownerParam.value && !isNew.value)
+    if (!appData.value && !removalReason.value && !ownerParam.value && !isNew.value)
       appData.value = getAppLandingFallbackRecord(slug.value)
     if (appData.value) {
       const canonicalPath = getAppDetailPath(appData.value)
@@ -262,8 +338,15 @@ async function loadApp(options: { silent?: boolean, bypassCache?: boolean, maxRe
   catch (err: unknown) {
     if (sequence !== loadSequence)
       return
-    if (!appData.value && !ownerParam.value && !isNew.value)
-      appData.value = getAppLandingFallbackRecord(slug.value)
+    const reason = resolveRemovalMessage(err)
+    if (reason) {
+      appData.value = null
+      removalReason.value = reason
+      loadError.value = false
+      return
+    }
+    if (!hadLiveSsrApp)
+      appData.value = null
     if (!appData.value)
       loadError.value = true
     console.error('加载应用失败:', err)
@@ -313,6 +396,8 @@ watch([() => appData.value?._id, () => appData.value?.isPublic], async ([appId, 
 }, { immediate: true })
 
 onMounted(() => {
+  if (ssrFailed.value || ssrRemovalReason.value)
+    return
   if (appData.value && !ownerParam.value && !isNew.value) {
     if (isFallbackRecord.value) {
       void loadApp({ silent: true, maxRetries: 1 })
@@ -333,44 +418,22 @@ onUserSession(() => {
 })
 
 async function copyText(value: string, field: 'url' | 'slug', title: string, flashTarget?: string) {
-  if (!import.meta.client)
-    return
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(value)
-    }
-    else {
-      const textarea = document.createElement('textarea')
-      textarea.value = value
-      textarea.setAttribute('readonly', '')
-      textarea.style.position = 'fixed'
-      textarea.style.opacity = '0'
-      document.body.appendChild(textarea)
-      textarea.select()
-      document.execCommand('copy')
-      document.body.removeChild(textarea)
-    }
-    copiedField.value = field
-    if (copyTimer !== undefined)
-      clearTimeout(copyTimer)
-    copyTimer = setTimeout(() => {
-      copiedField.value = null
-    }, 2000)
-
-    if (flashTarget) {
-      flashedKey.value = flashTarget
-      if (flashTimer !== undefined)
-        clearTimeout(flashTimer)
-      flashTimer = setTimeout(() => {
-        flashedKey.value = null
-      }, 240)
-    }
-
-    toast.add({ title, icon: 'i-lucide-check', color: 'success' })
-  }
-  catch {
+  const ok = await copyToClipboard(value, field)
+  if (!ok) {
     toast.add({ title: '复制失败', description: '请手动复制内容', color: 'warning' })
+    return
   }
+
+  if (flashTarget) {
+    flashedKey.value = flashTarget
+    if (flashTimer !== undefined)
+      clearTimeout(flashTimer)
+    flashTimer = setTimeout(() => {
+      flashedKey.value = null
+    }, 240)
+  }
+
+  toast.add({ title, icon: 'i-lucide-check', color: 'success' })
 }
 
 async function handleDelete() {
@@ -397,381 +460,388 @@ async function handleDelete() {
 </script>
 
 <template>
-  <AppContainer class="py-6 sm:py-10">
-    <!-- 无框骨架占位 -->
-    <div v-if="loading" class="mx-auto max-w-5xl space-y-10" aria-busy="true" aria-label="正在加载应用详情">
-      <div class="ylf-shimmer h-5 w-24 rounded-full" />
-      <div class="space-y-5 py-6 sm:py-12">
-        <div class="ylf-shimmer size-20 rounded-[22%]" />
-        <div class="ylf-shimmer h-3.5 w-36 rounded-full" />
-        <div class="ylf-shimmer h-12 w-64 max-w-full rounded-xl" />
-        <div class="ylf-shimmer h-5 w-96 max-w-full rounded-full" />
-        <div class="flex gap-3 pt-2">
-          <div class="ylf-shimmer h-11 w-32 rounded-xl" />
-          <div class="ylf-shimmer h-11 w-24 rounded-xl" />
-        </div>
-      </div>
-      <div class="grid gap-12 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-16">
-        <div class="space-y-4">
-          <div class="ylf-shimmer h-14 w-full rounded-lg" />
-          <div class="ylf-shimmer h-14 w-full rounded-lg" />
-          <div class="ylf-shimmer h-14 w-full rounded-lg" />
-        </div>
-        <div class="space-y-6">
-          <div class="ylf-shimmer h-16 w-full rounded-lg" />
-          <div class="ylf-shimmer h-32 w-full rounded-lg" />
-        </div>
-      </div>
-    </div>
-
-    <!-- 网络 / 服务异常 -->
-    <div v-else-if="loadError && !appData" class="ylf-empty-state ylf-rise mx-auto max-w-2xl rounded-[var(--ylf-radius-lg)] px-4 py-20 text-center">
-      <span class="ylf-empty-cloud ylf-bob size-16!" aria-hidden="true">
-        <Icon name="i-lucide-cloud-off" class="size-8" />
-      </span>
-      <p class="mb-2 text-lg font-medium text-highlighted">
-        应用信息暂时走散了
-      </p>
-      <p class="mb-5 text-sm text-muted">
-        请检查网络连接后重试
-      </p>
-      <div class="flex flex-wrap justify-center gap-3">
-        <AppButton label="重新加载" icon="i-lucide-refresh-cw" color="primary" variant="soft" @click="loadApp({ bypassCache: true })" />
-        <AppButton to="/explore" label="去浏览应用" icon="i-lucide-compass" color="neutral" variant="outline" />
-      </div>
-    </div>
-
-    <!-- 未找到 -->
-    <div v-else-if="!appData" class="ylf-empty-state ylf-rise mx-auto max-w-2xl rounded-[var(--ylf-radius-lg)] px-4 py-20 text-center">
-      <span class="ylf-empty-cloud ylf-bob size-16!" aria-hidden="true">
-        <Icon name="i-lucide-package-x" class="size-8" />
-      </span>
-      <p class="mb-2 text-lg font-medium text-highlighted">
-        找不到这个应用
-      </p>
-      <p class="mb-5 text-sm text-muted">
-        它可能已下架、设为私有，或短名拼写有误
-      </p>
-      <AppButton to="/explore" label="去浏览应用" icon="i-lucide-arrow-left" color="neutral" variant="outline" />
-    </div>
-
-    <!-- 无框编辑式应用详情 -->
-    <div
-      v-else-if="detailMeta"
-      class="mx-auto max-w-5xl"
-      :style="{ '--app-accent': detailMeta.accent }"
-    >
-      <!-- 顶部返回与所有者图标操作栏 -->
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <NuxtLink
-          :to="backTarget.to"
-          class="app-detail-back"
-        >
-          <Icon name="i-lucide-arrow-left" class="app-detail-back__icon size-4" aria-hidden="true" />
-          <span>{{ backTarget.label }}</span>
-        </NuxtLink>
-
-        <div v-if="isOwner" class="flex shrink-0 items-center gap-1">
-          <AppButton
-            :to="`/u/${encodeURIComponent(appData.ownerLogin.toLowerCase())}/apps/${encodeURIComponent(appData.slug)}/edit`"
-            icon="i-lucide-pencil"
-            color="neutral"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="编辑应用"
-            title="编辑应用"
-          />
-          <AppButton
-            icon="i-lucide-trash-2"
-            color="error"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="下架应用"
-            title="下架应用"
-            @click="showDeleteConfirm = true"
-          />
-        </div>
-      </div>
-
-      <!-- 无框产品发布主舞台 -->
-      <AppDetailHero
-        :app="appData"
-        :meta="detailMeta"
-        :is-owner="isOwner"
-        :show-support="!isFallbackRecord"
-        @support-change="supportStats = $event"
-        @loading-change="supportLoading = $event"
-      />
-
-      <!-- 渐隐 hairline 分隔线 -->
-      <div class="app-detail-divider" aria-hidden="true" />
-
-      <!-- 无框双栏排版 -->
-      <div class="grid items-start gap-12 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-16">
-        <!-- 左栏：多端下载 + 个性化落地展示 + 链接列表 + 内联统一账号说明 -->
-        <div class="min-w-0 space-y-10">
-          <AppClientDownloadsComponent
-            v-if="detailMeta.clients.hasNativeClients"
-            :meta="detailMeta"
-            :app-name="appData.name"
-          />
-
-          <AppLandingShowcase
-            v-if="detailMeta.landing"
-            :landing="detailMeta.landing"
-            :meta="detailMeta"
-            :app-name="appData.name"
-          />
-
-          <section aria-labelledby="links-title">
-            <h2 id="links-title" class="app-detail-label">
-              链接
-            </h2>
-
-            <ul v-if="serviceLinks.length" class="app-detail-links divide-y divide-[var(--ui-border-muted)]">
-              <li
-                v-for="link in serviceLinks"
-                :key="link.key"
-                class="app-detail-link-row"
-                :class="{ 'is-flashed': flashedKey === link.key }"
-              >
-                <a
-                  :href="link.href"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="app-detail-link-row__anchor group"
-                >
-                  <Icon :name="link.icon" class="size-4 shrink-0 text-muted transition-colors group-hover:text-highlighted" aria-hidden="true" />
-                  <span class="shrink-0 text-sm font-medium text-highlighted">
-                    {{ link.label }}
-                  </span>
-                  <span class="min-w-0 flex-1 truncate font-mono text-[0.8125rem] text-dimmed transition-colors group-hover:text-muted">
-                    {{ link.display }}
-                  </span>
-                  <Icon
-                    name="i-lucide-arrow-up-right"
-                    class="app-detail-link-row__arrow size-4 shrink-0 text-muted"
-                    aria-hidden="true"
-                  />
-                </a>
-                <AppButton
-                  v-if="link.copyable"
-                  color="neutral"
-                  variant="ghost"
-                  size="icon-sm"
-                  :icon="copiedField === 'url' ? 'i-lucide-check' : 'i-lucide-copy'"
-                  :aria-label="copiedField === 'url' ? '已复制应用网址' : '复制应用网址'"
-                  title="复制应用网址"
-                  class="shrink-0"
-                  @click="copyText(link.href, 'url', '已复制应用网址', link.key)"
-                />
-              </li>
-            </ul>
-
-            <p v-else class="py-4 text-sm text-muted">
-              暂未配置外部链接
-            </p>
-
-            <p v-if="detailMeta.isSso" class="app-detail-sso-note">
-              <Icon name="i-lucide-shield-check" class="size-4 shrink-0 text-muted" aria-hidden="true" />
-              <span>
-                支持云乐坊统一账号，一次登录即可在各应用间通行
-                <NuxtLink to="/docs/getting-started/account" class="ml-1.5 text-primary hover:underline">
-                  了解机制
-                </NuxtLink>
-              </span>
-            </p>
-          </section>
-        </div>
-
-        <!-- 右栏：无框 sticky 侧栏 -->
-        <aside class="space-y-9 lg:sticky lg:top-24">
-          <!-- 开发者 -->
-          <section aria-labelledby="creator-title">
-            <h2 id="creator-title" class="app-detail-label">
-              开发者
-            </h2>
-            <div class="flex items-center justify-between gap-3">
-              <NuxtLink
-                :to="`/u/${encodeURIComponent(appData.ownerLogin)}`"
-                class="group flex min-w-0 flex-1 items-center gap-3"
-              >
-                <MemberAvatar
-                  :src="ownerProfile?.avatar"
-                  :alt="creatorDisplayName"
-                  size="md"
-                  :is-member="ownerProfile?.isMember"
-                />
-                <div class="min-w-0">
-                  <p class="truncate text-sm font-medium text-highlighted transition-colors group-hover:text-primary">
-                    {{ creatorDisplayName }}
-                  </p>
-                  <p class="truncate text-xs text-dimmed">
-                    @{{ appData.ownerLogin }}
-                  </p>
-                </div>
-              </NuxtLink>
-              <FollowButton
-                v-if="!isOwner && resolvedOwnerId"
-                :target-id="resolvedOwnerId"
-                size="xs"
-              />
-            </div>
-          </section>
-
-          <!-- 支持 -->
-          <section v-if="!isFallbackRecord" aria-labelledby="support-title">
-            <h2 id="support-title" class="app-detail-label">
-              支持
-            </h2>
-            <div v-if="supportLoading" class="ylf-shimmer h-5 w-36 rounded-md" />
-            <p
-              v-else-if="(supportStats?.totalCoins ?? 0) > 0 || (supportStats?.supporterCount ?? 0) > 0"
-              class="text-sm text-muted tabular-nums"
-            >
-              <strong class="font-semibold text-highlighted">{{ supportStats?.totalCoins ?? 0 }}</strong> 云币
-              <span class="mx-1 text-dimmed" aria-hidden="true">·</span>
-              <strong class="font-semibold text-highlighted">{{ supportStats?.supporterCount ?? 0 }}</strong> 位支持者
-              <span v-if="supportStats?.tippedByMe" class="ml-1.5 text-xs font-medium text-primary">· 已支持</span>
-            </p>
-            <p v-else class="text-sm text-dimmed">
-              暂未收到投币
-            </p>
-          </section>
-
-          <!-- 详情 -->
-          <section aria-labelledby="facts-title">
-            <h2 id="facts-title" class="app-detail-label">
-              详情
-            </h2>
-            <dl class="app-detail-facts space-y-2.5 text-sm">
-              <div class="flex items-center justify-between gap-4">
-                <dt class="text-dimmed">
-                  短名
-                </dt>
-                <dd class="flex min-w-0 items-center gap-1">
-                  <span class="truncate font-mono text-highlighted">
-                    {{ appData.marketShortName || appData.slug }}
-                  </span>
-                  <button
-                    type="button"
-                    class="inline-flex size-6 shrink-0 items-center justify-center rounded text-dimmed transition-colors hover:bg-muted hover:text-highlighted"
-                    :aria-label="copiedField === 'slug' ? '已复制短名' : '复制短名'"
-                    title="复制短名"
-                    @click="copyText(appData.marketShortName || appData.slug, 'slug', '已复制短名')"
-                  >
-                    <Icon :name="copiedField === 'slug' ? 'i-lucide-check' : 'i-lucide-copy'" class="size-3.5" aria-hidden="true" />
-                  </button>
-                </dd>
-              </div>
-
-              <div v-if="detailMeta.tags.length" class="flex items-baseline justify-between gap-4">
-                <dt class="shrink-0 text-dimmed">
-                  标签
-                </dt>
-                <dd class="text-right text-muted">
-                  {{ detailMeta.tags.join('、') }}
-                </dd>
-              </div>
-
-              <div v-if="!detailMeta.isPublicListing" class="flex items-center justify-between gap-4">
-                <dt class="text-dimmed">
-                  可见范围
-                </dt>
-                <dd class="font-medium text-highlighted">
-                  {{ detailMeta.visibilityLabel }}
-                </dd>
-              </div>
-
-              <div class="flex items-center justify-between gap-4">
-                <dt class="text-dimmed">
-                  创建
-                </dt>
-                <dd class="text-muted tabular-nums">
-                  {{ formatAppDate(appData.createdAt) }}
-                </dd>
-              </div>
-
-              <div class="flex items-center justify-between gap-4">
-                <dt class="text-dimmed">
-                  更新
-                </dt>
-                <dd class="text-muted tabular-nums">
-                  {{ formatAppDate(appData.updatedAt) }}
-                </dd>
-              </div>
-            </dl>
-          </section>
-        </aside>
-      </div>
-
-      <!-- 底部推荐发现 -->
-      <section v-if="relatedApps.length" class="app-detail-related mt-16 pt-12 sm:mt-20 sm:pt-14" aria-labelledby="related-apps-title">
-        <div class="app-detail-divider app-detail-divider--compact" aria-hidden="true" />
-        <div class="mb-6 flex items-center justify-between gap-3">
-          <h2 id="related-apps-title" class="app-detail-label mb-0!">
-            更多应用
-          </h2>
-          <NuxtLink
-            to="/explore"
-            class="inline-flex items-center gap-1 text-xs font-medium text-muted transition-colors hover:text-highlighted"
-          >
-            全部应用
-            <Icon name="i-lucide-arrow-right" class="size-3.5" aria-hidden="true" />
-          </NuxtLink>
-        </div>
-
-        <div class="grid gap-5 md:grid-cols-3">
-          <AppDiscoveryCard
-            v-for="item in relatedApps"
-            :key="item._id"
-            :app="item"
-            :animate-entrance="false"
-          />
-        </div>
-      </section>
-
-      <!-- 删除确认弹窗 -->
-      <AppModal v-model:open="showDeleteConfirm" title="确认下架应用">
-        <template #content>
-          <div class="space-y-4 p-6">
-            <div class="flex items-center gap-3">
-              <span
-                class="ylf-dopa-tile flex size-10 shrink-0 items-center justify-center rounded-[var(--ylf-radius)]"
-                style="--tile: var(--ylf-status-danger-text)"
-                aria-hidden="true"
-              >
-                <Icon name="i-lucide-alert-triangle" class="size-5" />
-              </span>
-              <h3 class="text-lg font-semibold text-highlighted">
-                确认下架应用
-              </h3>
-            </div>
-            <p class="text-sm leading-relaxed text-muted">
-              确定要下架应用 <strong class="text-highlighted">{{ appData.name }}</strong> 吗？应用短名仍会保留，之后可以重新上架。
-            </p>
-            <div class="flex justify-end gap-3 pt-1">
-              <AppButton
-                label="取消"
-                color="neutral"
-                variant="outline"
-                @click="showDeleteConfirm = false"
-              />
-              <AppButton
-                label="确认下架"
-                color="error"
-                :loading="deleting"
-                @click="handleDelete"
-              />
-            </div>
+  <div class="app-detail-page">
+    <AppContainer class="py-6 sm:py-10">
+      <!-- 无框骨架占位 -->
+      <div v-if="loading" class="mx-auto max-w-5xl space-y-10" aria-busy="true" aria-label="正在加载应用详情">
+        <div class="ylf-shimmer h-5 w-24 rounded-full" />
+        <div class="space-y-5 py-6 sm:py-12">
+          <div class="ylf-shimmer size-20 rounded-[22%]" />
+          <div class="ylf-shimmer h-3.5 w-36 rounded-full" />
+          <div class="ylf-shimmer h-12 w-64 max-w-full rounded-xl" />
+          <div class="ylf-shimmer h-5 w-96 max-w-full rounded-full" />
+          <div class="flex gap-3 pt-2">
+            <div class="ylf-shimmer h-11 w-32 rounded-xl" />
+            <div class="ylf-shimmer h-11 w-24 rounded-xl" />
           </div>
-        </template>
-      </AppModal>
-    </div>
-  </AppContainer>
+        </div>
+        <div class="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-16">
+          <div class="space-y-4">
+            <div class="ylf-shimmer h-14 w-full rounded-lg" />
+            <div class="ylf-shimmer h-14 w-full rounded-lg" />
+            <div class="ylf-shimmer h-14 w-full rounded-lg" />
+          </div>
+          <div class="space-y-6">
+            <div class="ylf-shimmer h-16 w-full rounded-lg" />
+            <div class="ylf-shimmer h-32 w-full rounded-lg" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 网络 / 服务异常 -->
+      <div v-else-if="loadError && !appData" class="ylf-empty-state ylf-rise mx-auto max-w-2xl rounded-[var(--ylf-radius-lg)] px-4 py-20 text-center">
+        <span class="ylf-empty-cloud ylf-bob size-16!" aria-hidden="true">
+          <Icon name="i-lucide-cloud-off" class="size-8" />
+        </span>
+        <p class="mb-2 text-lg font-medium text-highlighted">
+          应用信息暂时走散了
+        </p>
+        <p class="mb-5 text-sm text-muted">
+          请检查网络连接后重试
+        </p>
+        <div class="flex flex-wrap justify-center gap-3">
+          <AppButton label="重新加载" icon="i-lucide-refresh-cw" color="primary" variant="soft" @click="loadApp({ bypassCache: true })" />
+          <AppButton to="/explore" label="去浏览应用" icon="i-lucide-compass" color="neutral" variant="outline" />
+        </div>
+      </div>
+
+      <!-- 未找到 / 已下架 -->
+      <div v-else-if="!appData" class="ylf-empty-state ylf-rise mx-auto max-w-2xl rounded-[var(--ylf-radius-lg)] px-4 py-20 text-center">
+        <span class="ylf-empty-cloud ylf-bob size-16!" aria-hidden="true">
+          <Icon name="i-lucide-package-x" class="size-8" />
+        </span>
+        <p class="mb-2 text-lg font-medium text-highlighted">
+          {{ removalReason ? '应用暂不可访问' : '找不到这个应用' }}
+        </p>
+        <p class="mb-5 text-sm text-muted">
+          {{ removalReason || '它可能已下架、设为私有，或短名拼写有误' }}
+        </p>
+        <AppButton to="/explore" label="去浏览应用" icon="i-lucide-arrow-left" color="neutral" variant="outline" />
+      </div>
+
+      <!-- 无框编辑式应用详情 -->
+      <div
+        v-else-if="detailMeta"
+        class="mx-auto max-w-5xl"
+        :style="{ '--app-accent': detailMeta.accent }"
+      >
+        <!-- 顶部返回与所有者图标操作栏 -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <NuxtLink
+            :to="backTarget.to"
+            class="app-detail-back"
+          >
+            <Icon name="i-lucide-arrow-left" class="app-detail-back__icon size-4" aria-hidden="true" />
+            <span>{{ backTarget.label }}</span>
+          </NuxtLink>
+
+          <div v-if="isOwner" class="flex shrink-0 items-center gap-1">
+            <AppButton
+              :to="`/u/${encodeURIComponent(appData.ownerLogin.toLowerCase())}/apps/${encodeURIComponent(appData.slug)}/edit`"
+              icon="i-lucide-pencil"
+              color="neutral"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="编辑应用"
+              title="编辑应用"
+            />
+            <AppButton
+              icon="i-lucide-trash-2"
+              color="error"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="下架应用"
+              title="下架应用"
+              @click="showDeleteConfirm = true"
+            />
+          </div>
+        </div>
+
+        <!-- 无框产品发布主舞台 -->
+        <AppDetailHero
+          :app="appData"
+          :meta="detailMeta"
+          :is-owner="isOwner"
+          :show-support="!isFallbackRecord"
+          @support-change="supportStats = $event"
+          @loading-change="supportLoading = $event"
+        />
+
+        <!-- 渐隐 hairline 分隔线 -->
+        <div class="app-detail-divider" aria-hidden="true" />
+
+        <!-- 无框双栏排版 -->
+        <div class="grid grid-cols-1 items-start gap-12 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-16">
+          <!-- 左栏：多端下载 + 个性化落地展示 + 链接列表 + 内联统一账号说明 -->
+          <div class="min-w-0 space-y-10">
+            <AppClientDownloadsComponent
+              v-if="detailMeta.clients.hasNativeClients"
+              :meta="detailMeta"
+              :app-name="appData.name"
+            />
+
+            <AppLandingShowcase
+              v-if="detailMeta.landing"
+              :landing="detailMeta.landing"
+              :meta="detailMeta"
+              :app-name="appData.name"
+            />
+
+            <section aria-labelledby="links-title">
+              <h2 id="links-title" class="app-detail-label">
+                链接
+              </h2>
+
+              <ul v-if="serviceLinks.length" class="app-detail-links divide-y divide-[var(--ui-border-muted)]">
+                <li
+                  v-for="link in serviceLinks"
+                  :key="link.key"
+                  class="app-detail-link-row"
+                  :class="{ 'is-flashed': flashedKey === link.key }"
+                >
+                  <a
+                    :href="link.href"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="app-detail-link-row__anchor group"
+                  >
+                    <Icon :name="link.icon" class="size-4 shrink-0 text-muted transition-colors group-hover:text-highlighted" aria-hidden="true" />
+                    <span class="shrink-0 text-sm font-medium text-highlighted">
+                      {{ link.label }}
+                    </span>
+                    <span class="min-w-0 flex-1 truncate font-mono text-[0.8125rem] text-dimmed transition-colors group-hover:text-muted">
+                      {{ link.display }}
+                    </span>
+                    <Icon
+                      name="i-lucide-arrow-up-right"
+                      class="app-detail-link-row__arrow size-4 shrink-0 text-muted"
+                      aria-hidden="true"
+                    />
+                  </a>
+                  <AppButton
+                    v-if="link.copyable"
+                    color="neutral"
+                    variant="ghost"
+                    size="icon-sm"
+                    :icon="copiedField === 'url' ? 'i-lucide-check' : 'i-lucide-copy'"
+                    :aria-label="copiedField === 'url' ? '已复制应用网址' : '复制应用网址'"
+                    title="复制应用网址"
+                    class="shrink-0"
+                    @click="copyText(link.href, 'url', '已复制应用网址', link.key)"
+                  />
+                </li>
+              </ul>
+
+              <p v-else class="py-4 text-sm text-muted">
+                暂未配置外部链接
+              </p>
+
+              <p v-if="detailMeta.isSso" class="app-detail-sso-note">
+                <Icon name="i-lucide-shield-check" class="size-4 shrink-0 text-muted" aria-hidden="true" />
+                <span>
+                  支持云乐坊统一账号，一次登录即可在各应用间通行
+                  <NuxtLink to="/docs/getting-started/account" class="ml-1.5 text-primary hover:underline">
+                    了解机制
+                  </NuxtLink>
+                </span>
+              </p>
+            </section>
+          </div>
+
+          <!-- 右栏：无框 sticky 侧栏 -->
+          <aside class="min-w-0 space-y-9 lg:sticky lg:top-24">
+            <!-- 开发者 -->
+            <section aria-labelledby="creator-title">
+              <h2 id="creator-title" class="app-detail-label">
+                开发者
+              </h2>
+              <div class="flex items-center justify-between gap-3">
+                <NuxtLink
+                  :to="`/u/${encodeURIComponent(appData.ownerLogin)}`"
+                  class="group flex min-w-0 flex-1 items-center gap-3"
+                >
+                  <MemberAvatar
+                    :src="ownerProfile?.avatar"
+                    :alt="creatorDisplayName"
+                    size="md"
+                    :is-member="ownerProfile?.isMember"
+                  />
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-medium text-highlighted transition-colors group-hover:text-primary">
+                      {{ creatorDisplayName }}
+                    </p>
+                    <p class="truncate text-xs text-dimmed">
+                      @{{ appData.ownerLogin }}
+                    </p>
+                  </div>
+                </NuxtLink>
+                <FollowButton
+                  v-if="!isOwner && resolvedOwnerId"
+                  :target-id="resolvedOwnerId"
+                  size="xs"
+                />
+              </div>
+            </section>
+
+            <!-- 支持 -->
+            <section v-if="!isFallbackRecord" aria-labelledby="support-title">
+              <h2 id="support-title" class="app-detail-label">
+                支持
+              </h2>
+              <div v-if="supportLoading" class="ylf-shimmer h-5 w-36 rounded-md" />
+              <p
+                v-else-if="(supportStats?.totalCoins ?? 0) > 0 || (supportStats?.supporterCount ?? 0) > 0"
+                class="text-sm text-muted tabular-nums"
+              >
+                <strong class="font-semibold text-highlighted">{{ supportStats?.totalCoins ?? 0 }}</strong> 云币
+                <span class="mx-1 text-dimmed" aria-hidden="true">·</span>
+                <strong class="font-semibold text-highlighted">{{ supportStats?.supporterCount ?? 0 }}</strong> 位支持者
+                <span v-if="supportStats?.tippedByMe" class="ml-1.5 text-xs font-medium text-primary">· 已支持</span>
+              </p>
+              <p v-else class="text-sm text-dimmed">
+                暂未收到投币
+              </p>
+            </section>
+
+            <!-- 详情 -->
+            <section aria-labelledby="facts-title">
+              <h2 id="facts-title" class="app-detail-label">
+                详情
+              </h2>
+              <dl class="app-detail-facts space-y-2.5 text-sm">
+                <div class="flex items-center justify-between gap-4">
+                  <dt class="text-dimmed">
+                    短名
+                  </dt>
+                  <dd class="flex min-w-0 items-center gap-1">
+                    <span class="truncate font-mono text-highlighted">
+                      {{ appData.marketShortName || appData.slug }}
+                    </span>
+                    <button
+                      type="button"
+                      class="inline-flex size-6 shrink-0 items-center justify-center rounded text-dimmed transition-colors hover:bg-muted hover:text-highlighted"
+                      :aria-label="copiedField === 'slug' ? '已复制短名' : '复制短名'"
+                      title="复制短名"
+                      @click="copyText(appData.marketShortName || appData.slug, 'slug', '已复制短名')"
+                    >
+                      <Icon :name="copiedField === 'slug' ? 'i-lucide-check' : 'i-lucide-copy'" class="size-3.5" aria-hidden="true" />
+                    </button>
+                  </dd>
+                </div>
+
+                <div v-if="detailMeta.tags.length" class="flex items-baseline justify-between gap-4">
+                  <dt class="shrink-0 text-dimmed">
+                    标签
+                  </dt>
+                  <dd class="text-right text-muted">
+                    {{ detailMeta.tags.join('、') }}
+                  </dd>
+                </div>
+
+                <div v-if="!detailMeta.isPublicListing" class="flex items-center justify-between gap-4">
+                  <dt class="text-dimmed">
+                    可见范围
+                  </dt>
+                  <dd class="font-medium text-highlighted">
+                    {{ detailMeta.visibilityLabel }}
+                  </dd>
+                </div>
+
+                <div class="flex items-center justify-between gap-4">
+                  <dt class="text-dimmed">
+                    创建
+                  </dt>
+                  <dd class="text-muted tabular-nums">
+                    {{ formatAppDate(appData.createdAt) }}
+                  </dd>
+                </div>
+
+                <div class="flex items-center justify-between gap-4">
+                  <dt class="text-dimmed">
+                    更新
+                  </dt>
+                  <dd class="text-muted tabular-nums">
+                    {{ formatAppDate(appData.updatedAt) }}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+          </aside>
+        </div>
+
+        <!-- 底部推荐发现 -->
+        <section v-if="relatedApps.length" class="app-detail-related mt-16 pt-12 sm:mt-20 sm:pt-14" aria-labelledby="related-apps-title">
+          <div class="app-detail-divider app-detail-divider--compact" aria-hidden="true" />
+          <div class="mb-6 flex items-center justify-between gap-3">
+            <h2 id="related-apps-title" class="app-detail-label mb-0!">
+              更多应用
+            </h2>
+            <NuxtLink
+              to="/explore"
+              class="inline-flex items-center gap-1 text-xs font-medium text-muted transition-colors hover:text-highlighted"
+            >
+              全部应用
+              <Icon name="i-lucide-arrow-right" class="size-3.5" aria-hidden="true" />
+            </NuxtLink>
+          </div>
+
+          <div class="grid gap-5 md:grid-cols-3">
+            <AppDiscoveryCard
+              v-for="item in relatedApps"
+              :key="item._id"
+              :app="item"
+              :animate-entrance="false"
+            />
+          </div>
+        </section>
+
+        <!-- 删除确认弹窗 -->
+        <AppModal v-model:open="showDeleteConfirm" title="确认下架应用">
+          <template #content>
+            <div class="space-y-4 p-6">
+              <div class="flex items-center gap-3">
+                <span
+                  class="ylf-dopa-tile flex size-10 shrink-0 items-center justify-center rounded-[var(--ylf-radius)]"
+                  style="--tile: var(--ylf-status-danger-text)"
+                  aria-hidden="true"
+                >
+                  <Icon name="i-lucide-alert-triangle" class="size-5" />
+                </span>
+                <h3 class="text-lg font-semibold text-highlighted">
+                  确认下架应用
+                </h3>
+              </div>
+              <p class="text-sm leading-relaxed text-muted">
+                确定要下架应用 <strong class="text-highlighted">{{ appData.name }}</strong> 吗？应用短名仍会保留，之后可以重新上架。
+              </p>
+              <div class="flex justify-end gap-3 pt-1">
+                <AppButton
+                  label="取消"
+                  color="neutral"
+                  variant="outline"
+                  @click="showDeleteConfirm = false"
+                />
+                <AppButton
+                  label="确认下架"
+                  color="error"
+                  :loading="deleting"
+                  @click="handleDelete"
+                />
+              </div>
+            </div>
+          </template>
+        </AppModal>
+      </div>
+    </AppContainer>
+  </div>
 </template>
 
 <style scoped>
+.app-detail-page {
+  /* clip 不会创建滚动容器，桌面端右侧栏 sticky 才能生效，同时裁剪头图光晕在视口两侧的溢出。 */
+  overflow-x: clip;
+}
+
 .app-detail-back {
   display: inline-flex;
   min-height: 2.5rem;
@@ -815,7 +885,8 @@ async function handleDelete() {
   }
 }
 
-.app-detail-label {
+.app-detail-label,
+:deep(.app-detail-label) {
   margin-bottom: 0.9rem;
   color: var(--ui-text-dimmed);
   font-size: 0.75rem;

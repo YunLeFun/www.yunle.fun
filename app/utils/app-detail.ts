@@ -12,12 +12,41 @@ const GITHUB_REPO_PATTERN = /^[\w.-]+\/[\w.-]+$/
 const HEX_COLOR_PATTERN = /^#([\da-f]{3}|[\da-f]{6})$/i
 
 export interface ResolvedAppClients {
+  webDescription: string | null
+  webBadgeLabel: string | null
+  webActionLabel: string | null
   iosAppStoreUrl: string | null
   iosTestFlightUrl: string | null
   iosMinimumVersion: string | null
+  iosStatusLabel: string | null
+  iosDescription: string | null
   androidApkUrl: string | null
   androidMinimumVersion: string | null
+  androidStatusLabel: string | null
+  androidDescription: string | null
+  macosDmgUrl: string | null
+  macosMinimumVersion: string | null
+  macosStatusLabel: string | null
+  macosDescription: string | null
+  macosActionLabel: string | null
+  windowsInstallerUrl: string | null
+  windowsMinimumVersion: string | null
+  windowsStatusLabel: string | null
+  windowsDescription: string | null
+  windowsActionLabel: string | null
+  linuxPackageUrl: string | null
+  linuxMinimumVersion: string | null
+  linuxStatusLabel: string | null
+  linuxDescription: string | null
+  linuxActionLabel: string | null
   githubReleasesUrl: string | null
+  releasesDescription: string | null
+  hasIosClient: boolean
+  hasAndroidClient: boolean
+  hasMacosClient: boolean
+  hasWindowsClient: boolean
+  hasLinuxClient: boolean
+  hasWebClient: boolean
   hasNativeClients: boolean
   hasAnyDownloadLink: boolean
 }
@@ -34,6 +63,7 @@ export interface AppDetailMeta {
   accent: string
   iconCandidates: string[]
   primaryUrl: string | null
+  infoWebsiteUrl: string | null
   backupUrl: string | null
   githubUrl: string | null
   supportUrl: string | null
@@ -57,18 +87,43 @@ export function buildAppHeroEyebrow(meta: Pick<AppDetailMeta, 'categoryLabel' | 
     .filter((item): item is string => Boolean(item))
 }
 
+const STORE_APP_STORE_HOSTS = ['apps.apple.com'] as const
+const STORE_TESTFLIGHT_HOSTS = ['testflight.apple.com'] as const
+const GITHUB_RELEASES_HOSTS = ['github.com'] as const
+const FIRST_PARTY_DOWNLOAD_HOSTS = [
+  'github.com',
+  'yunle.fun',
+  'yunyoujun.cn',
+  'yunlefun-cos-1253292018.cos.ap-shanghai.myqcloud.com',
+] as const
+const APPROVED_GITHUB_ORGS = new Set(['yunyoujun', 'yunlefun'])
+
+function matchesAllowedHost(hostname: string, allowedHosts: readonly string[]): boolean {
+  const lower = hostname.toLowerCase()
+  return allowedHosts.some(allowed => lower === allowed || lower.endsWith(`.${allowed}`))
+}
+
+function isApprovedGithubRepoPath(pathname: string): boolean {
+  const firstSegment = pathname.replace(/^\/+/, '').split('/')[0]?.toLowerCase() || ''
+  return APPROVED_GITHUB_ORGS.has(firstSegment)
+}
+
 /**
- * Validate whether a URL uses an explicit `http:` or `https:` protocol.
+ * Validate whether a URL uses an explicit `http:` or `https:` protocol without embedded credentials.
  *
  * @param url - Candidate URL string
- * @returns True if the string parses as an HTTP(S) URL
+ * @returns True if the string parses as an HTTP(S) URL without credentials
  */
-export function isSafeHttpUrl(url?: string | null): url is string {
-  const trimmed = url?.trim()
+export function isSafeHttpUrl(url?: unknown): url is string {
+  if (typeof url !== 'string')
+    return false
+  const trimmed = url.trim()
   if (!trimmed)
     return false
   try {
     const parsed = new URL(trimmed)
+    if (parsed.username || parsed.password)
+      return false
     return parsed.protocol === 'http:' || parsed.protocol === 'https:'
   }
   catch {
@@ -172,8 +227,31 @@ function resolveVisibility(app: AppRecord): { label: string, tone: AppDetailMeta
   return { label: '公开上架', tone: 'success' }
 }
 
-function resolveSafeUrl(candidate?: string | null): string | null {
-  return isSafeHttpUrl(candidate) ? candidate.trim() : null
+function resolveSafeUrl(candidate?: unknown): string | null {
+  if (!isSafeHttpUrl(candidate))
+    return null
+  return new URL(candidate.trim()).toString()
+}
+
+function resolveVerifiedDownloadUrl(candidate: unknown, allowedHosts: readonly string[]): string | null {
+  if (typeof candidate !== 'string')
+    return null
+  const trimmed = candidate.trim()
+  if (!trimmed)
+    return null
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password)
+      return null
+    if (!matchesAllowedHost(parsed.hostname, allowedHosts))
+      return null
+    if (parsed.hostname.toLowerCase() === 'github.com' && !isApprovedGithubRepoPath(parsed.pathname))
+      return null
+    return parsed.toString()
+  }
+  catch {
+    return null
+  }
 }
 
 /**
@@ -190,21 +268,24 @@ export function resolveAppDetailMeta(
   options: { clientOverrides?: AppClientDownloads } = {},
 ): AppDetailMeta {
   const explorerWithoutTheme = normalizeExplorerApps([{ ...app, themeColor: undefined }])[0]!
-  const explorerMeta = appExplorerMeta[app.slug]
-  const landing = getAppLandingConfig(app.marketShortName || app.slug)
-  const ssoApp = ssoExplorerApps.find(item => item.appId === app.slug || item.detailSlug === app.slug)
+  const isOfficial = Boolean(app.isOfficial) || isOfficialOwner(app.ownerLogin)
+  const explorerMeta = isOfficial ? appExplorerMeta[app.slug] : undefined
+  const landing = isOfficial ? getAppLandingConfig(app.marketShortName || app.slug) : null
+  const ssoApp = isOfficial
+    ? ssoExplorerApps.find(item => item.appId === app.slug || item.detailSlug === app.slug)
+    : undefined
   const fallbackAccent = landing?.accent || explorerMeta?.accent || explorerWithoutTheme.accent
   const accent = resolveSafeAppAccent(app.themeColor, fallbackAccent)
 
   const recordTags = Array.isArray(app.tags)
     ? app.tags.map(tag => tag.trim()).filter(Boolean)
     : []
-  const tags = recordTags.length > 0 ? recordTags : explorerWithoutTheme.tags
+  const tags = recordTags.length > 0 ? recordTags : (isOfficial ? explorerWithoutTheme.tags : [])
 
   const rawCandidates = [
     resolveAppIconSrc(app, { preferLogo: true }),
     ssoApp?.logoUrl,
-    appIcons[app.slug],
+    isOfficial ? appIcons[app.slug] : undefined,
   ]
   const iconCandidates = Array.from(
     new Set(rawCandidates.filter((src): src is string => Boolean(src && src.trim()))),
@@ -213,52 +294,213 @@ export function resolveAppDetailMeta(
   const websiteUrl = resolveSafeUrl(app.websiteUrl)
   const backupUrl = resolveSafeUrl(app.backupUrl)
   const supportUrl = resolveSafeUrl(app.supportUrl)
-  const privacyPolicyUrl = resolveSafeUrl(app.privacyPolicyUrl)
+  const privacyPolicyUrl
+    = resolveSafeUrl(app.privacyPolicyUrl)
+      ?? (isOfficial ? resolveSafeUrl(landing?.fallbackRecord.privacyPolicyUrl) : null)
   const githubUrl = normalizeGithubUrl(app.githubRepo)
   const docsUrl = resolveSafeUrl(app.docsUrl) ?? resolveSafeUrl(landing?.docsUrl)
 
   const overrides = options.clientOverrides
+  const webConfigApp = typeof app.clients?.web === 'object' && app.clients.web !== null ? app.clients.web : undefined
+  const webConfigOverrides = typeof overrides?.web === 'object' && overrides.web !== null ? overrides.web : undefined
+  const webConfigLanding = typeof landing?.clients?.web === 'object' && landing.clients.web !== null ? landing.clients.web : undefined
+
+  const webDescription
+    = webConfigApp?.description?.trim()
+      || webConfigOverrides?.description?.trim()
+      || webConfigLanding?.description?.trim()
+      || null
+  const webBadgeLabel
+    = webConfigApp?.badgeLabel?.trim()
+      || webConfigOverrides?.badgeLabel?.trim()
+      || webConfigLanding?.badgeLabel?.trim()
+      || null
+  const webActionLabel
+    = webConfigApp?.actionLabel?.trim()
+      || webConfigOverrides?.actionLabel?.trim()
+      || webConfigLanding?.actionLabel?.trim()
+      || null
+  const webDisabled = app.clients?.web === false || overrides?.web === false || landing?.clients?.web === false
+
   const iosAppStoreUrl
-    = resolveSafeUrl(app.clients?.ios?.appStoreUrl)
-      ?? resolveSafeUrl(overrides?.ios?.appStoreUrl)
-      ?? resolveSafeUrl(landing?.clients?.ios?.appStoreUrl)
+    = resolveVerifiedDownloadUrl(app.clients?.ios?.appStoreUrl, STORE_APP_STORE_HOSTS)
+      ?? resolveVerifiedDownloadUrl(overrides?.ios?.appStoreUrl, STORE_APP_STORE_HOSTS)
+      ?? resolveVerifiedDownloadUrl(landing?.clients?.ios?.appStoreUrl, STORE_APP_STORE_HOSTS)
   const iosTestFlightUrl
-    = resolveSafeUrl(app.clients?.ios?.testFlightUrl)
-      ?? resolveSafeUrl(overrides?.ios?.testFlightUrl)
-      ?? resolveSafeUrl(landing?.clients?.ios?.testFlightUrl)
+    = resolveVerifiedDownloadUrl(app.clients?.ios?.testFlightUrl, STORE_TESTFLIGHT_HOSTS)
+      ?? resolveVerifiedDownloadUrl(overrides?.ios?.testFlightUrl, STORE_TESTFLIGHT_HOSTS)
+      ?? resolveVerifiedDownloadUrl(landing?.clients?.ios?.testFlightUrl, STORE_TESTFLIGHT_HOSTS)
   const iosMinimumVersion
     = app.clients?.ios?.minimumVersion?.trim()
       || overrides?.ios?.minimumVersion?.trim()
       || landing?.clients?.ios?.minimumVersion?.trim()
       || null
+  const iosStatusLabel
+    = app.clients?.ios?.statusLabel?.trim()
+      || overrides?.ios?.statusLabel?.trim()
+      || landing?.clients?.ios?.statusLabel?.trim()
+      || null
+  const iosDescription
+    = app.clients?.ios?.description?.trim()
+      || overrides?.ios?.description?.trim()
+      || landing?.clients?.ios?.description?.trim()
+      || null
 
   const androidApkUrl
-    = resolveSafeUrl(app.clients?.android?.apkUrl)
-      ?? resolveSafeUrl(overrides?.android?.apkUrl)
-      ?? resolveSafeUrl(landing?.clients?.android?.apkUrl)
+    = resolveVerifiedDownloadUrl(app.clients?.android?.apkUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
+      ?? resolveVerifiedDownloadUrl(overrides?.android?.apkUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
+      ?? resolveVerifiedDownloadUrl(landing?.clients?.android?.apkUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
   const androidMinimumVersion
     = app.clients?.android?.minimumVersion?.trim()
       || overrides?.android?.minimumVersion?.trim()
       || landing?.clients?.android?.minimumVersion?.trim()
       || null
+  const androidStatusLabel
+    = app.clients?.android?.statusLabel?.trim()
+      || overrides?.android?.statusLabel?.trim()
+      || landing?.clients?.android?.statusLabel?.trim()
+      || null
+  const androidDescription
+    = app.clients?.android?.description?.trim()
+      || overrides?.android?.description?.trim()
+      || landing?.clients?.android?.description?.trim()
+      || null
+
+  const macosDmgUrl
+    = resolveVerifiedDownloadUrl(app.clients?.macos?.dmgUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
+      ?? resolveVerifiedDownloadUrl(overrides?.macos?.dmgUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
+      ?? resolveVerifiedDownloadUrl(landing?.clients?.macos?.dmgUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
+  const macosMinimumVersion
+    = app.clients?.macos?.minimumVersion?.trim()
+      || overrides?.macos?.minimumVersion?.trim()
+      || landing?.clients?.macos?.minimumVersion?.trim()
+      || null
+  const macosStatusLabel
+    = app.clients?.macos?.statusLabel?.trim()
+      || overrides?.macos?.statusLabel?.trim()
+      || landing?.clients?.macos?.statusLabel?.trim()
+      || null
+  const macosDescription
+    = app.clients?.macos?.description?.trim()
+      || overrides?.macos?.description?.trim()
+      || landing?.clients?.macos?.description?.trim()
+      || null
+  const macosActionLabel
+    = app.clients?.macos?.actionLabel?.trim()
+      || overrides?.macos?.actionLabel?.trim()
+      || landing?.clients?.macos?.actionLabel?.trim()
+      || null
+
+  const windowsInstallerUrl
+    = resolveVerifiedDownloadUrl(app.clients?.windows?.installerUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
+      ?? resolveVerifiedDownloadUrl(overrides?.windows?.installerUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
+      ?? resolveVerifiedDownloadUrl(landing?.clients?.windows?.installerUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
+  const windowsMinimumVersion
+    = app.clients?.windows?.minimumVersion?.trim()
+      || overrides?.windows?.minimumVersion?.trim()
+      || landing?.clients?.windows?.minimumVersion?.trim()
+      || null
+  const windowsStatusLabel
+    = app.clients?.windows?.statusLabel?.trim()
+      || overrides?.windows?.statusLabel?.trim()
+      || landing?.clients?.windows?.statusLabel?.trim()
+      || null
+  const windowsDescription
+    = app.clients?.windows?.description?.trim()
+      || overrides?.windows?.description?.trim()
+      || landing?.clients?.windows?.description?.trim()
+      || null
+  const windowsActionLabel
+    = app.clients?.windows?.actionLabel?.trim()
+      || overrides?.windows?.actionLabel?.trim()
+      || landing?.clients?.windows?.actionLabel?.trim()
+      || null
+
+  const linuxPackageUrl
+    = resolveVerifiedDownloadUrl(app.clients?.linux?.packageUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
+      ?? resolveVerifiedDownloadUrl(overrides?.linux?.packageUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
+      ?? resolveVerifiedDownloadUrl(landing?.clients?.linux?.packageUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
+  const linuxMinimumVersion
+    = app.clients?.linux?.minimumVersion?.trim()
+      || overrides?.linux?.minimumVersion?.trim()
+      || landing?.clients?.linux?.minimumVersion?.trim()
+      || null
+  const linuxStatusLabel
+    = app.clients?.linux?.statusLabel?.trim()
+      || overrides?.linux?.statusLabel?.trim()
+      || landing?.clients?.linux?.statusLabel?.trim()
+      || null
+  const linuxDescription
+    = app.clients?.linux?.description?.trim()
+      || overrides?.linux?.description?.trim()
+      || landing?.clients?.linux?.description?.trim()
+      || null
+  const linuxActionLabel
+    = app.clients?.linux?.actionLabel?.trim()
+      || overrides?.linux?.actionLabel?.trim()
+      || landing?.clients?.linux?.actionLabel?.trim()
+      || null
 
   const explicitReleasesUrl
-    = resolveSafeUrl(app.clients?.githubReleasesUrl)
-      ?? resolveSafeUrl(overrides?.githubReleasesUrl)
-      ?? resolveSafeUrl(landing?.clients?.githubReleasesUrl)
+    = resolveVerifiedDownloadUrl(app.clients?.githubReleasesUrl, GITHUB_RELEASES_HOSTS)
+      ?? resolveVerifiedDownloadUrl(overrides?.githubReleasesUrl, GITHUB_RELEASES_HOSTS)
+      ?? resolveVerifiedDownloadUrl(landing?.clients?.githubReleasesUrl, GITHUB_RELEASES_HOSTS)
   const githubReleasesUrl = explicitReleasesUrl ?? (githubUrl ? `${githubUrl}/releases` : null)
+  const releasesDescription
+    = app.clients?.releasesDescription?.trim()
+      || overrides?.releasesDescription?.trim()
+      || landing?.clients?.releasesDescription?.trim()
+      || null
 
-  const hasNativeClients = Boolean(
+  const hasIosClient = Boolean(
     iosAppStoreUrl
     || iosTestFlightUrl
     || iosMinimumVersion
-    || androidApkUrl
-    || androidMinimumVersion,
+    || iosStatusLabel
+    || iosDescription,
+  )
+  const hasAndroidClient = Boolean(
+    androidApkUrl
+    || androidMinimumVersion
+    || androidStatusLabel
+    || androidDescription,
+  )
+  const hasMacosClient = Boolean(
+    macosDmgUrl
+    || macosMinimumVersion
+    || macosStatusLabel
+    || macosDescription,
+  )
+  const hasWindowsClient = Boolean(
+    windowsInstallerUrl
+    || windowsMinimumVersion
+    || windowsStatusLabel
+    || windowsDescription,
+  )
+  const hasLinuxClient = Boolean(
+    linuxPackageUrl
+    || linuxMinimumVersion
+    || linuxStatusLabel
+    || linuxDescription,
+  )
+  const rawPrimaryUrl = websiteUrl ?? backupUrl
+  const primaryUrl = webDisabled ? null : rawPrimaryUrl
+  const infoWebsiteUrl = webDisabled ? rawPrimaryUrl : null
+  const hasWebClient = Boolean(primaryUrl)
+  const hasNativeClients = Boolean(
+    hasIosClient
+    || hasAndroidClient
+    || hasMacosClient
+    || hasWindowsClient
+    || hasLinuxClient,
   )
   const hasAnyDownloadLink = Boolean(
     iosAppStoreUrl
     || iosTestFlightUrl
     || androidApkUrl
+    || macosDmgUrl
+    || windowsInstallerUrl
+    || linuxPackageUrl
     || githubReleasesUrl,
   )
 
@@ -266,28 +508,58 @@ export function resolveAppDetailMeta(
   const isPublicListing = Boolean(app.isPublic && (!app.audience || app.audience === 'public'))
 
   return {
-    category: explorerWithoutTheme.category,
-    categoryLabel: explorerWithoutTheme.categoryLabel,
+    category: isOfficial ? explorerWithoutTheme.category : 'other',
+    categoryLabel: isOfficial ? explorerWithoutTheme.categoryLabel : '其他云朵',
     tags,
-    featured: explorerWithoutTheme.featured,
-    isOfficial: Boolean(app.isOfficial) || isOfficialOwner(app.ownerLogin),
-    isSso: Boolean(ssoApp) || isSsoExplorerAppSlug(app.slug),
+    featured: isOfficial ? explorerWithoutTheme.featured : false,
+    isOfficial,
+    isSso: isOfficial && (Boolean(ssoApp) || isSsoExplorerAppSlug(app.slug)),
     isPublicListing,
     accent,
     iconCandidates,
-    primaryUrl: websiteUrl ?? backupUrl,
+    primaryUrl,
+    infoWebsiteUrl,
     backupUrl: websiteUrl && backupUrl && backupUrl !== websiteUrl ? backupUrl : null,
     githubUrl,
     supportUrl,
     privacyPolicyUrl,
     docsUrl,
     clients: {
+      webDescription,
+      webBadgeLabel,
+      webActionLabel,
       iosAppStoreUrl,
       iosTestFlightUrl,
       iosMinimumVersion,
+      iosStatusLabel,
+      iosDescription,
       androidApkUrl,
       androidMinimumVersion,
+      androidStatusLabel,
+      androidDescription,
+      macosDmgUrl,
+      macosMinimumVersion,
+      macosStatusLabel,
+      macosDescription,
+      macosActionLabel,
+      windowsInstallerUrl,
+      windowsMinimumVersion,
+      windowsStatusLabel,
+      windowsDescription,
+      windowsActionLabel,
+      linuxPackageUrl,
+      linuxMinimumVersion,
+      linuxStatusLabel,
+      linuxDescription,
+      linuxActionLabel,
       githubReleasesUrl,
+      releasesDescription,
+      hasIosClient,
+      hasAndroidClient,
+      hasMacosClient,
+      hasWindowsClient,
+      hasLinuxClient,
+      hasWebClient,
       hasNativeClients,
       hasAnyDownloadLink,
     },
@@ -346,6 +618,7 @@ export function formatAppDate(ts?: number): string {
   if (Number.isNaN(date.getTime()))
     return '—'
   return date.toLocaleDateString('zh-CN', {
+    timeZone: 'Asia/Shanghai',
     year: 'numeric',
     month: 'long',
     day: 'numeric',

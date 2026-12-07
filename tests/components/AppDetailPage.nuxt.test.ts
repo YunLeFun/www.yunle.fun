@@ -237,10 +237,14 @@ describe('appDetailPage', () => {
 
     expect(wrapper.get('h1').text()).toBe('云待办')
     expect(wrapper.text()).toContain('客户端下载')
+    expect(wrapper.get('a[href="https://testflight.apple.com/join/5hP2TQn8"]').text()).toContain('TestFlight')
+    expect(wrapper.find('[data-platform="web"]').exists()).toBe(true)
+    expect(wrapper.find('[data-platform="ios"]').exists()).toBe(true)
+    expect(wrapper.find('[data-platform="android"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('全端体验一览')
     expect(wrapper.text()).toContain('使用说明')
     expect(wrapper.text()).not.toContain('找不到这个应用')
-    expect(wrapper.get('a[href="https://todo.yunle.fun"]').text()).toContain('打开应用')
+    expect(wrapper.get('a[href="https://todo.yunle.fun/"]').text()).toContain('打开应用')
     expect(wrapper.find('a[href="https://github.com/YunLeFun/todo/releases"]').exists()).toBe(true)
     expect(wrapper.find('a[href="https://docs.yunle.fun/apps/todo"]').exists()).toBe(true)
     expect(h.getAppSupport).not.toHaveBeenCalled()
@@ -267,5 +271,299 @@ describe('appDetailPage', () => {
     expect(tabs[1]!.attributes('aria-selected')).toBe('true')
     expect(panels[0]!.attributes('aria-hidden')).toBe('true')
     expect(panels[1]!.attributes('aria-hidden')).toBe('false')
+  })
+
+  it('renders the curated official saier landing fallback with desktop clients and interactive showcase', async () => {
+    h.route.path = '/apps/saier'
+    h.route.params = { slug: 'saier' }
+    h.getAppBySlug.mockResolvedValue(null)
+
+    const wrapper = await mountDetailPage()
+    await flushPromises()
+
+    expect(wrapper.get('h1').text()).toBe('云绘 Saier')
+    expect(wrapper.text()).toContain('客户端下载')
+    expect(wrapper.find('[data-platform="web"]').exists()).toBe(true)
+    expect(wrapper.find('[data-platform="macos"]').exists()).toBe(true)
+    expect(wrapper.find('[data-platform="windows"]').exists()).toBe(true)
+    expect(wrapper.find('[data-platform="ios"]').exists()).toBe(false)
+    expect(wrapper.find('[data-platform="android"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('原生桌面预览 · 支持脚本打包 DMG')
+    expect(wrapper.text()).toContain('双端与 AI 协同体验')
+    expect(wrapper.text()).toContain('使用说明')
+    expect(wrapper.text()).not.toContain('找不到这个应用')
+    expect(wrapper.get('a[href="https://saier.yunle.fun/"]').text()).toContain('打开应用')
+    expect(wrapper.find('a[href="https://github.com/YunYouJun/saier/releases"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="https://docs.saier.yunle.fun/"]').exists()).toBe(true)
+    expect(h.getAppSupport).not.toHaveBeenCalled()
+    expect(h.getAppBySlug).toHaveBeenCalledTimes(1)
+
+    // Interactive web mini-canvas brush & color switcher updates without mutating layout.
+    const brushButtons = wrapper.findAll('[data-testid="saier-brush-btn"]')
+    const colorSwatches = wrapper.findAll('[data-testid="saier-color-swatch"]')
+    expect(brushButtons).toHaveLength(3)
+    expect(colorSwatches).toHaveLength(5)
+    await brushButtons[1]!.trigger('click')
+    expect(brushButtons[1]!.attributes('aria-pressed')).toBe('true')
+    expect(wrapper.text()).toContain('水彩 · 可直接试画')
+    await colorSwatches[2]!.trigger('click')
+    expect(colorSwatches[2]!.attributes('aria-pressed')).toBe('true')
+
+    // All 4 showcase tabs & panels stay mounted; switching to AI协同 & 3D updates MVCC status interactively.
+    const tabs = wrapper.findAll('[role="tab"]')
+    const panels = wrapper.findAll('[role="tabpanel"]')
+    expect(tabs).toHaveLength(4)
+    expect(panels).toHaveLength(4)
+    expect(tabs[0]!.attributes('aria-selected')).toBe('true')
+    expect(panels[0]!.attributes('aria-hidden')).toBe('false')
+    expect(panels[2]!.attributes('aria-hidden')).toBe('true')
+
+    await tabs[2]!.trigger('click')
+    expect(tabs[2]!.attributes('aria-selected')).toBe('true')
+    expect(panels[2]!.attributes('aria-hidden')).toBe('false')
+    expect(wrapper.text()).toContain('proposal/ai-shading 待验收')
+
+    const aiActions = wrapper.findAll('[data-testid="saier-ai-action"]')
+    expect(aiActions).toHaveLength(3)
+    await aiActions[0]!.trigger('click')
+    expect(wrapper.text()).toContain('已采纳至 main · Cmd+Z 可单步撤回')
+    await aiActions[1]!.trigger('click')
+    expect(wrapper.text()).toContain('已分叉为 AiDraft 图层')
+  })
+
+  it('promotes download CTA to primary and omits web card for native-only apps', async () => {
+    const nativeOnlyApp: AppRecord = {
+      ...aiSfcApp,
+      _id: 'native-only-demo-id',
+      slug: 'native-only-demo',
+      marketShortName: 'native-only-demo',
+      name: '纯原生示例',
+      websiteUrl: '',
+      clients: {
+        web: false,
+        ios: {
+          minimumVersion: 'iOS 17+',
+          statusLabel: '即将上线',
+        },
+      },
+    }
+    h.route.path = '/apps/native-only-demo'
+    h.route.params = { slug: 'native-only-demo' }
+    h.getAppBySlug.mockResolvedValue(nativeOnlyApp)
+
+    const wrapper = await mountDetailPage()
+    await flushPromises()
+
+    const primaryCta = wrapper.get('.app-detail-hero__cta')
+    expect(primaryCta.attributes('href')).toBe('#downloads')
+    expect(primaryCta.text()).toContain('下载客户端')
+    expect(wrapper.findAll('a[href="#downloads"]')).toHaveLength(1)
+    expect(wrapper.find('[data-platform="web"]').exists()).toBe(false)
+    expect(wrapper.find('[data-platform="ios"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('即将上线')
+  })
+
+  it('renders the curated official cook landing fallback with App Store link and interactive ingredient matcher', async () => {
+    h.route.path = '/apps/cook'
+    h.route.params = { slug: 'cook' }
+    h.getAppBySlug.mockResolvedValue(null)
+
+    const wrapper = await mountDetailPage()
+    await flushPromises()
+
+    expect(wrapper.get('h1').text()).toBe('云食册')
+    expect(wrapper.find('[data-platform="web"]').exists()).toBe(true)
+    expect(wrapper.find('[data-platform="ios"]').exists()).toBe(true)
+    expect(wrapper.find('[data-platform="android"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="https://apps.apple.com/cn/app/id6824589542"]').exists()).toBe(true)
+    const androidCard = wrapper.get('[data-platform="android"]')
+    expect(androidCard.text()).toContain('原生预览开发中')
+    expect(androidCard.find('a[href="https://github.com/YunYouJun/cook/releases"]').exists()).toBe(false)
+    expect(wrapper.find('a[href="https://cook.yunle.fun/"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('全端厨房体验')
+
+    const chips = wrapper.findAll('[data-testid="cook-ingredient-chip"]')
+    expect(chips).toHaveLength(4)
+    expect(wrapper.text()).toContain('匹配 1 道菜谱')
+    expect(wrapper.text()).toContain('番茄炒蛋')
+    await chips[2]!.trigger('click') // add 土豆 -> matches 番茄炒蛋 + 番茄土豆汤 + 土豆烘蛋
+    expect(wrapper.text()).toContain('匹配 3 道菜谱')
+  })
+
+  it('renders the curated official life landing fallback as native-only with TestFlight and interactive badges', async () => {
+    h.route.path = '/apps/life'
+    h.route.params = { slug: 'life' }
+    h.getAppBySlug.mockResolvedValue(null)
+
+    const wrapper = await mountDetailPage()
+    await flushPromises()
+
+    expect(wrapper.get('h1').text()).toBe('云生')
+    const primaryCta = wrapper.get('.app-detail-hero__cta')
+    expect(primaryCta.attributes('href')).toBe('#downloads')
+    expect(primaryCta.text()).toContain('下载客户端')
+    expect(wrapper.find('[data-platform="web"]').exists()).toBe(false)
+    expect(wrapper.find('[data-platform="ios"]').exists()).toBe(true)
+    expect(wrapper.find('[data-platform="android"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="https://testflight.apple.com/join/uDjccAxy"]').exists()).toBe(true)
+    expect(wrapper.get('[data-platform="android"]').text()).toContain('离线指南预览开发中')
+    expect(wrapper.text()).toContain('收藏你的闪光时刻')
+
+    const badges = wrapper.findAll('[data-testid="life-badge-btn"]')
+    expect(badges).toHaveLength(3)
+    expect(wrapper.text()).toContain('已收藏 1 / 3 枚纪念章')
+    await badges[1]!.trigger('click')
+    expect(wrapper.text()).toContain('已收藏 2 / 3 枚纪念章')
+  })
+
+  it('applies anti-overflow layout constraints across detail page, showcase stage, download cards, and sidebar', async () => {
+    h.route.path = '/apps/todo'
+    h.route.params = { slug: 'todo' }
+    h.getAppBySlug.mockResolvedValue(null)
+
+    const wrapper = await mountDetailPage()
+    await flushPromises()
+
+    expect(wrapper.find('.app-detail-page').exists()).toBe(true)
+
+    const sidebar = wrapper.get('aside')
+    expect(sidebar.classes()).toContain('min-w-0')
+
+    const stageWrapper = wrapper.get('[role="tabpanel"] .landing-tabpanel__grid > div:nth-child(2)')
+    expect(stageWrapper.classes()).toContain('min-w-0')
+    expect(stageWrapper.classes()).not.toContain('shrink-0')
+
+    const webCard = wrapper.get('[data-platform="web"]')
+    expect(webCard.classes()).toContain('min-w-0')
+  })
+
+  it('keeps native-only Hero CTA and exposes infoWebsiteUrl in links when websiteUrl is set', async () => {
+    const nativeWithInfoSite: AppRecord = {
+      ...aiSfcApp,
+      _id: 'native-info-id',
+      slug: 'native-info-demo',
+      marketShortName: 'native-info-demo',
+      name: '纯原生带官网',
+      websiteUrl: 'https://native-info.example.com',
+      clients: {
+        web: false,
+        ios: {
+          minimumVersion: 'iOS 17+',
+          statusLabel: '即将上线',
+        },
+      },
+    }
+    h.route.path = '/apps/native-info-demo'
+    h.route.params = { slug: 'native-info-demo' }
+    h.getAppBySlug.mockResolvedValue(nativeWithInfoSite)
+
+    const wrapper = await mountDetailPage()
+    await flushPromises()
+
+    const primaryCta = wrapper.get('.app-detail-hero__cta')
+    expect(primaryCta.attributes('href')).toBe('#downloads')
+    expect(wrapper.find('[data-platform="web"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('官方网站')
+    expect(wrapper.find('a[href="https://native-info.example.com/"]').exists()).toBe(true)
+  })
+
+  it('does not resurrect delisted apps or serve fallback on upstream 5xx errors', async () => {
+    h.route.path = '/apps/todo'
+    h.route.params = { slug: 'todo' }
+    h.getAppBySlug.mockResolvedValue({
+      ...aiSfcApp,
+      _id: 'delisted-todo',
+      slug: 'todo',
+      marketShortName: 'todo',
+      publicationStatus: 'delisted',
+    })
+
+    const delistedWrapper = await mountDetailPage()
+    await flushPromises()
+
+    expect(delistedWrapper.text()).toContain('该应用已下架，暂不可访问')
+    expect(delistedWrapper.find('h1').exists()).toBe(false)
+
+    h.getAppBySlug.mockRejectedValue(new Error('503 Service Unavailable'))
+    const errorWrapper = await mountDetailPage()
+    await flushPromises()
+
+    expect(errorWrapper.text()).toContain('应用信息暂时走散了')
+    expect(errorWrapper.find('h1').exists()).toBe(false)
+  })
+
+  it('prevents third-party owner-scoped apps with curated slugs from inheriting official landing', async () => {
+    h.route.path = '/u/someone/apps/cook'
+    h.route.params = { owner: 'someone', slug: 'cook' }
+    h.getAppBySlug.mockResolvedValue({
+      ...aiSfcApp,
+      _id: 'third-party-cook',
+      ownerLogin: 'someone',
+      ownerId: 'other-uid',
+      ownerUid: 'other-uid',
+      isOfficial: false,
+      slug: 'cook',
+      marketShortName: undefined,
+      name: '别人的食谱',
+      websiteUrl: 'https://other.example.com',
+      githubRepo: undefined,
+    })
+
+    const wrapper = await mountDetailPage()
+    await flushPromises()
+
+    expect(wrapper.get('h1').text()).toBe('别人的食谱')
+    expect(wrapper.text()).not.toContain('全端厨房体验')
+    expect(wrapper.find('[data-platform="ios"]').exists()).toBe(false)
+  })
+
+  it('preserves Saier mini-canvas strokes across fractional DPR pointerdown events', async () => {
+    const originalDpr = window.devicePixelRatio
+    Object.defineProperty(window, 'devicePixelRatio', { value: 1.25, configurable: true })
+
+    const clearRect = vi.fn()
+    const fakeCtx = {
+      clearRect,
+      createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+      save: vi.fn(),
+      restore: vi.fn(),
+      setTransform: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      bezierCurveTo: vi.fn(),
+      stroke: vi.fn(),
+      arc: vi.fn(),
+      fill: vi.fn(),
+    }
+    const origGetContext = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => fakeCtx as unknown as RenderingContext) as typeof HTMLCanvasElement.prototype.getContext
+
+    try {
+      h.route.path = '/apps/saier'
+      h.route.params = { slug: 'saier' }
+      h.getAppBySlug.mockResolvedValue(null)
+
+      const wrapper = await mountDetailPage()
+      await flushPromises()
+
+      const canvas = wrapper.get('[data-testid="saier-mini-canvas"]')
+      // Sample stroke on mount cleared once, then first user stroke clears sample once.
+      const callsBeforeFirstStroke = clearRect.mock.calls.length
+      await canvas.trigger('pointerdown', { clientX: 20, clientY: 20, pointerId: 1 })
+      await canvas.trigger('pointerup', { pointerId: 1 })
+      expect(clearRect.mock.calls.length).toBe(callsBeforeFirstStroke + 1)
+
+      // Second stroke at fractional DPR (1.25 -> 300x140) must NOT reset width or call clearRect again.
+      await canvas.trigger('pointerdown', { clientX: 60, clientY: 40, pointerId: 1 })
+      await canvas.trigger('pointerup', { pointerId: 1 })
+      expect(clearRect.mock.calls.length).toBe(callsBeforeFirstStroke + 1)
+      expect((canvas.element as HTMLCanvasElement).width).toBe(300)
+      expect((canvas.element as HTMLCanvasElement).height).toBe(140)
+    }
+    finally {
+      HTMLCanvasElement.prototype.getContext = origGetContext
+      Object.defineProperty(window, 'devicePixelRatio', { value: originalDpr, configurable: true })
+    }
   })
 })
