@@ -141,7 +141,7 @@ describe('app-detail utilities', () => {
       })
 
       expect(meta.landing?.slug).toBe('todo')
-      expect(meta.docsUrl).toBe('https://docs.yunle.fun/app/todo')
+      expect(meta.docsUrl).toBe('https://docs.yunle.fun/apps/todo')
       expect(meta.clients.hasNativeClients).toBe(true)
       expect(meta.clients.hasAnyDownloadLink).toBe(true)
       expect(meta.clients.iosAppStoreUrl).toBe('https://apps.apple.com/app/id9999999999')

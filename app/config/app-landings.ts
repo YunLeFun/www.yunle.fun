@@ -34,7 +34,7 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
     tagline: '简洁、离线优先的跨端待办工作台',
     eyebrowTag: '多端原生 + 开源自建',
     accent: '#2563eb',
-    docsUrl: 'https://docs.yunle.fun/app/todo',
+    docsUrl: 'https://docs.yunle.fun/apps/todo',
     clients: {
       ios: {
         minimumVersion: 'iOS 17 / iPadOS 17+',
@@ -54,7 +54,7 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
       description: '简洁、离线优先的跨端待办工作台，支持我的一天、重复任务、原生桌面小组件、微软 To Do 一键导入与自建部署。',
       githubRepo: 'YunLeFun/todo',
       websiteUrl: 'https://todo.yunle.fun',
-      supportUrl: 'https://docs.yunle.fun/app/todo',
+      supportUrl: 'https://docs.yunle.fun/apps/todo',
       privacyPolicyUrl: 'https://www.yunle.fun/docs/privacy-policy',
       logo: 'https://todo.yunle.fun/todo-app-icon.svg',
       emoji: '✅',

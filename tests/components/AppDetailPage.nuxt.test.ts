@@ -244,7 +244,7 @@ describe('appDetailPage', () => {
     expect(wrapper.text()).not.toContain('找不到这个应用')
     expect(wrapper.get('a[href="https://todo.yunle.fun"]').text()).toContain('打开应用')
     expect(wrapper.find('a[href="https://github.com/YunLeFun/todo/releases"]').exists()).toBe(true)
-    expect(wrapper.find('a[href="https://docs.yunle.fun/app/todo"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="https://docs.yunle.fun/apps/todo"]').exists()).toBe(true)
     expect(h.getAppSupport).not.toHaveBeenCalled()
   })
 })
