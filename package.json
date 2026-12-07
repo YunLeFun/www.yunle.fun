@@ -10,7 +10,6 @@
   },
   "scripts": {
     "build": "NODE_OPTIONS=--max-old-space-size=4096 nuxt build && node scripts/verify-edgeone-client-shells.mjs",
-    "build:authorization-core": "pnpm --dir packages/authorization-core build",
     "check:app-icons": "node scripts/check-app-icons.mjs",
     "dev": "TMPDIR=/tmp nuxt dev --host",
     "dev:sso": "node scripts/dev-sso-provider.mjs",
@@ -18,15 +17,11 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare && node scripts/setup-hooks.mjs",
-    "pretest": "pnpm build:authorization-core",
-    "pretest:watch": "pnpm build:authorization-core",
     "lint": "eslint .",
     "typecheck": "nuxt typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
     "verify:ai-runtime:p4": "node scripts/verify-ai-runtime-platform-p4.mjs",
-    "sso:registry": "node scripts/sso-registry.mjs",
-    "sso:identity-key": "node scripts/prepare-sso-identity-key.mjs",
     "ci": "npm i -g corepack && pnpm install"
   },
   "dependencies": {
@@ -37,7 +32,6 @@
     "@vueuse/core": "catalog:",
     "@vueuse/nuxt": "catalog:",
     "@yunlefun/auth": "catalog:",
-    "@yunlefun/authorization-core": "workspace:*",
     "@yunlefun/icons": "catalog:",
     "@yunlefun/types": "catalog:",
     "@yunlefun/ui": "catalog:",

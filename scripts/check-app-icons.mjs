@@ -5,10 +5,10 @@
 // 选定的图标（thumbnail URL + SHA-256）。各应用站点的 favicon 只是标签页用的小尺寸伴随图，
 // 可能经过简化或重绘，不能作为应用图标的对照。
 //
-// 主站展示图标的优先级：@yunlefun/icons 的 <appId>-app-icon.svg → sso-explorer 展示层覆盖 → 签名注册表 iconUrl。
+// 主站展示图标的优先级：@yunlefun/icons 的 <appId>-app-icon.svg → sso-explorer 展示层配置。
 // 脚本检查：
 //   1. 不走 @yunlefun/icons 的应用，展示的图片是否就是目录选定的原图，且字节哈希一致；
-//   2. 签名注册表的 iconUrl 是否还能访问（登录授权页等其他消费者会用到）；
+//   2. 展示配置中的外部图标 URL 是否还能正常访问；
 //   3. @yunlefun/icons 已提供完整图标的应用，是否已经接入 app/config/app-icons.ts。
 //
 // 用法：pnpm check:app-icons（需要网络）。设置 YLF_ICONS_ROOT=<icons 仓库路径> 可读取本地目录。
@@ -29,7 +29,6 @@ const catalogSlugByAppId = {
   cms: 'yunjian',
 }
 
-const { registry } = JSON.parse(readFileSync(resolve(root, 'packages/authorization-core/src/generated/production-registry.json'), 'utf8'))
 const appIconsSource = readFileSync(resolve(root, 'app/config/app-icons.ts'), 'utf8')
 const explorerSource = readFileSync(resolve(root, 'app/config/sso-explorer.ts'), 'utf8')
 const packageIcons = new Set(
@@ -67,26 +66,28 @@ function presentationLogoUrl(appId) {
   return block?.match(/logoUrl: (?:import\.meta\.dev \? [^:]+ : )?'([^']+)'/)?.[1]
 }
 
+const discoverableWebApps = [...explorerSource.matchAll(/\{\s*clientId:\s*'([^']+)',\s*appId:\s*'([^']+)',\s*name:\s*'([^']+)',\s*applicationType:\s*'web'/g)]
+  .map(([, clientId, appId, name]) => ({ clientId, appId, name }))
+
 const catalog = await loadCatalog()
 const catalogBySlug = new Map(catalog.assets.map(asset => [asset.slug, asset]))
 const problems = []
 const notes = []
 
-const webClients = new Map()
-for (const client of registry.clients) {
-  const origin = client.adapters.find(adapter => adapter.kind === 'web-sso')?.origins?.[0]
-  // 同一个应用可能有多个客户端（如 Web 与移动端），只检查一次。
-  if (origin && !webClients.has(client.appId))
-    webClients.set(client.appId, client)
+const webApps = new Map()
+for (const app of discoverableWebApps) {
+  if (!webApps.has(app.appId))
+    webApps.set(app.appId, app)
 }
 
-for (const [appId, client] of webClients) {
-  const label = `${client.displayName} (${appId})`
+for (const [appId, app] of webApps) {
+  const label = `${app.name} (${appId})`
+  const shown = presentationLogoUrl(appId)
 
-  if (client.iconUrl) {
-    const registryIcon = await fetchBytes(client.iconUrl).catch(error => ({ ok: false, status: error.message }))
-    if (!registryIcon.ok)
-      problems.push(`${label}: 签名注册表图标 ${client.iconUrl} 无法访问（${registryIcon.status}）`)
+  if (shown?.startsWith('https://')) {
+    const reachable = await fetchBytes(shown).catch(error => ({ ok: false, status: error.message }))
+    if (!reachable.ok)
+      problems.push(`${label}: 展示图标 ${shown} 无法访问（${reachable.status}）`)
   }
 
   const usesPackage = packageIcons.has(appId) && appIconsSource.includes(`/${appId}-app-icon`) && !registryOnlyIds.has(appId)
@@ -100,7 +101,6 @@ for (const [appId, client] of webClients) {
     continue
   }
 
-  const shown = presentationLogoUrl(appId) ?? client.iconUrl
   if (shown !== selected.url) {
     problems.push(`${label}: 主站展示 ${shown ?? '（无）'}，素材目录选定 ${selected.url}`)
     continue
@@ -114,17 +114,17 @@ for (const [appId, client] of webClients) {
 }
 
 for (const appId of packageIcons) {
-  if (webClients.has(appId) && !appIconsSource.includes(`/${appId}-app-icon`))
+  if (webApps.has(appId) && !appIconsSource.includes(`/${appId}-app-icon`))
     problems.push(`${appId}: @yunlefun/icons 已提供 ${appId}-app-icon.svg，但 app/config/app-icons.ts 尚未接入`)
 }
 
-for (const line of notes)
-  console.log(`ℹ︎ ${line}`)
-for (const line of problems)
-  console.error(`✗ ${line}`)
+for (const note of notes)
+  console.log(`note: ${note}`)
 
-if (problems.length) {
-  console.error(`\n发现 ${problems.length} 处图标问题。以 YunLeFun/icons 素材目录为准：把图标加入 @yunlefun/icons、在 sso-explorer 覆盖为目录选定的 URL，或更新签名注册表的 iconUrl。`)
+if (problems.length > 0) {
+  for (const problem of problems)
+    console.error(`error: ${problem}`)
   process.exit(1)
 }
-console.log('✓ 主站应用图标与素材目录一致')
+
+console.log(`ok: checked ${webApps.size} app icons`)

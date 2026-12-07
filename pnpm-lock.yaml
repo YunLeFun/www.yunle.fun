@@ -48,9 +48,6 @@ catalogs:
     '@rollup/plugin-yaml':
       specifier: ^5.1.0
       version: 5.1.0
-    '@types/node':
-      specifier: ^24.19.4
-      version: 24.19.4
     '@types/qrcode':
       specifier: ^1.5.6
       version: 1.5.6
@@ -194,9 +191,6 @@ importers:
       '@yunlefun/auth':
         specifier: 'catalog:'
         version: 0.2.0
-      '@yunlefun/authorization-core':
-        specifier: workspace:*
-        version: link:packages/authorization-core
       '@yunlefun/icons':
         specifier: 'catalog:'
         version: 0.3.1
@@ -315,15 +309,6 @@ importers:
       vue-tsc:
         specifier: 'catalog:'
         version: 3.4.0(typescript@6.0.3)
-
-  packages/authorization-core:
-    devDependencies:
-      '@types/node':
-        specifier: 'catalog:'
-        version: 24.19.4
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
 
   packages/lifecycle-notifier:
     dependencies:

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { resolveSsoClientPresentation } from '../../app/config/sso-explorer'
 import { parseAuthEntry, withAuthRedirect } from '../../app/utils/auth-entry'
 
 describe('login entry context', () => {
@@ -21,33 +20,5 @@ describe('login entry context', () => {
   it('carries the entry between login and signup', () => {
     expect(withAuthRedirect('/signup', parseAuthEntry(undefined))).toEqual({ path: '/signup' })
     expect(withAuthRedirect('/login', parseAuthEntry('/wallet'))).toEqual({ path: '/login', query: { redirect: '/wallet' } })
-  })
-})
-
-describe('sSO client presentation', () => {
-  it('uses product branding for a registered client with an exact redirect URI', () => {
-    expect(resolveSsoClientPresentation('cms-web', 'https://cms.yunle.fun/')).toMatchObject({
-      appId: 'cms',
-      name: '云栈',
-      verified: true,
-    })
-  })
-
-  it('flags a redirect URI that is not registered for the client', () => {
-    expect(resolveSsoClientPresentation('cms-web', 'https://cms.yunle.fun/evil')).toMatchObject({ verified: false })
-    expect(resolveSsoClientPresentation('cms-web', 'https://evil.example/')).toMatchObject({ verified: false })
-  })
-
-  it('falls back to registry data for clients without explorer presentation', () => {
-    expect(resolveSsoClientPresentation('life-ios', 'https://life.yunle.fun/auth/callback')).toMatchObject({
-      name: '云生',
-      fallbackMark: '云',
-      logoUrl: 'https://life.yunle.fun/favicon.png',
-      verified: true,
-    })
-  })
-
-  it('returns null for unknown clients', () => {
-    expect(resolveSsoClientPresentation('nope-web', 'https://nope.example/')).toBeNull()
   })
 })

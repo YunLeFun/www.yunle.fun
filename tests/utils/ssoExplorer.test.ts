@@ -2,21 +2,15 @@ import { describe, expect, it } from 'vitest'
 import {
   buildSsoExplorerApps,
   catalogAppIconBase,
+  firstPartyAuthClients,
   isSsoExplorerAppSlug,
-  resolveSsoClientPresentation,
   ssoExplorerApps,
 } from '../../app/config/sso-explorer'
-import { productionRegistry } from '../../packages/authorization-core/src/registry'
-import { parseClientRegistrySnapshot } from '../../packages/authorization-core/src/registry-schema'
-import todoAuthClient from '../../specs/sso-client-registry-platform/changes/2026-11-30-todo-auth-web.production.client.json'
 
 describe('sso explorer configuration', () => {
-  it('derives only active Web SSO clients from the authorization registry', () => {
-    const nonDiscoverableClients = new Set(['admin-web', 'advjs-studio-ios', 'cms-ios', 'cook-mobile', 'life-ios', 'studio-web', 'todo-auth-web'])
-    const expectedAppIds = productionRegistry.clients
-      .filter(client => client.status === 'active')
-      .filter(client => !nonDiscoverableClients.has(client.clientId))
-      .filter(client => client.adapters.some(adapter => adapter.kind === 'web-sso'))
+  it('derives discoverable Web OAuth apps from the unified auth client list', () => {
+    const expectedAppIds = firstPartyAuthClients
+      .filter(client => client.applicationType === 'web')
       .map(client => client.appId)
 
     expect(ssoExplorerApps.map(app => app.appId).toSorted()).toEqual(expectedAppIds.toSorted())
@@ -57,6 +51,17 @@ describe('sso explorer configuration', () => {
       name: '怀旧游戏机',
       description: '在浏览器中重温经典红白机游戏',
       logoUrl: 'https://fc.yunle.fun/fc-mark.svg',
+      origin: 'https://fc.yunle.fun',
+    })
+    expect(ssoExplorerApps.find(app => app.appId === 'cook')).toMatchObject({
+      name: '云食册',
+      detailSlug: 'cook',
+      origin: 'https://cook.yunle.fun',
+    })
+    expect(ssoExplorerApps.find(app => app.appId === 'todo')).toMatchObject({
+      name: '云待办',
+      detailSlug: 'todo',
+      origin: 'https://todo.yunle.fun',
     })
   })
 
@@ -65,246 +70,81 @@ describe('sso explorer configuration', () => {
     expect(isSsoExplorerAppSlug('valaxy')).toBe(false)
     expect(isSsoExplorerAppSlug('play')).toBe(true)
     expect(isSsoExplorerAppSlug('saier')).toBe(true)
+    expect(isSsoExplorerAppSlug('cook')).toBe(true)
+    expect(isSsoExplorerAppSlug('todo')).toBe(true)
     expect(isSsoExplorerAppSlug('smap')).toBe(true)
     expect(isSsoExplorerAppSlug('support')).toBe(true)
     expect(isSsoExplorerAppSlug('fc')).toBe(true)
   })
 
-  it('resolves the Todo bridge for login while keeping it out of the app directory', () => {
-    const registry = parseClientRegistrySnapshot({
-      ...productionRegistry,
-      clients: [...productionRegistry.clients.filter(client => client.clientId !== todoAuthClient.clientId), todoAuthClient],
-    }, { environment: 'production' })
-    expect(buildSsoExplorerApps(registry).some(app => app.clientId === todoAuthClient.clientId)).toBe(false)
-    expect(resolveSsoClientPresentation(todoAuthClient.clientId, 'https://auth.yunle.fun/bridge/return', [registry]))
-      .toMatchObject({ appId: 'todo-auth', verified: true })
+  it('keeps internal/admin clients out of the public explorer directory', () => {
+    const apps = buildSsoExplorerApps([
+      ...firstPartyAuthClients,
+      {
+        clientId: 'admin-web',
+        appId: 'admin',
+        name: '云乐坊管理后台',
+        applicationType: 'web',
+        origins: ['https://admin.yunle.fun'],
+      },
+      {
+        clientId: 'contact-settings',
+        appId: 'contact-settings',
+        name: '云乐坊账号设置',
+        applicationType: 'web',
+        origins: ['https://auth.yunle.fun'],
+      },
+    ])
+    expect(apps).toEqual(ssoExplorerApps)
   })
 
-  it('accepts Life iOS registration without listing its callback host as a Web app', () => {
-    const nextRegistry = {
-      ...productionRegistry,
-      clients: [
-        ...productionRegistry.clients.filter(client => client.clientId !== 'life-ios'),
-        {
-          clientId: 'life-ios',
-          appId: 'life',
-          displayName: '云生',
-          iconUrl: 'https://life.yunle.fun/favicon.png',
-          status: 'active' as const,
-          adapters: [{
-            kind: 'web-sso' as const,
-            consent: 'explicit' as const,
-            allowedScopes: ['identity:bootstrap'],
-            origins: ['https://life.yunle.fun'],
-            redirectUris: ['https://life.yunle.fun/auth/callback'],
-          }],
-        },
-      ],
-    }
-
-    expect(buildSsoExplorerApps(nextRegistry).some(app => app.appId === 'life')).toBe(false)
-    expect(buildSsoExplorerApps(nextRegistry)).toEqual(ssoExplorerApps)
-  })
-
-  it('accepts ADV.JS Studio iOS registration without duplicating the Studio Web app', () => {
-    const nextRegistry = {
-      ...productionRegistry,
-      clients: [
-        ...productionRegistry.clients.filter(client => client.clientId !== 'advjs-studio-ios'),
-        {
-          clientId: 'advjs-studio-ios',
-          appId: 'advjs-studio',
-          displayName: 'ADV.JS Studio',
-          iconUrl: 'https://studio.advjs.org/favicon.png',
-          status: 'active' as const,
-          adapters: [{
-            kind: 'web-sso' as const,
-            consent: 'explicit' as const,
-            allowedScopes: ['identity:bootstrap'],
-            origins: ['https://studio.advjs.org'],
-            redirectUris: ['https://studio.advjs.org/auth/callback'],
-          }],
-        },
-      ],
-    }
-
-    expect(buildSsoExplorerApps(nextRegistry).filter(app => app.appId === 'advjs-studio')
-      .map(app => app.clientId)).toEqual(['advjs-studio-web'])
-    expect(buildSsoExplorerApps(nextRegistry)).toEqual(ssoExplorerApps)
-  })
-
-  it('keeps 云栈 iOS available for consent without adding a second explorer entry', () => {
-    const callback = 'https://cms.yunle.fun/ios-auth/callback'
-    const nextRegistry = {
-      ...productionRegistry,
-      clients: productionRegistry.clients.map(client => client.clientId === 'cms-ios'
-        ? {
-            ...client,
-            iconUrl: 'https://cms.yunle.fun/icon.svg',
-            adapters: [
-              ...client.adapters.filter(adapter => adapter.kind !== 'web-sso'),
-              {
-                kind: 'web-sso' as const,
-                consent: 'explicit' as const,
-                allowedScopes: ['identity:bootstrap'],
-                origins: ['https://cms.yunle.fun'],
-                redirectUris: [callback],
-              },
-            ],
-          }
-        : client),
-    }
-
-    expect(buildSsoExplorerApps(nextRegistry).filter(app => app.appId === 'cms').map(app => app.clientId))
-      .toEqual(['cms-web'])
-    expect(resolveSsoClientPresentation('cms-ios', callback, [nextRegistry]))
-      .toMatchObject({ appId: 'cms', verified: true })
-  })
-
-  it('prepares ADV.JS Studio presentation before activating its Web SSO client', () => {
-    const nextRegistry = {
-      ...productionRegistry,
-      clients: [
-        ...productionRegistry.clients.filter(client => client.clientId !== 'advjs-studio-web'),
-        {
-          clientId: 'advjs-studio-web',
-          appId: 'advjs-studio',
-          displayName: 'ADV.JS Studio',
-          iconUrl: 'https://studio.advjs.org/favicon.ico',
-          status: 'active' as const,
-          adapters: [{
-            kind: 'web-sso' as const,
-            consent: 'trusted' as const,
-            allowedScopes: ['identity:bootstrap'],
-            origins: ['https://studio.advjs.org'],
-            redirectUris: ['https://studio.advjs.org/'],
-          }],
-        },
-      ],
-    }
-
-    expect(buildSsoExplorerApps(nextRegistry).find(app => app.appId === 'advjs-studio'))
-      .toMatchObject({
-        clientId: 'advjs-studio-web',
-        name: 'ADV.JS Studio',
-        description: '用 AI 辅助创作视觉小说与互动叙事',
-        origin: 'https://studio.advjs.org',
-        logoUrl: 'https://studio.advjs.org/favicon.ico',
-      })
-  })
-
-  it('prepares explorer presentation before activating a new Web SSO client', () => {
-    const nextRegistry = {
-      ...productionRegistry,
-      clients: [
-        ...productionRegistry.clients,
-        {
-          clientId: 'everything-generator-web',
-          appId: 'everything-generator',
-          displayName: '万物生成器',
-          iconUrl: 'https://dao.yunle.fun/favicon.ico',
-          status: 'active' as const,
-          adapters: [{
-            kind: 'web-sso' as const,
-            consent: 'trusted' as const,
-            allowedScopes: ['identity:bootstrap'],
-            origins: ['https://dao.yunle.fun'],
-            redirectUris: ['https://dao.yunle.fun/'],
-          }],
-        },
-      ],
-    }
-
-    expect(buildSsoExplorerApps(nextRegistry).find(app => app.appId === 'everything-generator'))
-      .toMatchObject({
-        clientId: 'everything-generator-web',
-        name: '万物生成器',
-        origin: 'https://dao.yunle.fun',
-        logoUrl: `${catalogAppIconBase}v2/everything-generator.webp`,
-      })
-  })
-
-  it('prepares Web Resume presentation before activating its Web SSO client', () => {
-    const nextRegistry = {
-      ...productionRegistry,
-      clients: [
-        ...productionRegistry.clients,
-        {
-          clientId: 'web-resume-web',
-          appId: 'web-resume',
-          displayName: 'Web Resume',
-          iconUrl: 'https://resume.yunle.fun/img/icons/web-resume-mark.svg',
-          status: 'active' as const,
-          adapters: [{
-            kind: 'web-sso' as const,
-            consent: 'trusted' as const,
-            allowedScopes: ['identity:bootstrap'],
-            origins: ['https://resume.yunle.fun'],
-            redirectUris: ['https://resume.yunle.fun/user'],
-          }],
-        },
-      ],
-    }
-
-    expect(buildSsoExplorerApps(nextRegistry).find(app => app.appId === 'web-resume'))
-      .toMatchObject({
-        clientId: 'web-resume-web',
-        name: 'Web Resume',
-        description: '编辑、预览与导出结构化简历',
-        origin: 'https://resume.yunle.fun',
-        logoUrl: `${catalogAppIconBase}v2/web-resume.webp`,
-      })
-  })
-
-  it('shows one Web app when a native companion client shares the same app ID', () => {
-    const cookClients = [
+  it('keeps native companion clients out of the public Web explorer grid and deduplicates by appId', () => {
+    const apps = buildSsoExplorerApps([
+      ...firstPartyAuthClients,
       {
         clientId: 'cook-mobile',
         appId: 'cook',
-        displayName: '食用手册',
-        iconUrl: 'https://cook.yunle.fun/pwa-512x512.png',
-        status: 'active' as const,
-        adapters: [{
-          kind: 'web-sso' as const,
-          consent: 'explicit' as const,
-          allowedScopes: ['identity:bootstrap'],
-          origins: ['https://cook.yunyoujun.cn'],
-          redirectUris: ['https://cook.yunyoujun.cn/auth/callback?platform=native'],
-        }],
+        name: '食用手册',
+        applicationType: 'web',
+        origins: ['https://cook.yunyoujun.cn'],
       },
       {
-        clientId: 'cook-web',
-        appId: 'cook',
-        displayName: '食用手册',
-        iconUrl: 'https://cook.yunle.fun/pwa-512x512.png',
-        status: 'active' as const,
-        adapters: [{
-          kind: 'web-sso' as const,
-          consent: 'trusted' as const,
-          allowedScopes: ['identity:bootstrap'],
-          origins: ['https://cook.yunyoujun.cn'],
-          redirectUris: ['https://cook.yunyoujun.cn/auth/callback'],
-        }],
+        clientId: 'advjs-studio-ios',
+        appId: 'advjs-studio',
+        name: 'ADV.JS Studio iOS',
+        applicationType: 'native',
+        origins: [],
       },
-    ]
-    const nextRegistry = {
-      ...productionRegistry,
-      // Keep the fixture independent from the currently published Registry.
-      // Once Cook is present in production, blindly appending the pair would
-      // test duplicate fixture data instead of native companion filtering.
-      clients: [
-        ...productionRegistry.clients.filter(client => client.appId !== 'cook'),
-        ...cookClients,
-      ],
-    }
+    ])
 
-    expect(buildSsoExplorerApps(nextRegistry).filter(app => app.appId === 'cook'))
-      .toEqual([
-        expect.objectContaining({
-          clientId: 'cook-web',
-          name: '云食册',
-          origin: 'https://cook.yunyoujun.cn',
-        }),
-      ])
+    expect(apps.filter(app => app.appId === 'cook')).toEqual([
+      expect.objectContaining({
+        clientId: 'cook-web',
+        name: '云食册',
+        origin: 'https://cook.yunle.fun',
+      }),
+    ])
+    expect(apps.filter(app => app.appId === 'advjs-studio').map(app => app.clientId)).toEqual(['advjs-studio-web'])
+  })
+
+  it('prefers the origin matching the logoUrl host when multiple origins exist', () => {
+    const apps = buildSsoExplorerApps([
+      {
+        clientId: 'advjs-studio-web',
+        appId: 'advjs-studio',
+        name: 'ADV.JS Studio',
+        applicationType: 'web',
+        origins: ['https://advjs.yunle.fun', 'https://studio.advjs.org'],
+      },
+    ])
+
+    expect(apps).toEqual([
+      expect.objectContaining({
+        clientId: 'advjs-studio-web',
+        name: 'ADV.JS Studio',
+        origin: 'https://studio.advjs.org',
+        logoUrl: 'https://studio.advjs.org/favicon.ico',
+      }),
+    ])
   })
 })
