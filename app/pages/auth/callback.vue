@@ -108,7 +108,9 @@ function friendlyAuthError(raw: string): string {
     || raw === '您已取消登录授权，请重新尝试'
     || raw === '需要重新登录以完成授权'
     || raw === '认证服务暂时不可用，请稍后重试'
-    || raw === '登录授权未完成，请重新尝试') {
+    || raw === '登录授权未完成，请重新尝试'
+    || raw === '重新验证的账号与当前登录账号不一致，请使用当前账号重试'
+    || raw === '未能校验当前身份，请重试') {
     return raw
   }
   return '登录未完成，请重新尝试'
@@ -159,7 +161,19 @@ onMounted(async () => {
     if (!code || !state)
       throw new Error('回调参数缺失，请重新发起登录')
 
-    const { redirect, silent } = await completeCallback({ code, state })
+    const { redirect, silent, purpose } = await completeCallback({ code, state })
+    if (purpose === 'step_up') {
+      status.value = 'success'
+      message.value = '身份验证成功！正在返回...'
+      toast.add({
+        title: '身份验证通过',
+        description: '请在确认窗口中完成后续操作',
+        color: 'success',
+      })
+      await navigateAfterAuth(router, toast, redirect)
+      return
+    }
+
     await fetchUser()
 
     if (!isAuthenticated.value || !user.value)

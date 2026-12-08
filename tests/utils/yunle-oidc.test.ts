@@ -4,14 +4,19 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   buildOidcAuthorizeUrl,
   buildOidcLogoutUrl,
+  clearStepUpToken,
   consumeOidcFlowState,
+  consumeStepUpToken,
   decodeJwtExpMs,
+  decodeJwtSub,
   derivePkceChallenge,
   generatePkceVerifier,
   hasAuthHintCookie,
   isPlaceholderAuthEmail,
   isSilentAuthError,
+  readStepUpToken,
   saveOidcFlowState,
+  saveStepUpToken,
 } from '~/utils/yunle-oidc'
 
 function createMemoryStorage() {
@@ -158,6 +163,60 @@ describe('yunle-oidc client utilities', () => {
       silent: true,
     }, storage)
     expect(consumeOidcFlowState('state-silent', storage)?.silent).toBe(true)
+    vi.restoreAllMocks()
+  })
+
+  it('supports max_age on authorize URLs, decodeJwtSub, and short-lived single-user Step-Up token storage', () => {
+    const challenge = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'
+    const stepUpUrl = new URL(buildOidcAuthorizeUrl({
+      authOrigin: 'https://auth.yunle.fun',
+      clientId: 'www-web',
+      redirectUri: 'https://www.yunle.fun/auth/callback',
+      resource: 'https://api.yunle.fun',
+      scope: 'openid account:deletion:read account:deletion:write',
+      state: 'state_step_up_123456',
+      codeChallenge: challenge,
+      prompt: 'login',
+      maxAge: 300,
+    }))
+    expect(stepUpUrl.searchParams.get('prompt')).toBe('login')
+    expect(stepUpUrl.searchParams.get('max_age')).toBe('300')
+    expect(stepUpUrl.searchParams.get('scope')).toBe('openid account:deletion:read account:deletion:write')
+
+    const jwt = makeJwt({ sub: 'u-stepup-1', exp: 1_800_000_000 })
+    expect(decodeJwtSub(jwt)).toBe('u-stepup-1')
+    expect(decodeJwtSub('invalid')).toBeNull()
+
+    const storage = createMemoryStorage()
+    const now = 1_700_000_000_000
+    vi.spyOn(Date, 'now').mockReturnValue(now)
+
+    saveStepUpToken({
+      action: 'request_deletion',
+      uid: 'u-stepup-1',
+      accessToken: jwt,
+      expiresAt: now + 600_000,
+    }, storage)
+    // TTL is capped at 270s
+    const stored = readStepUpToken('request_deletion', 'u-stepup-1', storage)
+    expect(stored).toMatchObject({ action: 'request_deletion', uid: 'u-stepup-1', accessToken: jwt })
+    expect(stored!.expiresAt).toBe(now + 270_000)
+
+    // Mismatched UID is rejected
+    expect(readStepUpToken('request_deletion', 'u-other', storage)).toBeNull()
+
+    // Consuming removes it
+    expect(consumeStepUpToken('request_deletion', 'u-stepup-1', storage)?.accessToken).toBe(jwt)
+    expect(readStepUpToken('request_deletion', 'u-stepup-1', storage)).toBeNull()
+
+    saveStepUpToken({
+      action: 'request_deletion',
+      uid: 'u-stepup-1',
+      accessToken: jwt,
+      expiresAt: now + 10_000,
+    }, storage)
+    clearStepUpToken(storage)
+    expect(readStepUpToken('request_deletion', 'u-stepup-1', storage)).toBeNull()
     vi.restoreAllMocks()
   })
 })

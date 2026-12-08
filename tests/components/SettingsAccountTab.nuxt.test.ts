@@ -3,6 +3,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { DOMWrapper, flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
+import { clearStepUpToken, saveStepUpToken } from '../../app/utils/yunle-oidc'
 import AccountTab from '../../app/components/settings/AccountTab.vue'
 
 const h = vi.hoisted(() => ({ s: {} as Record<string, any> }))
@@ -18,6 +19,7 @@ mockNuxtImport('useYunleAuthClient', () => () => ({
     data: { session: h.s.user?.value ? { access_token: 'user-jwt', user: { id: h.s.user.value.id } } : null },
     error: null,
   }),
+  startStepUp: h.s.startStepUp,
 }))
 mockNuxtImport('useAccountAccess', () => () => ({ refresh: h.s.refreshAccountAccess }))
 mockNuxtImport('useAppToast', () => () => ({ add: h.s.toastAdd }))
@@ -28,11 +30,13 @@ const stubs = {
 
 describe('settings account deletion state', () => {
   beforeEach(() => {
+    clearStepUpToken()
     h.s.user = ref({ id: 'u1', role: 'USER', createdAt: 1_700_000_000_000 })
     h.s.logout = vi.fn()
     h.s.refreshMembership = vi.fn()
     h.s.refreshAccountAccess = vi.fn()
     h.s.toastAdd = vi.fn()
+    h.s.startStepUp = vi.fn()
     vi.spyOn($fetch, 'raw').mockImplementation((async (url: string, init: { method?: string, body?: Record<string, unknown> }) => {
       let data: Record<string, unknown> | undefined = init.body
       if (url.endsWith('/v1/account/deletion')) {
@@ -104,7 +108,47 @@ describe('settings account deletion state', () => {
     wrapper.unmount()
   })
 
-  it('提交注销后强制刷新统一访问状态，避免状态页命中旧缓存', async () => {
+  it('未完成 Step-Up 身份验证时点击申请注销引导重新验证当前账号', async () => {
+    h.s.callFunction = vi.fn(async ({ data }: { data: { action: string } }) => {
+      if (data.action === 'getAccountDeletionStatus') {
+        return {
+          result: { status: 'none', requestedAt: null, scheduledAt: null, remainingMs: 0, canCancel: false },
+        }
+      }
+      throw new Error(`unexpected action: ${data.action}`)
+    })
+    const wrapper = await mountSuspended(AccountTab, {
+      attachTo: document.body,
+      global: { stubs },
+    })
+    await flushPromises()
+
+    const openDialog = wrapper.findAll('button').find(button => button.text().includes('申请注销'))
+    expect(openDialog).toBeTruthy()
+    await openDialog!.trigger('click')
+    await flushPromises()
+
+    expect(document.body.textContent).toContain('整个云乐坊统一账号')
+    const reauthBtn = [...document.querySelectorAll('button')]
+      .find(button => button.textContent?.includes('重新验证身份'))
+    expect(reauthBtn).toBeTruthy()
+    await new DOMWrapper(reauthBtn!).trigger('click')
+    await flushPromises()
+
+    expect(h.s.startStepUp).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'request_deletion',
+      expectedUid: 'u1',
+    }))
+    wrapper.unmount()
+  })
+
+  it('完成 Step-Up 且勾选已知晓整个云乐坊账号影响后提交注销并强制刷新状态', async () => {
+    saveStepUpToken({
+      action: 'request_deletion',
+      uid: 'u1',
+      accessToken: 'step-up-jwt',
+      expiresAt: Date.now() + 180_000,
+    })
     h.s.callFunction = vi.fn(async ({ data }: { data: { action: string } }) => {
       if (data.action === 'getAccountDeletionStatus') {
         return {
@@ -135,6 +179,10 @@ describe('settings account deletion state', () => {
     await openDialog!.trigger('click')
     await flushPromises()
 
+    const ackCheckbox = document.querySelector<HTMLInputElement>('#account-delete-ack')
+    expect(ackCheckbox).toBeTruthy()
+    await new DOMWrapper(ackCheckbox!).setValue(true)
+
     const input = document.querySelector<HTMLInputElement>('#account-delete-confirm')
     expect(input).toBeTruthy()
     await new DOMWrapper(input!).setValue('注销')
@@ -145,6 +193,13 @@ describe('settings account deletion state', () => {
     await new DOMWrapper(submit!).trigger('click')
     await flushPromises()
 
+    expect($fetch.raw).toHaveBeenCalledWith(
+      expect.stringContaining('/v1/account/deletion'),
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ authorization: 'Bearer step-up-jwt' }),
+      }),
+    )
     expect(h.s.refreshAccountAccess).toHaveBeenCalledWith('u1', true)
     wrapper.unmount()
   })

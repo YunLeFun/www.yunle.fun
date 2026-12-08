@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { StepUpTokenRecord } from '~/utils/yunle-oidc'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -13,6 +14,8 @@ import {
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
+import { FinanceHttpError } from '~/utils/yunle-finance-http'
+import { clearStepUpToken, consumeStepUpToken, readStepUpToken } from '~/utils/yunle-oidc'
 
 interface AccountDeletionStatus {
   status: 'none' | 'pending' | 'finalizing' | 'completed' | 'attention_required'
@@ -32,26 +35,53 @@ const EMPTY_DELETION_STATUS: AccountDeletionStatus = {
 
 const { user, logout } = useTcbAuth()
 const { isActive: isMember, state: membershipState, refresh: refreshMembership } = useMembership()
+const auth = useYunleAuthClient()
 const callRest = useYunleRest()
 const { refresh: refreshAccountAccess } = useAccountAccess()
+const route = useRoute()
+const router = useRouter()
 const toast = useAppToast()
 
 const showLogoutConfirm = ref(false)
 const showDeleteConfirm = ref(false)
 const deleteConfirmText = ref('')
+const acknowledgeEcosystemImpact = ref(false)
+const stepUpToken = ref<StepUpTokenRecord | null>(null)
 const deleting = ref(false)
 const deletionStatusLoading = ref(true)
 const deletionState = ref<AccountDeletionStatus>({ ...EMPTY_DELETION_STATUS })
 const clock = ref(Date.now())
 const DELETE_KEYWORD = '注销'
-const canDelete = computed(() => deleteConfirmText.value.trim() === DELETE_KEYWORD)
+const hasVerifiedStepUp = computed(() => Boolean(stepUpToken.value && Date.now() < stepUpToken.value.expiresAt))
+const canDelete = computed(() =>
+  acknowledgeEcosystemImpact.value
+  && deleteConfirmText.value.trim() === DELETE_KEYWORD
+  && hasVerifiedStepUp.value,
+)
 let clockTimer: ReturnType<typeof setInterval> | undefined
 
-async function callDeletionApi(action: 'requestAccountDeletion' | 'getAccountDeletionStatus' | 'cancelAccountDeletion') {
+function syncStepUpToken() {
+  if (import.meta.server) {
+    stepUpToken.value = null
+    return null
+  }
+  const token = readStepUpToken('request_deletion', user.value?.id)
+  stepUpToken.value = token
+  return token
+}
+
+async function callDeletionApi(
+  action: 'requestAccountDeletion' | 'getAccountDeletionStatus' | 'cancelAccountDeletion',
+  bearerToken?: string,
+) {
   if (import.meta.server)
     throw new Error('账号服务暂不可用')
   const method = action === 'getAccountDeletionStatus' ? 'GET' : action === 'requestAccountDeletion' ? 'POST' : 'DELETE'
-  return callRest<AccountDeletionStatus>('/v1/account/deletion', { method, requiresAuth: true })
+  return callRest<AccountDeletionStatus>('/v1/account/deletion', {
+    method,
+    requiresAuth: true,
+    ...(bearerToken ? { bearerToken } : {}),
+  })
 }
 
 async function refreshDeletionStatus() {
@@ -76,19 +106,40 @@ async function refreshDeletionStatus() {
 
 function openDeleteConfirm() {
   deleteConfirmText.value = ''
+  acknowledgeEcosystemImpact.value = false
+  syncStepUpToken()
   showDeleteConfirm.value = true
 }
 
+async function startDeletionStepUp() {
+  if (import.meta.server)
+    return
+  await auth.startStepUp?.({
+    redirect: route.path === '/settings' ? '/settings?tab=account' : route.fullPath,
+    action: 'request_deletion',
+    expectedUid: user.value?.id,
+  })
+}
+
 async function handleDeleteAccount() {
-  if (!canDelete.value || import.meta.server)
+  if (import.meta.server)
+    return
+  const token = syncStepUpToken()
+  if (!token) {
+    await startDeletionStepUp()
+    return
+  }
+  if (!canDelete.value)
     return
   deleting.value = true
   try {
-    deletionState.value = await callDeletionApi('requestAccountDeletion')
+    deletionState.value = await callDeletionApi('requestAccountDeletion', token.accessToken)
+    consumeStepUpToken('request_deletion', user.value?.id)
+    stepUpToken.value = null
     showDeleteConfirm.value = false
     toast.add({
       title: '注销申请已提交',
-      description: '已进入 30 天冷静期，账号功能现已冻结；请在截止时间前前往账号状态页恢复',
+      description: '已进入 30 天冷静期，云乐坊账号功能现已冻结；请在截止时间前前往账号状态页恢复',
       icon: 'i-lucide-clock-3',
       color: 'warning',
     })
@@ -96,6 +147,16 @@ async function handleDeleteAccount() {
     await navigateTo('/account-status')
   }
   catch (error) {
+    if (error instanceof FinanceHttpError && error.httpStatus === 401 && error.code === 'step_up_required') {
+      clearStepUpToken()
+      stepUpToken.value = null
+      toast.add({
+        title: '身份验证已过期',
+        description: '请重新验证当前云乐坊账号后再提交注销',
+        color: 'warning',
+      })
+      return
+    }
     toast.add({ title: '申请失败', description: error instanceof Error ? error.message : '请稍后重试', color: 'error' })
   }
   finally {
@@ -156,8 +217,21 @@ const scheduledDeletionDate = computed(() => {
 onMounted(() => {
   refreshMembership()
   void refreshDeletionStatus()
+  const token = syncStepUpToken()
+  if (route.query.step_up === 'request_deletion') {
+    const cleanedQuery = { ...route.query }
+    delete cleanedQuery.step_up
+    void router.replace({ query: cleanedQuery })
+    if (token) {
+      acknowledgeEcosystemImpact.value = false
+      deleteConfirmText.value = ''
+      showDeleteConfirm.value = true
+    }
+  }
   clockTimer = setInterval(() => {
     clock.value = Date.now()
+    if (stepUpToken.value && Date.now() >= stepUpToken.value.expiresAt)
+      stepUpToken.value = null
   }, 60_000)
 })
 
@@ -376,10 +450,10 @@ async function handleLogout() {
         <div v-if="deletionState.status === 'none'" class="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
           <div class="flex flex-col gap-1">
             <p class="text-sm font-medium">
-              注销账号
+              注销云乐坊账号
             </p>
             <p class="text-xs text-muted">
-              先进入 30 天冷静期，到期后删除账号和登录绑定
+              将注销整个云乐坊统一账号（含云待办、云食册、云栈、云生及网页版）；先进入 30 天冷静期，到期后删除账号和登录绑定
             </p>
           </div>
           <AppButton color="error" variant="soft" size="lg" icon="i-lucide-user-x" class="self-start sm:self-auto" @click="openDeleteConfirm">
@@ -421,14 +495,18 @@ async function handleLogout() {
               <Icon name="i-lucide-user-x" class="size-5 text-error" />
             </div>
             <div class="min-w-0">
-              <AlertDialogTitle>申请注销账号</AlertDialogTitle>
-              <AlertDialogDescription>提交后进入 30 天冷静期，不会立即删除</AlertDialogDescription>
+              <AlertDialogTitle>申请注销云乐坊账号</AlertDialogTitle>
+              <AlertDialogDescription>此操作将注销整个云乐坊统一账号（含所有关联应用），提交后进入 30 天冷静期</AlertDialogDescription>
             </div>
           </div>
         </AlertDialogHeader>
 
         <div class="flex flex-col gap-5 px-6 pb-6">
           <div class="flex flex-col gap-3 rounded-[var(--ylf-radius)] bg-elevated p-4 text-sm">
+            <div class="flex gap-2">
+              <Icon name="i-lucide-layers" class="mt-0.5 size-4 shrink-0 text-error" />
+              <p><strong>影响全部云乐坊应用：</strong>包括云待办、云食册、云栈、云生及网页版等全部使用该账号登录的产品与云端数据；若仅需退出当前设备，请使用「退出登录」。</p>
+            </div>
             <div class="flex gap-2">
               <Icon name="i-lucide-calendar-clock" class="mt-0.5 size-4 shrink-0 text-warning" />
               <p><strong>冷静期内：</strong>资料、会员、云币和登录绑定保持不变，但账号功能会立即冻结；需要前往账号状态页明确恢复。</p>
@@ -443,18 +521,57 @@ async function handleLogout() {
             </div>
           </div>
 
-          <Field>
-            <FieldLabel for="account-delete-confirm">
-              请输入「注销」以提交申请
-            </FieldLabel>
-            <Input id="account-delete-confirm" v-model="deleteConfirmText" placeholder="注销" autocomplete="off" :disabled="deleting" />
-          </Field>
+          <div v-if="hasVerifiedStepUp" class="flex items-center gap-2 rounded-[var(--ylf-radius-sm)] border border-[var(--ylf-status-success)] bg-[var(--ylf-status-success-soft)] px-3 py-2 text-xs text-[var(--ylf-status-success-text)]">
+            <Icon name="i-lucide-shield-check" class="size-4 shrink-0" />
+            <span>已完成安全身份验证，可在 5 分钟内确认提交注销申请。</span>
+          </div>
+          <div v-else class="flex items-center gap-2 rounded-[var(--ylf-radius-sm)] border border-[var(--ylf-status-warning)] bg-[var(--ylf-status-warning-soft)] px-3 py-2 text-xs text-[var(--ylf-status-warning-text)]">
+            <Icon name="i-lucide-shield-alert" class="size-4 shrink-0" />
+            <span>提交注销前需重新验证当前云乐坊账号身份（验证后将自动返回此弹窗）。</span>
+          </div>
+
+          <template v-if="hasVerifiedStepUp">
+            <label for="account-delete-ack" class="flex cursor-pointer items-start gap-2.5 text-sm leading-5">
+              <input
+                id="account-delete-ack"
+                v-model="acknowledgeEcosystemImpact"
+                type="checkbox"
+                class="mt-0.5 size-4 shrink-0 rounded accent-[var(--ylf-status-danger-text)]"
+                :disabled="deleting"
+              >
+              <span>我已知晓注销将删除整个云乐坊统一账号，影响全部云乐坊应用及云端数据</span>
+            </label>
+
+            <Field>
+              <FieldLabel for="account-delete-confirm">
+                请输入「注销」以提交申请
+              </FieldLabel>
+              <Input id="account-delete-confirm" v-model="deleteConfirmText" placeholder="注销" autocomplete="off" :disabled="deleting" />
+            </Field>
+          </template>
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel size="lg" :disabled="deleting">
             暂不注销
           </AlertDialogCancel>
-          <AppButton color="error" variant="soft" size="lg" :disabled="!canDelete" :loading="deleting" @click="handleDeleteAccount">
+          <AppButton
+            v-if="!hasVerifiedStepUp"
+            color="error"
+            variant="soft"
+            size="lg"
+            @click="startDeletionStepUp"
+          >
+            重新验证身份
+          </AppButton>
+          <AppButton
+            v-else
+            color="error"
+            variant="soft"
+            size="lg"
+            :disabled="!canDelete"
+            :loading="deleting"
+            @click="handleDeleteAccount"
+          >
             进入 30 天冷静期
           </AppButton>
         </AlertDialogFooter>

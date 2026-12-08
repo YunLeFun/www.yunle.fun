@@ -275,4 +275,24 @@ describe('callYunleRestTransport', () => {
       data: { error: '测试账号暂不支持此功能', code: 'synthetic_action_forbidden' },
     })
   })
+
+  it('uses explicit bearerToken directly for Step-Up calls without invoking auth.getSession', async () => {
+    const httpFetch = vi.fn().mockResolvedValue({ ok: true, status: 200, _data: { status: 'pending' } })
+    const getSession = vi.fn()
+
+    await expect(callYunleRestTransport(
+      '/v1/account/deletion',
+      { origin: 'https://api.yunle.fun', auth: { getSession }, httpFetch },
+      { method: 'POST', requiresAuth: true, bearerToken: 'step-up-token' },
+    )).resolves.toEqual({ status: 'pending' })
+
+    expect(getSession).not.toHaveBeenCalled()
+    expect(httpFetch).toHaveBeenCalledWith('https://api.yunle.fun/v1/account/deletion', {
+      method: 'POST',
+      headers: { authorization: 'Bearer step-up-token' },
+      ignoreResponseError: true,
+      timeout: 15_000,
+      retry: 0,
+    })
+  })
 })

@@ -16,6 +16,7 @@ export interface FinanceRestOptions {
   query?: Record<string, string | number | boolean | undefined>
   body?: Record<string, unknown>
   requiresAuth?: boolean
+  bearerToken?: string
 }
 
 export class FinanceHttpError extends Error {
@@ -78,33 +79,36 @@ export async function callYunleRestTransport<T = unknown>(
 ): Promise<T> {
   const origin = normalizeOrigin(deps.origin)
 
-  if (!origin || typeof deps.auth?.getSession !== 'function') {
+  if (!origin || (!options.bearerToken && typeof deps.auth?.getSession !== 'function')) {
     throw new FinanceHttpError('账户服务暂不可用', 503, 'finance_unavailable')
   }
 
-  let credentials: FinanceSessionResult | null
-  try {
-    credentials = await deps.auth.getSession()
-  }
-  catch (err) {
-    const msg = err instanceof Error && err.message ? err.message : '会话状态检查失败'
-    throw new FinanceHttpError(msg, 503, 'session_check_failed')
-  }
-  if (credentials?.error) {
-    const isSignedOut = credentials.error.code === 'unauthenticated'
-      && credentials.error.message === 'credentials not found'
-    if (!isSignedOut) {
-      const msg = typeof credentials.error.message === 'string' && credentials.error.message
-        ? credentials.error.message
-        : '会话状态检查失败'
+  let token = typeof options.bearerToken === 'string' ? options.bearerToken.trim() : ''
+  if (!options.bearerToken) {
+    let credentials: FinanceSessionResult | null
+    try {
+      credentials = await deps.auth!.getSession!()
+    }
+    catch (err) {
+      const msg = err instanceof Error && err.message ? err.message : '会话状态检查失败'
       throw new FinanceHttpError(msg, 503, 'session_check_failed')
     }
-  }
+    if (credentials?.error) {
+      const isSignedOut = credentials.error.code === 'unauthenticated'
+        && credentials.error.message === 'credentials not found'
+      if (!isSignedOut) {
+        const msg = typeof credentials.error.message === 'string' && credentials.error.message
+          ? credentials.error.message
+          : '会话状态检查失败'
+        throw new FinanceHttpError(msg, 503, 'session_check_failed')
+      }
+    }
 
-  const session = credentials?.data?.session
-  const token = session && !isAnonymousSession(session) && typeof session.access_token === 'string'
-    ? session.access_token.trim()
-    : ''
+    const session = credentials?.data?.session
+    token = session && !isAnonymousSession(session) && typeof session.access_token === 'string'
+      ? session.access_token.trim()
+      : ''
+  }
 
   if (options.requiresAuth === true && !token)
     throw new FinanceHttpError('请先登录', 401, 'unauthorized')

@@ -22,6 +22,8 @@ export {
   YLF_AUTH_HINT_COOKIE,
 }
 
+export type StepUpAction = 'request_deletion'
+
 export interface OidcFlowState {
   state: string
   verifier: string
@@ -29,6 +31,16 @@ export interface OidcFlowState {
   createdAt: number
   silent?: boolean
   screenHint?: AuthScreenHint
+  purpose?: 'login' | 'step_up'
+  stepUpAction?: StepUpAction
+  expectedUid?: string
+}
+
+export interface StepUpTokenRecord {
+  action: StepUpAction
+  uid: string
+  accessToken: string
+  expiresAt: number
 }
 
 export interface OidcTokenResponse {
@@ -59,6 +71,8 @@ export interface AuthSecuritySummary {
 
 const OIDC_FLOW_STORAGE_KEY = 'ylf_oidc_pkce_v1'
 const OIDC_FLOW_TTL_MS = 10 * 60_000
+const STEP_UP_TOKEN_STORAGE_KEY = 'ylf_oidc_step_up_v1'
+const STEP_UP_MAX_TTL_MS = 270_000
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 function toIssuer(authOrigin: string): string {
@@ -117,7 +131,10 @@ function readOidcFlows(
         && typeof item.redirect === 'string'
         && typeof item.createdAt === 'number'
         && (item.silent === undefined || typeof item.silent === 'boolean')
-        && (item.screenHint === undefined || item.screenHint === 'login' || item.screenHint === 'signup')),
+        && (item.screenHint === undefined || item.screenHint === 'login' || item.screenHint === 'signup')
+        && (item.purpose === undefined || item.purpose === 'login' || item.purpose === 'step_up')
+        && (item.stepUpAction === undefined || item.stepUpAction === 'request_deletion')
+        && (item.expectedUid === undefined || typeof item.expectedUid === 'string')),
     )
   }
   catch {
@@ -157,11 +174,12 @@ export function buildOidcAuthorizeUrl(params: {
   codeChallenge: string
   prompt?: string
   screenHint?: AuthScreenHint
+  maxAge?: number
 }): string {
   const allowLocalhostHttp = isLocalhostUrl(params.authOrigin)
     || isLocalhostUrl(params.redirectUri)
     || isLocalhostUrl(params.resource)
-  return buildAuthorizationUrl({
+  const raw = buildAuthorizationUrl({
     issuer: toIssuer(params.authOrigin),
     clientId: params.clientId,
     redirectUri: params.redirectUri,
@@ -173,6 +191,115 @@ export function buildOidcAuthorizeUrl(params: {
     screenHint: params.screenHint,
     allowLocalhostHttp,
   })
+  if (typeof params.maxAge === 'number' && Number.isInteger(params.maxAge) && params.maxAge >= 0) {
+    const url = new URL(raw)
+    url.searchParams.set('max_age', String(params.maxAge))
+    return url.toString()
+  }
+  return raw
+}
+
+export function decodeJwtSub(token: string): string | null {
+  try {
+    const parts = token.split('.')
+    if (parts.length !== 3 || !parts[1])
+      return null
+    const normalized = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    const pad = normalized.length % 4
+    const padded = pad ? `${normalized}${'='.repeat(4 - pad)}` : normalized
+    const json = atob(padded)
+    const payload = JSON.parse(json) as { sub?: unknown }
+    return typeof payload.sub === 'string' && payload.sub.trim() ? payload.sub.trim() : null
+  }
+  catch {
+    return null
+  }
+}
+
+export function saveStepUpToken(
+  input: { action: StepUpAction, uid: string, accessToken: string, expiresAt?: number | null },
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage,
+): void {
+  if (!storage || !input.uid.trim() || !input.accessToken.trim())
+    return
+  const maxAllowedExpiry = Date.now() + STEP_UP_MAX_TTL_MS
+  const expiresAt = typeof input.expiresAt === 'number' && Number.isFinite(input.expiresAt)
+    ? Math.min(input.expiresAt, maxAllowedExpiry)
+    : maxAllowedExpiry
+  try {
+    const record: StepUpTokenRecord = {
+      action: input.action,
+      uid: input.uid.trim(),
+      accessToken: input.accessToken.trim(),
+      expiresAt,
+    }
+    storage.setItem(STEP_UP_TOKEN_STORAGE_KEY, JSON.stringify(record))
+  }
+  catch {
+    // Ignore restricted sessionStorage errors.
+  }
+}
+
+export function readStepUpToken(
+  action: StepUpAction,
+  expectedUid?: string | null,
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage,
+): StepUpTokenRecord | null {
+  if (!storage)
+    return null
+  try {
+    const raw = storage.getItem(STEP_UP_TOKEN_STORAGE_KEY)
+    if (!raw)
+      return null
+    const parsed = JSON.parse(raw) as Partial<StepUpTokenRecord> | null
+    if (!parsed
+      || parsed.action !== action
+      || typeof parsed.uid !== 'string' || !parsed.uid.trim()
+      || typeof parsed.accessToken !== 'string' || !parsed.accessToken.trim()
+      || typeof parsed.expiresAt !== 'number' || !Number.isFinite(parsed.expiresAt)) {
+      storage.removeItem(STEP_UP_TOKEN_STORAGE_KEY)
+      return null
+    }
+    if (Date.now() >= parsed.expiresAt) {
+      storage.removeItem(STEP_UP_TOKEN_STORAGE_KEY)
+      return null
+    }
+    if (expectedUid && parsed.uid !== expectedUid.trim())
+      return null
+    return {
+      action: parsed.action,
+      uid: parsed.uid,
+      accessToken: parsed.accessToken,
+      expiresAt: parsed.expiresAt,
+    }
+  }
+  catch {
+    return null
+  }
+}
+
+export function consumeStepUpToken(
+  action: StepUpAction,
+  expectedUid?: string | null,
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage,
+): StepUpTokenRecord | null {
+  const token = readStepUpToken(action, expectedUid, storage)
+  if (token)
+    clearStepUpToken(storage)
+  return token
+}
+
+export function clearStepUpToken(
+  storage: Pick<Storage, 'removeItem'> | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage,
+): void {
+  if (!storage)
+    return
+  try {
+    storage.removeItem(STEP_UP_TOKEN_STORAGE_KEY)
+  }
+  catch {
+    // Ignore restricted sessionStorage errors.
+  }
 }
 
 export function buildOidcLogoutUrl(params: {

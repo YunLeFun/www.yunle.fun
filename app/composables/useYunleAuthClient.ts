@@ -1,15 +1,20 @@
+import type { StepUpAction } from '~/utils/yunle-oidc'
 import { getSafeLoginRedirect } from '~/utils/authRoutes'
 import {
   buildOidcAuthorizeUrl,
   buildOidcLogoutUrl,
+  clearStepUpToken,
   consumeOidcFlowState,
   decodeJwtExpMs,
+  decodeJwtSub,
   derivePkceChallenge,
   exchangeOidcCode,
+  fetchOidcUserInfo,
   generateOidcState,
   generatePkceVerifier,
   hasAuthHintCookie,
   saveOidcFlowState,
+  saveStepUpToken,
 } from '~/utils/yunle-oidc'
 
 export interface YunleMemorySession {
@@ -110,6 +115,7 @@ export function useYunleAuthClient() {
   function clearSession(): void {
     nuxtApp._yunleOidcSession = null
     nuxtApp._yunleOidcRefreshInflight = null
+    clearStepUpToken()
   }
 
   async function refreshFromServer(): Promise<YunleMemorySession | null> {
@@ -218,6 +224,46 @@ export function useYunleAuthClient() {
     window.location.assign(url)
   }
 
+  async function startStepUp(options: {
+    redirect: string
+    action?: StepUpAction
+    expectedUid?: string
+    scope?: string
+    maxAge?: number
+  }): Promise<void> {
+    if (import.meta.server)
+      return
+    const action = options.action ?? 'request_deletion'
+    const safeRedirect = getSafeLoginRedirect(options.redirect)
+    const verifier = generatePkceVerifier()
+    const codeChallenge = await derivePkceChallenge(verifier)
+    const state = generateOidcState()
+    const redirectUri = `${window.location.origin}/auth/callback`
+
+    saveOidcFlowState({
+      state,
+      verifier,
+      redirect: safeRedirect,
+      createdAt: Date.now(),
+      purpose: 'step_up',
+      stepUpAction: action,
+      ...(options.expectedUid ? { expectedUid: options.expectedUid } : {}),
+    })
+
+    const url = buildOidcAuthorizeUrl({
+      authOrigin,
+      clientId,
+      redirectUri,
+      resource: financeOrigin,
+      scope: options.scope ?? 'openid account:deletion:read account:deletion:write',
+      state,
+      codeChallenge,
+      prompt: 'login',
+      maxAge: options.maxAge ?? 300,
+    })
+    window.location.assign(url)
+  }
+
   async function trySilentLogin(redirect?: string): Promise<boolean> {
     if (import.meta.server || typeof window === 'undefined' || typeof document === 'undefined')
       return false
@@ -254,7 +300,23 @@ export function useYunleAuthClient() {
     }
   }
 
-  async function completeCallback(params: { code: string, state: string }): Promise<{ redirect: string, silent?: boolean }> {
+  function appendStepUpQuery(redirect: string, action: StepUpAction): string {
+    try {
+      const parsed = new URL(redirect, window.location.origin)
+      parsed.searchParams.set('step_up', action)
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`
+    }
+    catch {
+      return redirect
+    }
+  }
+
+  async function completeCallback(params: { code: string, state: string }): Promise<{
+    redirect: string
+    silent?: boolean
+    purpose?: 'login' | 'step_up'
+    stepUpAction?: StepUpAction
+  }> {
     const flow = consumeOidcFlowState(params.state)
     if (!flow)
       throw new Error('授权状态已过期或无效，请重新发起登录')
@@ -268,17 +330,46 @@ export function useYunleAuthClient() {
       code: params.code,
       codeVerifier: flow.verifier,
     })
-    clearAutoLoginFlag()
+    const safeRedirect = getSafeLoginRedirect(flow.redirect)
     const expiresAt = typeof tokens.expires_in === 'number'
       ? Date.now() + tokens.expires_in * 1000
       : (decodeJwtExpMs(tokens.access_token) ?? Date.now() + 3600_000)
+
+    if (flow.purpose === 'step_up') {
+      const action = flow.stepUpAction ?? 'request_deletion'
+      let actualUid = (tokens.id_token ? decodeJwtSub(tokens.id_token) : null)
+        ?? decodeJwtSub(tokens.access_token)
+      if (!actualUid) {
+        const info = await fetchOidcUserInfo({ authOrigin, accessToken: tokens.access_token })
+        actualUid = info.sub
+      }
+      if (!actualUid)
+        throw new Error('未能校验当前身份，请重试')
+      if (flow.expectedUid && actualUid !== flow.expectedUid)
+        throw new Error('重新验证的账号与当前登录账号不一致，请使用当前账号重试')
+
+      saveStepUpToken({
+        action,
+        uid: actualUid,
+        accessToken: tokens.access_token,
+        expiresAt,
+      })
+      return {
+        redirect: appendStepUpQuery(safeRedirect, action),
+        silent: false,
+        purpose: 'step_up',
+        stepUpAction: action,
+      }
+    }
+
+    clearAutoLoginFlag()
 
     setSession({
       accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token || '',
       expiresAt,
     })
-    return { redirect: getSafeLoginRedirect(flow.redirect), silent: flow.silent === true }
+    return { redirect: safeRedirect, silent: flow.silent === true, purpose: 'login' }
   }
 
   function redirectToLogout(postLogoutPath = '/login'): void {
@@ -298,6 +389,7 @@ export function useYunleAuthClient() {
     setSession,
     clearSession,
     startLogin,
+    startStepUp,
     trySilentLogin,
     consumeSilentError,
     consumeErrorFlow,
