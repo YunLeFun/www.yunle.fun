@@ -24,7 +24,7 @@ const signupLink = computed(() => withAuthRedirect('/signup', entry.value))
 const heading = computed(() => {
   if (entry.value.kind === 'device')
     return { prefix: '登录以授权', highlight: '桌面应用', subtitle: '登录后在下一步核对设备并授权' }
-  return { prefix: '登录', highlight: '云乐坊', subtitle: '统一使用 YunLeFun ID 登录，支持手机号验证码、密码与第三方账号' }
+  return { prefix: '登录', highlight: '云乐坊', subtitle: '统一使用 YunLeFun ID 登录，支持账号密码与通行密钥快捷登录，也可切换验证码登录' }
 })
 const submitLabel = computed(() => entry.value.kind === 'direct' ? '前往 YunLeFun ID 登录' : '前往 YunLeFun ID 登录并继续')
 
@@ -84,7 +84,7 @@ async function handleStartLogin() {
       </p>
     </div>
 
-    <div class="flex items-center justify-between border-t border-default pt-4 text-sm text-muted">
+    <div class="flex items-center justify-between border-t border-border/60 pt-4 text-sm text-muted">
       <span>还没有账号？</span>
       <NuxtLink :to="signupLink" class="font-medium text-primary hover:underline">
         创建 YunLeFun ID

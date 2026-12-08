@@ -8,6 +8,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { liquidPill, liquidTile } from '@/components/ui/surface'
 
 interface DrawerNavItem {
   label: string
@@ -99,7 +100,8 @@ async function handleLogout() {
       <div class="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
         <section
           v-if="user"
-          class="ylf-nav-drawer__item ylf-nav-drawer__account rounded-[16px] border border-border/70 bg-muted/25 p-2"
+          class="ylf-nav-drawer__item rounded-[16px] p-2"
+          :class="liquidTile"
           style="--i: 0"
           aria-label="当前账号"
         >
@@ -141,7 +143,7 @@ async function handleLogout() {
 
         <NuxtLink
           to="/explore"
-          class="ylf-nav-drawer__item ylf-nav-drawer__featured group flex items-center gap-3 rounded-[16px] border px-2 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          class="ylf-nav-drawer__item ylf-nav-drawer__featured ylf-liquid-tile group flex items-center gap-3 rounded-[16px] border px-2 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           :class="exploreActive
             ? 'border-foreground/15 bg-foreground/[0.04] dark:border-white/15 dark:bg-white/[0.04]'
             : 'border-border/70 bg-muted/30 hover:border-border hover:bg-muted/55'"
@@ -151,7 +153,7 @@ async function handleLogout() {
           @click="emit('navigate')"
         >
           <span
-            class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[#0a0a0a] text-white transition-colors dark:bg-[#e5e5e5] dark:text-[#0a0a0a]"
+            class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[var(--ylf-ink-bg)] text-[var(--ylf-ink-fg)] transition-colors"
           >
             <Icon name="i-lucide-compass" class="size-4" aria-hidden="true" />
           </span>
@@ -161,7 +163,7 @@ async function handleLogout() {
           </span>
           <span
             v-if="exploreActive"
-            class="ylf-nav-drawer__pill inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border/80 bg-background px-2 py-0.5 text-[11px] font-medium text-foreground/80"
+            :class="liquidPill"
           >
             <span class="size-1.5 rounded-full bg-primary" aria-hidden="true" />
             当前
@@ -210,7 +212,7 @@ async function handleLogout() {
                 </span>
                 <span
                   v-if="item.active"
-                  class="ylf-nav-drawer__pill inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border/80 bg-background px-2 py-0.5 text-[11px] font-medium text-foreground/80"
+                  :class="liquidPill"
                 >
                   <span class="size-1.5 rounded-full bg-primary" aria-hidden="true" />
                   当前
@@ -264,53 +266,11 @@ async function handleLogout() {
 <!-- 抽屉通过 Portal 渲染到 body，其外框样式不受 scoped 约束，这里用不带作用域的类名维护。 -->
 <style>
 .ylf-nav-drawer {
-  background-color: var(--ylf-liquid-bg-strong);
-  background-image: var(--ylf-liquid-sheen);
-  backdrop-filter: var(--ylf-liquid-blur);
-  -webkit-backdrop-filter: var(--ylf-liquid-blur);
-  box-shadow:
-    inset 1px 0 0 0 var(--ylf-liquid-specular-top),
-    inset 0 1px 0 0 var(--ylf-liquid-specular-side),
-    -24px 0 64px -16px rgb(15 23 42 / 22%);
+  box-shadow: var(--ylf-liquid-drawer-shadow);
 }
 
-.dark .ylf-nav-drawer {
-  box-shadow:
-    inset 1px 0 0 0 rgb(255 255 255 / 16%),
-    inset 0 1px 0 0 rgb(255 255 255 / 8%),
-    -24px 0 72px -12px rgb(0 0 0 / 78%);
-}
-
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .ylf-nav-drawer {
-    background-color: var(--ylf-c-bg);
-  }
-}
-
-.ylf-nav-drawer__featured,
-.ylf-nav-drawer__account {
-  background-image: linear-gradient(135deg, rgb(255 255 255 / 55%) 0%, transparent 52%);
-  box-shadow:
-    inset 0 1px 0 0 var(--ylf-liquid-specular-top),
-    inset 0 -1px 0 0 var(--ylf-liquid-specular-bottom);
-}
-
-.dark .ylf-nav-drawer__featured,
-.dark .ylf-nav-drawer__account {
-  background-image: linear-gradient(135deg, rgb(255 255 255 / 6%) 0%, transparent 50%);
-  box-shadow:
-    inset 0 1px 0 0 rgb(255 255 255 / 13%),
-    inset 0 -1px 0 0 rgb(0 0 0 / 40%);
-}
-
-.ylf-nav-drawer a[data-active]:not(.ylf-nav-drawer__featured),
-.ylf-nav-drawer__pill {
-  box-shadow: inset 0 1px 0 0 var(--ylf-liquid-specular-top);
-}
-
-.dark .ylf-nav-drawer a[data-active]:not(.ylf-nav-drawer__featured),
-.dark .ylf-nav-drawer__pill {
-  box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 14%);
+.ylf-nav-drawer a[data-active]:not(.ylf-nav-drawer__featured) {
+  box-shadow: var(--ylf-liquid-pill-rim);
 }
 
 .ylf-nav-drawer__footer {

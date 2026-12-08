@@ -62,7 +62,8 @@ withDefaults(defineProps<{
   min-width: 0;
   border: 1px solid var(--ui-border-muted);
   border-radius: var(--ylf-radius-lg);
-  background: var(--ui-bg-elevated);
+  background-color: var(--ui-bg-elevated);
+  background-image: var(--ylf-liquid-card-sheen);
   box-shadow: var(--ylf-paper-card-shadow);
   transform-origin: 50% 100%;
   transition:

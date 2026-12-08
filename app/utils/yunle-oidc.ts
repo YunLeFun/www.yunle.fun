@@ -28,6 +28,7 @@ export interface OidcFlowState {
   redirect: string
   createdAt: number
   silent?: boolean
+  screenHint?: AuthScreenHint
 }
 
 export interface OidcTokenResponse {
@@ -115,7 +116,8 @@ function readOidcFlows(
         && typeof item.verifier === 'string'
         && typeof item.redirect === 'string'
         && typeof item.createdAt === 'number'
-        && (item.silent === undefined || typeof item.silent === 'boolean')),
+        && (item.silent === undefined || typeof item.silent === 'boolean')
+        && (item.screenHint === undefined || item.screenHint === 'login' || item.screenHint === 'signup')),
     )
   }
   catch {

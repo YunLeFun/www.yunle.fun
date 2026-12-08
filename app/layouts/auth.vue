@@ -38,12 +38,12 @@ function trackFocus(event: FocusEvent) {
     <!-- 长表单向下生长，由页面自然滚动承接；安全区留白放在卡片外。 -->
     <main class="ylf-auth-main relative z-10 flex min-h-screen min-h-dvh flex-col items-center justify-start px-4 pt-[calc(env(safe-area-inset-top)_+_5rem)] pb-[calc(env(safe-area-inset-bottom)_+_1rem)] sm:px-6 sm:pb-6 sm:pt-[clamp(4.75rem,8vh,7rem)]">
       <Card
-        class="ylf-auth-card relative isolate mx-auto w-full max-w-sm gap-0 py-0"
+        class="ylf-auth-card ylf-liquid-surface ylf-liquid-surface--strong relative isolate mx-auto w-full max-w-sm gap-0 border py-0 ring-0"
         @focusin="trackFocus"
         @focusout="passwordFocused = false"
       >
         <div class="ylf-auth-card-content relative z-10 space-y-5 p-4 sm:p-5">
-          <div class="flex min-h-8 items-center justify-between gap-3">
+          <div class="flex min-h-8 items-center justify-between gap-3 border-b border-border/60 pb-4 shadow-[0_1px_0_0_var(--ylf-liquid-specular-side)]">
             <NuxtLink to="/" class="inline-flex min-h-8 items-center gap-2 text-sm font-medium text-foreground" aria-label="云乐坊账号，返回首页">
               <YlfLogo class="h-5 w-7 text-primary" aria-hidden="true" />
               云乐坊账号
@@ -123,9 +123,22 @@ function trackFocus(event: FocusEvent) {
 }
 
 .ylf-auth-back {
-  background: color-mix(in srgb, var(--ylf-c-surface) 64%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--ylf-liquid-control-border);
+  background-color: var(--ylf-liquid-control-bg);
+  background-image: var(--ylf-liquid-sheen);
+  box-shadow: var(--ylf-liquid-control-shadow);
+  backdrop-filter: var(--ylf-liquid-blur);
+  -webkit-backdrop-filter: var(--ylf-liquid-blur);
+}
+
+.ylf-auth-back:hover {
+  background-color: var(--ylf-liquid-control-bg-hover);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ylf-auth-back {
+    background-color: var(--ylf-c-surface);
+  }
 }
 
 :global(html:has(.ylf-auth-shell)) {
@@ -133,21 +146,7 @@ function trackFocus(event: FocusEvent) {
 }
 
 .ylf-auth-card {
-  box-shadow: var(--ylf-paper-panel-shadow);
   overflow-anchor: none;
-}
-
-.ylf-auth-card::before {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  background: radial-gradient(
-    ellipse 16rem 9rem at 100% 0%,
-    color-mix(in srgb, var(--ylf-c-brand) 5%, transparent),
-    transparent 75%
-  );
-  content: '';
-  pointer-events: none;
 }
 
 /* 矮屏仍从安全区下方开始，内容向下生长并由页面自然滚动承接。 */

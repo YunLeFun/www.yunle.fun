@@ -79,6 +79,16 @@
   --ylf-dopa-lime: var(--ylf-accent-green-text);
   --ylf-dopa-green: var(--ylf-accent-green-text);
   --ylf-gradient-rainbow: linear-gradient(90deg, var(--ylf-spectrum-stops));
+  /* Override @yunlefun/ui@0.3.0 @layer ylf.tokens until the next @yunlefun/ui release. */
+  --ylf-font-heading:
+    ui-rounded, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', '微软雅黑', 'Source Han Sans SC', system-ui, sans-serif;
+  --ylf-font-body:
+    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', system-ui, sans-serif;
+  --ylf-font-ui:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    system-ui, sans-serif;
   --ylf-font-round: var(--ylf-font-heading);
 }
 
@@ -109,6 +119,22 @@
     inset 0 -1px 0 0 var(--ylf-liquid-specular-bottom), 0 14px 36px -14px rgb(15 23 42 / 14%),
     0 2px 6px -1px rgb(15 23 42 / 6%);
   --ylf-liquid-card-rim: inset 0 1px 0 0 rgb(255 255 255 / 85%), inset 0 -1px 0 0 rgb(15 23 42 / 4%);
+  --ylf-liquid-drawer-shadow:
+    inset 1px 0 0 0 var(--ylf-liquid-specular-top), inset 0 1px 0 0 var(--ylf-liquid-specular-side),
+    -24px 0 64px -16px rgb(15 23 42 / 22%);
+  --ylf-liquid-tile-sheen: linear-gradient(135deg, rgb(255 255 255 / 55%) 0%, transparent 52%);
+  --ylf-liquid-tile-rim:
+    inset 0 1px 0 0 var(--ylf-liquid-specular-top), inset 0 -1px 0 0 var(--ylf-liquid-specular-bottom);
+  --ylf-liquid-pill-rim: inset 0 1px 0 0 var(--ylf-liquid-specular-top);
+  --ylf-liquid-control-bg: rgb(255 255 255 / 76%);
+  --ylf-liquid-control-bg-hover: rgb(255 255 255 / 95%);
+  --ylf-liquid-control-border: rgb(15 23 42 / 11%);
+  --ylf-liquid-control-shadow: inset 0 1px 0 0 rgb(255 255 255 / 85%), 0 2px 8px -4px rgb(15 23 42 / 12%);
+  --ylf-ink-bg: #0a0a0a;
+  --ylf-ink-bg-hover: #1f1f1f;
+  --ylf-ink-fg: #ffffff;
+  --ylf-ink-shadow: inset 0 1px 0 0 rgb(255 255 255 / 24%), 0 8px 18px -8px rgb(0 0 0 / 42%);
+  --ylf-ink-chip-shadow: inset 0 1px 0 0 rgb(255 255 255 / 24%), 0 4px 12px -6px rgb(0 0 0 / 32%);
   --ylf-header-rim: inset 0 -1px 0 0 var(--ylf-liquid-specular-bottom), 0 1px 0 0 var(--ylf-liquid-specular-side);
 }
 
@@ -173,6 +199,20 @@
     inset 0 -1px 0 0 var(--ylf-liquid-specular-bottom), 0 20px 48px -16px rgb(0 0 0 / 74%),
     0 2px 8px -2px rgb(0 0 0 / 45%);
   --ylf-liquid-card-rim: inset 0 1px 0 0 rgb(255 255 255 / 11%), inset 0 -1px 0 0 rgb(0 0 0 / 35%);
+  --ylf-liquid-drawer-shadow:
+    inset 1px 0 0 0 rgb(255 255 255 / 16%), inset 0 1px 0 0 rgb(255 255 255 / 8%), -24px 0 72px -12px rgb(0 0 0 / 78%);
+  --ylf-liquid-tile-sheen: linear-gradient(135deg, rgb(255 255 255 / 6%) 0%, transparent 50%);
+  --ylf-liquid-tile-rim: inset 0 1px 0 0 rgb(255 255 255 / 13%), inset 0 -1px 0 0 rgb(0 0 0 / 40%);
+  --ylf-liquid-pill-rim: inset 0 1px 0 0 rgb(255 255 255 / 14%);
+  --ylf-liquid-control-bg: rgb(255 255 255 / 5%);
+  --ylf-liquid-control-bg-hover: rgb(255 255 255 / 10%);
+  --ylf-liquid-control-border: rgb(255 255 255 / 12%);
+  --ylf-liquid-control-shadow: inset 0 1px 0 0 rgb(255 255 255 / 14%), 0 4px 12px -6px rgb(0 0 0 / 55%);
+  --ylf-ink-bg: #e5e5e5;
+  --ylf-ink-bg-hover: #f5f5f5;
+  --ylf-ink-fg: #0a0a0a;
+  --ylf-ink-shadow: inset 0 1px 0 0 rgb(255 255 255 / 95%), 0 8px 20px -8px rgb(0 0 0 / 75%);
+  --ylf-ink-chip-shadow: inset 0 1px 0 0 rgb(255 255 255 / 92%), 0 4px 14px -6px rgb(0 0 0 / 65%);
   --ylf-header-rim: inset 0 -1px 0 0 rgb(255 255 255 / 8%);
   --ylf-shadow-sm: 0 2px 10px -2px rgb(0 0 0 / 55%);
   --ylf-shadow: 0 12px 30px -8px rgb(0 0 0 / 60%);

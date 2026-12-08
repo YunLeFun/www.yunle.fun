@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import YlfButton from '@yunlefun/vue/components/YlfButton.vue'
 import YlfProgress from '@yunlefun/vue/components/YlfProgress.vue'
 import { useAuthAcquisition } from '~/composables/auth/useAcquisition'
 import { navigateAfterAuth } from '~/utils/authNavigation'
@@ -28,6 +29,20 @@ const toast = useAppToast()
 const status = ref<'checking' | 'success' | 'error'>('checking')
 const message = ref('正在验证身份...')
 const isNativeApp = ref(false)
+const retryTarget = ref('/login')
+const retryIsSignup = ref(false)
+let retryTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearRetryTimer() {
+  if (retryTimer !== null) {
+    clearTimeout(retryTimer)
+    retryTimer = null
+  }
+}
+
+onBeforeUnmount(() => {
+  clearRetryTimer()
+})
 
 /**
  * 检测是否来自原生 App (apps.yunle.fun) 的 OAuth 回调
@@ -55,16 +70,31 @@ function handleNativeAppCallback(): boolean {
   return true
 }
 
+function mapOidcProviderError(code: string): string {
+  switch (code) {
+    case 'access_denied':
+      return '您已取消登录授权，请重新尝试'
+    case 'login_required':
+    case 'interaction_required':
+      return '需要重新登录以完成授权'
+    case 'temporarily_unavailable':
+    case 'server_error':
+      return '认证服务暂时不可用，请稍后重试'
+    default:
+      return '登录授权未完成，请重新尝试'
+  }
+}
+
 function extractErrorMessage(err: unknown): string {
   if (err instanceof Error)
     return err.message
   if (err && typeof err === 'object') {
     const e = err as Record<string, unknown>
-    const msg = e.error_description || e.message || e.msg || e.error
+    const msg = e.message || e.msg || e.error
     if (msg)
       return String(msg)
   }
-  return String(err)
+  return ''
 }
 
 function friendlyAuthError(raw: string): string {
@@ -72,7 +102,39 @@ function friendlyAuthError(raw: string): string {
     return '登录态校验失败，请重试'
   if (/invalid.*(?:code|grant)|code.*(?:used|expired)/i.test(raw))
     return '授权码已失效，请重新发起授权'
-  return raw
+  if (raw === '回调参数缺失，请重新发起登录'
+    || raw === '未能获取用户信息，请重试'
+    || raw === '授权状态已过期或无效，请重新发起登录'
+    || raw === '您已取消登录授权，请重新尝试'
+    || raw === '需要重新登录以完成授权'
+    || raw === '认证服务暂时不可用，请稍后重试'
+    || raw === '登录授权未完成，请重新尝试') {
+    return raw
+  }
+  return '登录未完成，请重新尝试'
+}
+
+function resolveRetryTarget(state: string | null): { target: string, isSignup: boolean } {
+  if (!state)
+    return { target: '/login', isSignup: false }
+  const flow = auth.consumeErrorFlow?.(state)
+  if (!flow)
+    return { target: '/login', isSignup: false }
+  const isSignup = flow.screenHint === 'signup'
+  const basePath = isSignup ? '/signup' : '/login'
+  const hasCustomRedirect = Boolean(flow.redirect && flow.redirect !== '/')
+  const target = hasCustomRedirect
+    ? `${basePath}?redirect=${encodeURIComponent(flow.redirect)}`
+    : basePath
+  return {
+    target,
+    isSignup,
+  }
+}
+
+function navigateToRetry() {
+  clearRetryTimer()
+  void router.push(retryTarget.value)
 }
 
 onMounted(async () => {
@@ -83,7 +145,6 @@ onMounted(async () => {
   const code = params.get('code')
   const state = params.get('state')
   const rawError = params.get('error')
-  const providerError = params.get('error_description') || rawError
 
   try {
     if (rawError && state && isSilentAuthError(rawError)) {
@@ -93,8 +154,8 @@ onMounted(async () => {
         return
       }
     }
-    if (providerError)
-      throw new Error(`授权未完成：${providerError}`)
+    if (rawError)
+      throw new Error(mapOidcProviderError(rawError))
     if (!code || !state)
       throw new Error('回调参数缺失，请重新发起登录')
 
@@ -120,18 +181,22 @@ onMounted(async () => {
     await navigateAfterAuth(router, toast, redirect)
   }
   catch (err: unknown) {
+    const recovered = resolveRetryTarget(state)
+    retryTarget.value = recovered.target
+    retryIsSignup.value = recovered.isSignup
+
     const errMsg = friendlyAuthError(extractErrorMessage(err))
     console.error('OIDC 回调处理失败:', err)
     status.value = 'error'
-    message.value = errMsg || '操作失败，请重试'
+    message.value = errMsg
 
     toast.add({
       title: '登录失败',
-      description: errMsg || '请重新尝试',
+      description: errMsg,
       color: 'error',
     })
-    setTimeout(() => {
-      router.push('/login')
+    retryTimer = setTimeout(() => {
+      void router.push(retryTarget.value)
     }, 3000)
   }
 })
@@ -162,8 +227,19 @@ onMounted(async () => {
     <div v-if="status === 'checking'" class="pt-1">
       <YlfProgress label="正在验证授权" />
     </div>
-    <p v-else-if="status === 'error'" class="text-xs text-muted">
-      即将返回登录页面...
-    </p>
+    <div v-else-if="status === 'error'" class="space-y-3 pt-1">
+      <p class="text-xs text-muted">
+        {{ retryIsSignup ? '即将返回注册页面...' : '即将返回登录页面...' }}
+      </p>
+      <YlfButton
+        data-testid="oidc-retry-button"
+        type="button"
+        variant="secondary"
+        size="sm"
+        @click="navigateToRetry"
+      >
+        {{ retryIsSignup ? '立即返回注册' : '立即返回登录' }}
+      </YlfButton>
+    </div>
   </div>
 </template>

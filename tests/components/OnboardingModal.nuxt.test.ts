@@ -148,4 +148,35 @@ describe('onboardingModal', () => {
       color: 'error',
     }))
   })
+
+  it('点击「安全设置」会先保存未保存的昵称修改，成功后关闭并标记完成；保存失败则保留弹层', async () => {
+    const router = useRouter()
+    const pushSpy = vi.spyOn(router, 'push').mockResolvedValue(undefined)
+    await mountSuspended(OnboardingModal)
+    await flushPromises()
+    await nextTick()
+
+    const input = queryAll<HTMLInputElement>('input').find(el => el.type !== 'file')
+    expect(input).toBeTruthy()
+    input!.value = '安全设置新昵称'
+    input!.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+
+    const securityBtn = document.querySelector<HTMLButtonElement>('[data-testid="onboarding-security-link"]')
+    expect(securityBtn).toBeTruthy()
+
+    h.s.upsertMyProfile.mockResolvedValueOnce(null)
+    securityBtn!.click()
+    await flushPromises()
+    expect(localStorage.getItem('ylf_onboarded_u-test-1')).toBeNull()
+    expect(pushSpy).not.toHaveBeenCalled()
+
+    h.s.upsertMyProfile.mockResolvedValueOnce({ userId: 'u-test-1', nickname: '安全设置新昵称' })
+    securityBtn!.click()
+    await flushPromises()
+    expect(h.s.upsertMyProfile).toHaveBeenLastCalledWith(expect.objectContaining({ nickname: '安全设置新昵称' }))
+    expect(pushSpy).toHaveBeenCalledWith('/settings?tab=security')
+    expect(localStorage.getItem('ylf_onboarded_u-test-1')).toBeTruthy()
+    pushSpy.mockRestore()
+  })
 })

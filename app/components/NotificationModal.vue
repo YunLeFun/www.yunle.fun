@@ -85,7 +85,7 @@ function fmt(ts: number) {
   <AppModal v-model:open="open" title="通知">
     <template #content>
       <div class="p-4 sm:p-5">
-        <h3 class="ylf-dreamy-display mb-4 text-lg text-highlighted">
+        <h3 class="ylf-section-title mb-4">
           通知
         </h3>
 

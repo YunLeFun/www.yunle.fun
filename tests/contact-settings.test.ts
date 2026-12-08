@@ -18,8 +18,11 @@ describe('contact settings handoff', () => {
     expect(contactSettingsUrl('postgres', undefined, 'phone')).toBeUndefined()
   })
 
-  it('returns the unified security settings entry when native writer is active', () => {
+  it('returns the unified security settings entry when native writer is active and respects custom authOrigin', () => {
     expect(securitySettingsUrl('postgres', 'Legacy-A')).toBe('https://auth.yunle.fun/account/security')
+    expect(securitySettingsUrl('postgres', 'Legacy-A', 'https://auth-preview.yunle.fun/')).toBe('https://auth-preview.yunle.fun/account/security')
+    expect(contactSettingsUrl('postgres', 'Legacy-A', 'email', 'https://auth-preview.yunle.fun/')).toBe('https://auth-preview.yunle.fun/account/contacts#uid=Legacy-A&channel=email')
+    expect(securitySettingsUrl('postgres', 'Legacy-A', 'javascript:alert(1)')).toBe('https://auth.yunle.fun/account/security')
     for (const mode of ['cloudbase', 'frozen', '', 'invalid'])
       expect(securitySettingsUrl(mode, 'Legacy-A')).toBeUndefined()
     expect(securitySettingsUrl('postgres', undefined)).toBeUndefined()

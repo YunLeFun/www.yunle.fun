@@ -64,7 +64,7 @@ watch(() => [props.userId, props.type], () => {
   <AppModal v-model:open="open" :title="title">
     <template #content>
       <div class="p-4 sm:p-5">
-        <h3 class="ylf-dreamy-display mb-4 text-lg text-highlighted">
+        <h3 class="ylf-section-title mb-4">
           {{ title }}
         </h3>
 

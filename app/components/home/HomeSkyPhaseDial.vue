@@ -57,13 +57,20 @@ const phaseIcons: Record<SkyPhase, typeof SunIcon> = {
   align-items: center;
   gap: 0.2rem;
   padding: 0.25rem;
-  border: 1px solid var(--ylf-mat-bubble-border);
+  border: 1px solid var(--ylf-liquid-border);
   border-radius: 999px;
-  background: var(--ylf-mat-bubble-bg);
-  box-shadow: var(--ylf-mat-bubble-shadow);
-  backdrop-filter: var(--ylf-mat-sky-glass-blur);
-  -webkit-backdrop-filter: var(--ylf-mat-sky-glass-blur);
+  background-color: var(--ylf-liquid-bg);
+  background-image: var(--ylf-liquid-sheen);
+  box-shadow: var(--ylf-liquid-shadow);
+  backdrop-filter: var(--ylf-liquid-blur);
+  -webkit-backdrop-filter: var(--ylf-liquid-blur);
   pointer-events: auto;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .home-sky-dial {
+    background-color: var(--ylf-c-bg);
+  }
 }
 
 .home-sky-dial__btn {
@@ -75,7 +82,7 @@ const phaseIcons: Record<SkyPhase, typeof SunIcon> = {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--ylf-mat-bubble-text);
+  color: var(--ylf-c-text);
   font-size: 0.75rem;
   font-weight: 500;
   opacity: 0.78;
@@ -114,7 +121,9 @@ const phaseIcons: Record<SkyPhase, typeof SunIcon> = {
   color: var(--ylf-c-text-on-accent);
   font-weight: 650;
   opacity: 1;
-  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--ui-primary) 45%, transparent);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 26%),
+    0 2px 8px -2px color-mix(in srgb, var(--ui-primary) 45%, transparent);
 }
 
 .home-sky-dial__btn:focus-visible {

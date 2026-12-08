@@ -52,7 +52,7 @@ async function handleStartSignup() {
         创建 YunLeFun ID
       </h1>
       <p class="text-sm leading-6 text-muted">
-        使用手机号验证码一键注册并登录云乐坊全站服务。
+        使用邮箱或手机号验证码快速创建 YunLeFun ID，登录后可设置密码或通行密钥免验证码登录。
       </p>
       <AuthEntryBanner v-if="entry.kind !== 'direct'" />
     </div>
@@ -71,11 +71,11 @@ async function handleStartSignup() {
       </Button>
 
       <p class="text-xs leading-5 text-muted">
-        将跳转至 <span class="font-mono">auth.yunle.fun</span> 完成手机号验证与账号创建。
+        将跳转至 <span class="font-mono">auth.yunle.fun</span> 完成验证并创建账号。
       </p>
     </div>
 
-    <div class="flex items-center justify-between border-t border-default pt-4 text-sm text-muted">
+    <div class="flex items-center justify-between border-t border-border/60 pt-4 text-sm text-muted">
       <span>已有云乐坊账号？</span>
       <NuxtLink :to="loginLink" class="font-medium text-primary hover:underline">
         立即登录

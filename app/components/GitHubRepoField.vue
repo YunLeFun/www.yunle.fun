@@ -146,7 +146,7 @@ async function onDisconnect() {
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" class="w-(--reka-popover-trigger-width) p-0">
-          <Command v-model="selectedValue">
+          <Command v-model="selectedValue" class="bg-transparent">
             <CommandInput placeholder="搜索仓库..." />
             <CommandList>
               <CommandEmpty>

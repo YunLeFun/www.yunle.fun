@@ -201,6 +201,7 @@ export function useYunleAuthClient() {
       redirect: safeRedirect,
       createdAt: Date.now(),
       ...(isSilent ? { silent: true } : {}),
+      ...(options.screenHint ? { screenHint: options.screenHint } : {}),
     })
 
     const url = buildOidcAuthorizeUrl({
@@ -240,6 +241,17 @@ export function useYunleAuthClient() {
     if (!flow?.silent)
       return null
     return getSafeLoginRedirect(flow.redirect)
+  }
+
+  function consumeErrorFlow(state: string): { redirect: string, silent: boolean, screenHint?: 'login' | 'signup' } | null {
+    const flow = consumeOidcFlowState(state)
+    if (!flow)
+      return null
+    return {
+      redirect: getSafeLoginRedirect(flow.redirect),
+      silent: flow.silent === true,
+      screenHint: flow.screenHint,
+    }
   }
 
   async function completeCallback(params: { code: string, state: string }): Promise<{ redirect: string, silent?: boolean }> {
@@ -288,6 +300,7 @@ export function useYunleAuthClient() {
     startLogin,
     trySilentLogin,
     consumeSilentError,
+    consumeErrorFlow,
     completeCallback,
     redirectToLogout,
   }

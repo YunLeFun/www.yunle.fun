@@ -44,9 +44,9 @@ const allBoundProviders = computed(() => [...userProviders.value, ...boundProvid
 const runtimeConfig = useRuntimeConfig()
 const contactWriter = runtimeConfig.public.contactWriter
 const authOrigin = String(runtimeConfig.public.authOrigin || 'https://auth.yunle.fun').replace(/\/+$/, '')
-const emailUrl = computed(() => contactSettingsUrl(contactWriter, user.value?.id, 'email'))
-const phoneUrl = computed(() => contactSettingsUrl(contactWriter, user.value?.id, 'phone'))
-const securityUrl = computed(() => securitySettingsUrl(contactWriter, user.value?.id))
+const emailUrl = computed(() => contactSettingsUrl(contactWriter, user.value?.id, 'email', authOrigin))
+const phoneUrl = computed(() => contactSettingsUrl(contactWriter, user.value?.id, 'phone', authOrigin))
+const securityUrl = computed(() => securitySettingsUrl(contactWriter, user.value?.id, authOrigin))
 const securitySummary = ref<AuthSecuritySummary | null>(null)
 let summaryRequestId = 0
 
@@ -239,9 +239,9 @@ onMounted(async () => {
             联系方式换绑暂未开放
           </p>
         </div>
-        <p class="security-tip">
+        <p v-if="securityUrl" class="security-tip">
           <ShieldCheckIcon aria-hidden="true" />
-          建议保留两种可用凭证，换设备或忘记密码时仍能找回账号。
+          建议设置登录密码或通行密钥，日常免验证码快速登录，同时保留联系方式以便找回账号。
         </p>
       </section>
       <section v-if="isGitHubEnabled || isWeChatEnabled" class="security-providers" aria-labelledby="providers-title">

@@ -145,4 +145,27 @@ describe('oidc callback completion', () => {
     expect(h.state.toastAdd).not.toHaveBeenCalled()
     expect(h.state.router.push).toHaveBeenCalledExactlyOnceWith('/wallet')
   })
+
+  it('never leaks raw provider error_description and preserves signup retry destination', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    window.history.replaceState({}, '', '/auth/callback?error=access_denied&error_description=RAW_PROVIDER_SECRET_DETAIL&state=signup-state-1')
+    h.state.authClient.consumeErrorFlow = vi.fn().mockReturnValue({
+      redirect: '/wallet',
+      silent: false,
+      screenHint: 'signup',
+    })
+
+    const page = await mount('/auth/callback?error=access_denied&error_description=RAW_PROVIDER_SECRET_DETAIL&state=signup-state-1')
+
+    expect(page.text()).toContain('您已取消登录授权，请重新尝试')
+    expect(page.text()).not.toContain('RAW_PROVIDER_SECRET_DETAIL')
+    expect(page.text()).toContain('即将返回注册页面')
+    expect(h.state.toastAdd).toHaveBeenCalledWith(expect.objectContaining({
+      title: '登录失败',
+      description: '您已取消登录授权，请重新尝试',
+    }))
+
+    await page.get('[data-testid="oidc-retry-button"]').trigger('click')
+    expect(h.state.router.push).toHaveBeenCalledExactlyOnceWith('/signup?redirect=%2Fwallet')
+  })
 })

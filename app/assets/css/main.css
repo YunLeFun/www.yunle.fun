@@ -556,15 +556,65 @@ body {
 .ylf-liquid-surface {
   background-color: var(--ylf-liquid-bg);
   background-image: var(--ylf-liquid-sheen);
-  border: 1px solid var(--ylf-liquid-border);
+  border-color: var(--ylf-liquid-border);
   box-shadow: var(--ylf-liquid-shadow);
   backdrop-filter: var(--ylf-liquid-blur);
   -webkit-backdrop-filter: var(--ylf-liquid-blur);
 }
 
+.ylf-liquid-surface--strong {
+  background-color: var(--ylf-liquid-bg-strong);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ylf-liquid-surface,
+  .ylf-liquid-surface--strong {
+    background-color: var(--ylf-c-bg);
+  }
+}
+
+.ylf-liquid-tile {
+  background-image: var(--ylf-liquid-tile-sheen);
+  box-shadow: var(--ylf-liquid-tile-rim);
+}
+
+.ylf-liquid-pill {
+  box-shadow: var(--ylf-liquid-pill-rim);
+}
+
+.ylf-liquid-control {
+  border-color: var(--ylf-liquid-control-border);
+  background-color: var(--ylf-liquid-control-bg);
+  background-image: var(--ylf-liquid-sheen);
+  box-shadow: var(--ylf-liquid-control-shadow);
+  backdrop-filter: var(--ylf-liquid-blur);
+  -webkit-backdrop-filter: var(--ylf-liquid-blur);
+}
+
+.ylf-liquid-control:hover:not(:disabled, [aria-disabled='true']) {
+  background-color: var(--ylf-liquid-control-bg-hover);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ylf-liquid-control {
+    background-color: var(--ylf-c-surface);
+  }
+}
+
+.ylf-ink-control {
+  background-color: var(--ylf-ink-bg);
+  color: var(--ylf-ink-fg);
+  box-shadow: var(--ylf-ink-shadow);
+}
+
+.ylf-ink-control:hover:not(:disabled, [aria-disabled='true']) {
+  background-color: var(--ylf-ink-bg-hover);
+}
+
 /* 晴空卡纸 —— 通用内容卡片（圆角 + 边缘高光 + 纸艺落影），明暗自适应 */
 .ylf-card {
-  background: var(--ylf-surface);
+  background-color: var(--ylf-surface);
+  background-image: var(--ylf-liquid-card-sheen);
   border: 1px solid var(--ui-border-muted);
   border-radius: var(--ylf-radius-lg);
   box-shadow: var(--ylf-paper-card-shadow);

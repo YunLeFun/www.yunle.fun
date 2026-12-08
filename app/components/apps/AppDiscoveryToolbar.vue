@@ -111,19 +111,9 @@ function clearFilters() {
 }
 
 .app-discovery-toolbar__chip[aria-pressed='true'] {
-  background: #0a0a0a;
-  color: #fff;
-  box-shadow:
-    inset 0 1px 0 0 rgb(255 255 255 / 24%),
-    0 4px 12px -6px rgb(0 0 0 / 32%);
-}
-
-.dark .app-discovery-toolbar__chip[aria-pressed='true'] {
-  background: #e5e5e5;
-  color: #0a0a0a;
-  box-shadow:
-    inset 0 1px 0 0 rgb(255 255 255 / 92%),
-    0 4px 14px -6px rgb(0 0 0 / 65%);
+  background: var(--ylf-ink-bg);
+  color: var(--ylf-ink-fg);
+  box-shadow: var(--ylf-ink-chip-shadow);
 }
 
 @media (max-width: 639px) {
@@ -179,9 +169,16 @@ function clearFilters() {
     align-items: center;
     padding: 0.75rem 0;
     border-bottom: 1px solid color-mix(in srgb, var(--ui-border) 60%, transparent);
-    background: color-mix(in srgb, var(--ui-bg) 88%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background-color: var(--ylf-glass-bg);
+    box-shadow: var(--ylf-header-rim);
+    backdrop-filter: var(--ylf-liquid-blur);
+    -webkit-backdrop-filter: var(--ylf-liquid-blur);
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .app-discovery-toolbar {
+      background-color: var(--ylf-c-bg);
+    }
   }
 
   .app-discovery-toolbar__status {

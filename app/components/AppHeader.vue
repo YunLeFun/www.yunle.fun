@@ -132,7 +132,7 @@ const items = computed(() => [
 
 <template>
   <header
-    class="ylf-header sticky top-0 z-40 border-b border-border/80 bg-[var(--ylf-glass-bg)] backdrop-filter-[var(--ylf-glass-blur)]"
+    class="ylf-header sticky top-0 z-40 border-b border-border/80 bg-[var(--ylf-glass-bg)]"
     :data-ready="ready ? '' : undefined"
     :data-surface="isSkySurface ? 'sky' : undefined"
   >
@@ -207,6 +207,12 @@ const items = computed(() => [
   backdrop-filter: var(--ylf-liquid-blur);
   -webkit-backdrop-filter: var(--ylf-liquid-blur);
   box-shadow: var(--ylf-header-rim);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ylf-header:not([data-surface='sky']) {
+    background-color: var(--ylf-c-bg);
+  }
 }
 
 .ylf-header[data-ready] {

@@ -4,6 +4,20 @@
 >
 > 主站已接入正式发布的共享样式与 Vue 组件。迁移顺序遵循[应用迁移](https://github.com/YunLeFun/design/blob/main/packages/guide/migration.md)；下方历史视觉记录仅供业务品牌模块对照，不再作为跨应用设计规范。
 
+## Liquid Glass 悬浮材质与公共 Token 统一（2026-12-08）
+
+延续「纸艺剧场 × 晴空光影」的四层材质分工，将移动端侧边栏（`AppHeaderDrawer.vue`）的 Liquid Glass 质感与高对比中性交互件抽离为公共令牌与复用类，消除浮层、菜单与顶栏控件之间的材质断层：
+
+1. **边界原则（悬浮层 Liquid Glass vs 舞台层实色卡纸）**：
+   - **悬浮层**（侧边栏抽屉、弹窗、确认框、底部抽屉、Popover、下拉菜单、Select、Toast、顶栏、探索页吸顶筛选条、首页时辰拨盘与认证返回钮）：使用 Liquid Glass 材质（半透明底 + 135° 斜向高光 `--ylf-liquid-sheen` + 1px 镜面内描边 `--ylf-liquid-specular-*` + `--ylf-liquid-blur`，并在不支持 `backdrop-filter` 的环境自动降级为 `--ylf-c-bg` / `--ylf-c-surface`）。
+   - **舞台层**（`.ylf-card`、`HomeAppCard`、`AppDiscoveryCard`、`HomeJourneyArt` 与各类正文容器）：保持实色卡纸底面与 `--ylf-paper-card-shadow`，**不添加 `backdrop-filter`**；仅通过 `--ylf-liquid-card-sheen` 叠加极克制的斜向受光光泽，与浮层保持同一光源方向。
+2. **公共设计 Token（`app/assets/css/design-tokens.css`）**：
+   - 浮层与子卡片：`--ylf-liquid-bg` / `--ylf-liquid-bg-strong`、`--ylf-liquid-drawer-shadow`、`--ylf-liquid-tile-sheen` / `--ylf-liquid-tile-rim`、`--ylf-liquid-pill-rim`。
+   - 玻璃控件与中性高对比强调：`--ylf-liquid-control-bg(-hover)` / `--ylf-liquid-control-border` / `--ylf-liquid-control-shadow`，以及 `--ylf-ink-bg(-hover)` / `--ylf-ink-fg` / `--ylf-ink-shadow` / `--ylf-ink-chip-shadow`（供「注册」主按钮、侧边栏推荐入口图标与探索页选中筛选胶囊复用）。
+3. **复用原语（`app/assets/css/main.css` 与 `app/components/ui/surface.ts`）**：
+   - `.ylf-liquid-surface`（使用 `border-color` 避免覆盖单边抽屉描边）与 `.ylf-liquid-surface--strong` 由 `panelSurface` / `menuSurface` 统一注入全站 Reka 弹层与 Toast；`.ylf-liquid-tile`（`liquidTile`）、`.ylf-liquid-pill`（`liquidPill`）、`.ylf-liquid-control` 与 `.ylf-ink-control` 供业务浮层、账号面板（`UserAccountPanel.vue`）和认证入口按钮（`AuthActionButtons.vue`）共用。
+   - 弹窗内嵌套的容器（`OnboardingModal`、`GitHubRepoField`、`CommandDialog`）透出外层玻璃底色，功能型弹窗标题（`NotificationModal`、`FollowListModal`）统一改回 `.ylf-section-title`。
+
 ## 纸艺剧场 × 晴空光影（2026-12-06）
 
 主站视觉收敛为 **「纸艺剧场 × 晴空光影」**：保留晴空蓝与高饱和六色点缀，同时将全站天空、云景、列车、卡片与页脚统一进四层材质体系：

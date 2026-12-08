@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { useState } from '#imports'
 import LoginPage from '../../app/pages/login.vue'
+import SignupPage from '../../app/pages/signup.vue'
 
 const h = vi.hoisted(() => ({ state: {} as Record<string, any> }))
 
@@ -99,5 +100,28 @@ describe('login interface', () => {
       color: 'error',
     }))
     expect(loginButton.attributes('disabled')).toBeUndefined()
+  })
+
+  it('passes screenHint=signup and preserves redirect from /signup', async () => {
+    const wrapper = await mountSuspended(SignupPage, {
+      route: '/signup?redirect=/wallet',
+      global: {
+        stubs: {
+          Icon: true,
+          AuthEntryBanner: true,
+        },
+      },
+    })
+    wrappers.push(wrapper)
+    await flushPromises()
+
+    const signupBtn = wrapper.get('[data-testid="oidc-signup-button"]')
+    await signupBtn.trigger('click')
+    await flushPromises()
+
+    expect(h.state.auth.startLogin).toHaveBeenCalledExactlyOnceWith({
+      redirect: '/wallet',
+      screenHint: 'signup',
+    })
   })
 })

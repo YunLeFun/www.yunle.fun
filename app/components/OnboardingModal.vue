@@ -114,26 +114,58 @@ async function handleCropConfirm(croppedFile: File) {
   }
 }
 
+async function persistPendingProfileChanges(): Promise<boolean> {
+  if (nicknameError.value) {
+    toast.add({ title: '保存失败', description: nicknameError.value, color: 'error' })
+    return false
+  }
+  const nickname = form.nickname.trim()
+  const hasNicknameChange = nickname !== (user.value?.nickname || '')
+  const hasAvatarChange = Boolean(form.avatar && form.avatar !== (user.value?.avatar || ''))
+  if (!hasNicknameChange && !hasAvatarChange)
+    return true
+
+  const synced = await upsertMyProfile({
+    nickname,
+    avatar: form.avatar || user.value?.avatar || null,
+  })
+  if (!synced)
+    throw new Error('保存资料失败，请稍后重试')
+
+  await fetchUser()
+  return true
+}
+
 async function save() {
   if (nicknameError.value)
     return
   try {
     saving.value = true
-    const nickname = form.nickname.trim()
-    const hasNicknameChange = nickname !== (user.value?.nickname || '')
-    const hasAvatarChange = Boolean(form.avatar && form.avatar !== (user.value?.avatar || ''))
-
-    if (hasNicknameChange || hasAvatarChange) {
-      const synced = await upsertMyProfile({
-        nickname,
-        avatar: form.avatar || user.value?.avatar || null,
-      })
-      if (!synced)
-        throw new Error('保存资料失败，请稍后重试')
-
-      await fetchUser()
-    }
+    await persistPendingProfileChanges()
     toast.add({ title: '欢迎来到云乐坊 ☁️', description: '资料已设置，开始探索吧', color: 'success' })
+    markDone()
+  }
+  catch (err: unknown) {
+    toast.add({
+      title: '保存失败',
+      description: err instanceof Error ? err.message : '请稍后重试',
+      color: 'error',
+    })
+  }
+  finally {
+    saving.value = false
+  }
+}
+
+async function goToSecuritySettings() {
+  if (saving.value || uploading.value)
+    return
+  try {
+    saving.value = true
+    const ok = await persistPendingProfileChanges()
+    if (!ok)
+      return
+    await navigateTo('/settings?tab=security')
     markDone()
   }
   catch (err: unknown) {
@@ -152,7 +184,7 @@ async function save() {
 <template>
   <AppModal v-model:open="open" title="欢迎来到云乐坊" :dismissible="false" :close="false">
     <template #content>
-      <Card class="border-0 ring-0">
+      <Card class="border-0 bg-transparent shadow-none ring-0">
         <CardHeader>
           <CardTitle class="flex items-center gap-2">
             <Icon name="i-lucide-cloud-sun" class="size-5 text-primary" />
@@ -214,7 +246,17 @@ async function save() {
             />
           </AppFormField>
           <p class="text-xs text-dimmed">
-            我们为你预填了一个名字，喜欢就直接用，也可以随时在「设置」里修改。
+            我们为你预填了一个名字，喜欢就直接用，也可以随时在「设置」里修改；也可以前往
+            <button
+              type="button"
+              data-testid="onboarding-security-link"
+              class="inline cursor-pointer font-medium text-primary underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              :disabled="saving || uploading"
+              @click="goToSecuritySettings"
+            >
+              安全设置
+            </button>
+            设置登录密码或通行密钥，下次登录免验证码。
           </p>
         </CardContent>
 
