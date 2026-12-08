@@ -3,8 +3,8 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { DOMWrapper, flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-import { clearStepUpToken, saveStepUpToken } from '../../app/utils/yunle-oidc'
 import AccountTab from '../../app/components/settings/AccountTab.vue'
+import { clearStepUpToken, saveStepUpToken } from '../../app/utils/yunle-oidc'
 
 const h = vi.hoisted(() => ({ s: {} as Record<string, any> }))
 
