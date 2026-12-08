@@ -63,6 +63,69 @@ const activeShowcase = computed(() =>
       </div>
     </section>
 
+    <!-- 权益对照（按应用可选配置） -->
+    <section v-if="landing.entitlements?.rows.length" aria-labelledby="entitlements-title" class="space-y-4">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <div class="space-y-1">
+          <h2 id="entitlements-title" class="app-detail-label mb-0!">
+            {{ landing.entitlements.title || '免费与会员权益' }}
+          </h2>
+          <p class="text-xs leading-relaxed text-muted">
+            {{ landing.entitlements.summary }}
+          </p>
+        </div>
+        <NuxtLink
+          v-if="landing.entitlements.pricingUrl"
+          :to="landing.entitlements.pricingUrl"
+          class="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
+        >
+          <span>{{ landing.entitlements.pricingLabel || '了解云乐坊会员' }}</span>
+          <Icon name="i-lucide-arrow-right" class="size-3.5" aria-hidden="true" />
+        </NuxtLink>
+      </div>
+
+      <div class="overflow-x-auto rounded-[var(--ylf-radius)] border border-[var(--ui-border-muted)] bg-[var(--ui-bg-elevated)]/35">
+        <table class="w-full min-w-[540px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--ui-border-muted)] bg-[var(--ui-bg-elevated)]/65 text-[11px] font-semibold text-highlighted">
+              <th class="px-3.5 py-2.5">
+                权益维度
+              </th>
+              <th class="px-3.5 py-2.5">
+                免费基础版
+              </th>
+              <th class="px-3.5 py-2.5 text-primary">
+                云乐坊会员
+              </th>
+              <th v-if="landing.entitlements.rows.some(r => Boolean(r.selfHosted))" class="px-3.5 py-2.5">
+                开源自建
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--ui-border-muted)]">
+            <tr v-for="row in landing.entitlements.rows" :key="row.feature">
+              <td class="px-3.5 py-2.5 font-medium text-highlighted">
+                {{ row.feature }}
+              </td>
+              <td class="px-3.5 py-2.5 leading-relaxed text-muted">
+                {{ row.free }}
+              </td>
+              <td class="px-3.5 py-2.5 font-medium leading-relaxed text-highlighted">
+                {{ row.member }}
+              </td>
+              <td v-if="landing.entitlements.rows.some(r => Boolean(r.selfHosted))" class="px-3.5 py-2.5 leading-relaxed text-muted">
+                {{ row.selfHosted || '—' }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p v-if="landing.entitlements.footnote" class="text-[11px] leading-relaxed text-dimmed">
+        {{ landing.entitlements.footnote }}
+      </p>
+    </section>
+
     <!-- 用户向使用说明与文档导流 -->
     <section v-if="landing.guides.length || meta.docsUrl" aria-labelledby="guides-title" class="space-y-4">
       <div class="flex flex-wrap items-baseline justify-between gap-2">

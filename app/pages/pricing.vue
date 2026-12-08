@@ -64,11 +64,11 @@ const memberDaysLeft = computed(() => {
 
 // 会员专属权益（6 项，与设计稿一致；多彩图标点缀）
 const BENEFITS = [
-  { icon: 'i-lucide-refresh-cw', title: '用户数据同步', desc: '设置、偏好与进度跨设备实时同步', color: 'var(--ylf-dopa-cyan)' },
-  { icon: 'i-lucide-bookmark', title: '收藏 / 历史记录', desc: '无限收藏，完整保留浏览与使用历史', color: 'var(--ylf-dopa-violet)' },
+  { icon: 'i-lucide-refresh-cw', title: '用户数据同步', desc: '云待办与全站偏好设置跨设备实时同步', color: 'var(--ylf-dopa-cyan)' },
+  { icon: 'i-lucide-hard-drive', title: '全站共享云盘 · 收藏历史', desc: '共享云盘升级至 1 GiB 起（普通版 100 MiB），待办附件与收藏历史长期保留', color: 'var(--ylf-dopa-violet)' },
   { icon: 'i-lucide-layers', title: '跨应用共享', desc: '一处开通，所有云乐坊小应用通用', color: 'var(--ylf-dopa-blue)', highlight: true },
   { icon: 'i-lucide-infinity', title: '部分功能免扣云币', desc: '会员期内指定功能直接免费，不耗云币', color: 'var(--ylf-dopa-green)', free: true },
-  { icon: 'i-lucide-shield-off', title: '去广告 · 高级功能', desc: '移除广告，解锁全部高级能力', color: 'var(--ylf-dopa-amber)' },
+  { icon: 'i-lucide-sparkles', title: '去广告 · 高级集成', desc: '去广告并解锁云待办无限条数、微软 To Do 云托管与 Dot. 墨水屏自动推送', color: 'var(--ylf-dopa-amber)' },
   { icon: 'i-lucide-headphones', title: '专属客服 · 优先支持', desc: '问题优先响应，专属客服通道', color: 'var(--ylf-dopa-pink)' },
 ]
 

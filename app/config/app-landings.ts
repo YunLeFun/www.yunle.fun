@@ -23,6 +23,22 @@ export interface AppLandingGuideItem {
   steps?: string[]
 }
 
+export interface AppLandingEntitlementRow {
+  feature: string
+  free: string
+  member: string
+  selfHosted?: string
+}
+
+export interface AppLandingEntitlements {
+  title?: string
+  summary: string
+  footnote?: string
+  pricingUrl?: string
+  pricingLabel?: string
+  rows: AppLandingEntitlementRow[]
+}
+
 export interface AppLandingConfig {
   slug: string
   tagline: string
@@ -35,6 +51,7 @@ export interface AppLandingConfig {
   docsUrl?: string
   docsLinkLabel?: string
   highlights: AppLandingHighlight[]
+  entitlements?: AppLandingEntitlements
   guides: AppLandingGuideItem[]
   customShowcase?: AppLandingShowcaseId
 }
@@ -108,15 +125,54 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
       },
       {
         icon: 'i-lucide-folder-sync',
-        title: '微软 To Do 一键迁移',
-        description: 'Web 端内置只读 OAuth2 授权导入向导，完整保留清单、子步骤与关联链接，并支持全量 JSON 备份导出与导入。',
+        title: '微软 To Do 导入与托管',
+        description: '普通用户可在 Web 端免费预览选单导入（自动去重）；会员额外解锁服务端加密托管持续授权与图片附件转存云盘。',
       },
       {
         icon: 'i-lucide-server',
         title: '开源可自建与墨水屏联动',
-        description: '支持 Docker All-in-One、Cloudflare Workers + D1 与 PostgreSQL 自建，并支持向 Dot. 墨水屏自动推送今日待办。',
+        description: '支持 Docker、Cloudflare Workers 与 PostgreSQL 自建；普通用户免费支持 Dot. 墨水屏实时预览与手动推送，会员支持变更自动推送。',
       },
     ],
+    entitlements: {
+      title: '免费基础版与云乐坊会员权益对照',
+      summary: '核心生产力、多端同步与数据导出永久免费；云盘容量与云乐坊全站通用共享，待办文本记录不占用云盘空间。',
+      footnote: '会员到期后不删除任何既有待办或附件（仅暂停新增超限记录与新上传，现有数据始终可读、可改、可完成、可删、可导出）。',
+      pricingUrl: '/pricing',
+      pricingLabel: '查看 / 开通云乐坊会员',
+      rows: [
+        {
+          feature: '基础能力与多端同步',
+          free: '离线可用、Web / iOS / Android 同步、提醒、重复、小组件与 JSON 导出',
+          member: '同左（全量基础能力永久免费）',
+          selfHosted: '全功能解锁',
+        },
+        {
+          feature: '待办总条数上限',
+          free: '1,000 条（含已完成，删旧可释放名额；清单与分组不限）',
+          member: '不限条数',
+          selfHosted: '不限（支持 TODO_FREE_MAX_TASKS 自定义）',
+        },
+        {
+          feature: '全站共享云盘与图片附件',
+          free: '100 MiB（与云乐坊其他应用共享；单图最大 10 MiB / 每任务 20 张）',
+          member: '1 GiB 起（与云乐坊扩容包/赠送叠加，全站共享）',
+          selfHosted: '由实例环境变量与对象存储配置决定',
+        },
+        {
+          feature: '微软 To Do',
+          free: 'Web 端手动预览与选清单导入（免费、可重复导入自动去重）',
+          member: '服务端加密托管持续授权 + 跨端一键补录 + 图片附件自动转存',
+          selfHosted: '配置凭据后全部开放',
+        },
+        {
+          feature: 'Dot. 墨水屏',
+          free: '配置保存、实时预览与手动推送（60 秒冷却）',
+          member: '待办变更自动推送（含微软托管同步触发）',
+          selfHosted: '配置凭据后全部开放',
+        },
+      ],
+    },
     guides: [
       {
         title: '网页版与 PWA 桌面安装',
