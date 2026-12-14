@@ -8,26 +8,14 @@ import {
   EyeOffIcon,
   IdCardIcon,
   ImageUpIcon,
-  InfoIcon,
   MarsIcon,
   PencilIcon,
-  ShieldCheckIcon,
   UserRoundIcon,
   VenusIcon,
 } from '@lucide/vue'
 import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import {
   Field,
   FieldDescription,
@@ -46,31 +34,34 @@ import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import {
-  getUsernameUpdateErrorMessage,
-  getUsernameValidationError,
-  isTemporaryUsername,
-  normalizeUsername,
-  USERNAME_MAX_LENGTH,
-} from '~/utils/username'
+import { isTemporaryUsername } from '~/utils/username'
 
 const props = withDefaults(defineProps<{
   startEditing?: boolean
+  openUsernameModal?: boolean
 }>(), {
   startEditing: false,
+  openUsernameModal: false,
 })
 
 const emit = defineEmits<{
   editFinished: []
+  usernameModalHandled: []
 }>()
 
-const { user, fetchUser, setUsername } = useTcbAuth()
-const { upsertMyProfile } = useUserProfile()
+const { user, fetchUser } = useTcbAuth()
+const profileApi = useUserProfile()
+const upsertMyProfile = profileApi.upsertMyProfile
+const syncRestricted = computed(() => Boolean(profileApi.syncRestricted?.value))
 const { uploadAvatar } = useAvatarUpload()
 const toast = useAppToast()
 
 const editing = ref(false)
 const saving = ref(false)
+let editRevision = 0
+onBeforeUnmount(() => {
+  editRevision++
+})
 const form = reactive({
   nickname: '',
   avatar: '',
@@ -169,38 +160,41 @@ function handleAvatarChange(e: Event) {
 }
 
 async function handleCropConfirm(croppedFile: File) {
+  const started = editRevision
   try {
     uploading.value = true
     uploadProgress.value = 0
 
     uploadProgress.value = 20
     const { fileID } = await uploadAvatar(croppedFile)
+    if (editRevision !== started)
+      return
     uploadProgress.value = 100
 
     // 用户资料持久化稳定 fileID；展示时由 MemberAvatar 换取新的临时 URL。
     form.avatar = fileID
     toast.add({ title: '上传成功', description: '头像已上传，点击保存生效', color: 'success' })
   }
-  catch (err: unknown) {
-    console.error('上传头像失败:', err)
+  catch {
+    if (editRevision !== started)
+      return
     toast.add({
       title: '上传失败',
-      description: err instanceof Error ? err.message : '请稍后重试',
+      description: '请稍后重试',
       color: 'error',
     })
   }
   finally {
-    uploading.value = false
-    uploadProgress.value = 0
-    cropFile.value = null
+    if (editRevision === started) {
+      uploading.value = false
+      uploadProgress.value = 0
+      cropFile.value = null
+    }
   }
 }
 
 // 用户名设置相关
 const showUsernameModal = ref(false)
-const usernameInput = ref('')
-const settingUsername = ref(false)
-const usernameError = ref('')
 
 // 系统临时用户名允许用户自行替换一次；用户确认后的正式用户名不可修改。
 const hasUsername = computed(() => !!user.value?.login)
@@ -208,37 +202,19 @@ const publicProfilePath = computed(() => getPublicProfilePath(user.value, null))
 const hasTemporaryUsername = computed(() => isTemporaryUsername(user.value?.login))
 const canChangeUsername = computed(() => !hasUsername.value || hasTemporaryUsername.value)
 
-function onUsernameInputChange() {
-  usernameInput.value = normalizeUsername(usernameInput.value)
-  usernameError.value = getUsernameValidationError(usernameInput.value)
-}
-
 function openUsernameModal() {
-  usernameInput.value = ''
-  usernameError.value = ''
+  if (syncRestricted.value)
+    return
   showUsernameModal.value = true
 }
 
-async function confirmSetUsername() {
-  usernameInput.value = normalizeUsername(usernameInput.value)
-  const err = getUsernameValidationError(usernameInput.value)
-  if (err) {
-    usernameError.value = err
+watch(() => props.openUsernameModal, (requested) => {
+  if (!requested)
     return
-  }
-
-  try {
-    settingUsername.value = true
-    await setUsername(usernameInput.value)
-    showUsernameModal.value = false
-  }
-  catch (err: unknown) {
-    usernameError.value = getUsernameUpdateErrorMessage(err)
-  }
-  finally {
-    settingUsername.value = false
-  }
-}
+  if (canChangeUsername.value && !syncRestricted.value)
+    showUsernameModal.value = true
+  emit('usernameModalHandled')
+}, { immediate: true, flush: 'post' })
 
 function resetForm() {
   form.nickname = user.value?.nickname || ''
@@ -247,10 +223,26 @@ function resetForm() {
   form.gender = user.value?.gender || ''
 }
 
-watch(user, (u) => {
-  if (u)
+function discardEdits() {
+  editRevision++
+  saving.value = false
+  uploading.value = false
+  showCropper.value = false
+  cropFile.value = null
+  resetForm()
+}
+
+watch(user, (u, prev) => {
+  // Only re-sync form state when not actively editing, or when switching accounts,
+  // so updating the username in edit mode never discards unsaved profile edits.
+  if (prev && u?.id !== prev.id) {
+    showUsernameModal.value = false
+    discardEdits()
+  }
+  else if (!editing.value || u?.id !== prev?.id) {
     resetForm()
-}, { immediate: true })
+  }
+}, { immediate: true, flush: 'sync' })
 
 function startEdit() {
   resetForm()
@@ -258,7 +250,7 @@ function startEdit() {
 }
 
 function cancelEdit() {
-  resetForm()
+  discardEdits()
   editing.value = false
   emit('editFinished')
 }
@@ -268,15 +260,16 @@ watch(() => props.startEditing, (requested) => {
     startEdit()
   }
   else if (!requested && editing.value) {
-    resetForm()
+    discardEdits()
     editing.value = false
   }
 }, { immediate: true })
 
 async function save() {
-  if (saving.value || nicknameError.value)
+  if (saving.value || uploading.value || nicknameError.value || !user.value?.id)
     return
 
+  const started = editRevision
   try {
     saving.value = true
     const profileUpdate: {
@@ -302,10 +295,14 @@ async function save() {
     }
 
     const synced = await upsertMyProfile(profileUpdate)
+    if (editRevision !== started)
+      return
     if (!synced)
       throw new Error('个人资料保存失败，请稍后重试')
 
     await fetchUser()
+    if (editRevision !== started)
+      return
     editing.value = false
     emit('editFinished')
 
@@ -315,23 +312,25 @@ async function save() {
       color: 'success',
     })
   }
-  catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err)
-    console.error('保存资料失败:', err)
+  catch {
+    if (editRevision !== started)
+      return
     toast.add({
       title: '保存失败',
-      description: message || '请稍后重试',
+      description: '个人资料保存失败，请稍后重试',
       color: 'error',
     })
   }
   finally {
-    saving.value = false
+    if (editRevision === started)
+      saving.value = false
   }
 }
 </script>
 
 <template>
   <div class="flex flex-col gap-6">
+    <TestAccountNotice v-if="syncRestricted" feature="profile-sync" />
     <form
       v-if="editing"
       aria-label="编辑个人资料"
@@ -497,50 +496,15 @@ async function save() {
               <FieldDescription>
                 {{ hasTemporaryUsername ? '当前为系统生成，可自行修改一次' : '用于个人主页地址，确认后不可修改' }}
               </FieldDescription>
-              <div class="ylf-profile-editor__secondary-row flex min-h-12 items-center justify-between gap-3 rounded-xl border bg-muted/45 px-4 py-2.5">
-                <span v-if="hasUsername" class="min-w-0 truncate font-mono text-sm text-foreground">
-                  @{{ user?.login }}
-                </span>
-                <span v-else class="text-sm text-muted-foreground">尚未设置</span>
-                <Badge
-                  v-if="hasUsername && !canChangeUsername"
-                  variant="secondary"
-                  class="shrink-0"
-                >
-                  不可修改
-                </Badge>
-                <Button
-                  v-if="canChangeUsername"
-                  variant="secondary"
-                  size="sm"
-                  type="button"
-                  class="shrink-0 text-primary"
-                  @click="openUsernameModal"
-                >
-                  <AtSignIcon data-icon="inline-start" />
-                  {{ hasTemporaryUsername ? '修改用户名' : '设置用户名' }}
-                </Button>
-              </div>
+              <SettingsUsernameIdentityRow
+                :login="user?.login"
+                variant="card"
+                :disabled="syncRestricted"
+                @customize="openUsernameModal"
+              />
             </Field>
 
-            <NuxtLink
-              to="/settings?tab=security"
-              class="ylf-profile-editor__secondary-row group flex min-h-14 items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-colors duration-150 hover:bg-muted/60"
-            >
-              <span class="flex min-w-0 items-center gap-3">
-                <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                  <ShieldCheckIcon />
-                </span>
-                <span class="min-w-0">
-                  <span class="block text-sm font-medium text-foreground">登录与安全</span>
-                  <span class="mt-0.5 block truncate text-xs text-muted-foreground">手机号、邮箱和密码</span>
-                </span>
-              </span>
-              <span class="flex shrink-0 items-center gap-1 text-sm font-medium text-primary">
-                管理
-                <ArrowRightIcon class="profile-security-arrow" />
-              </span>
-            </NuxtLink>
+            <SettingsProfileSecurityLink />
           </FieldGroup>
         </div>
       </div>
@@ -607,9 +571,20 @@ async function save() {
               <p class="truncate font-heading text-lg font-semibold text-foreground">
                 {{ user?.nickname || '未设置昵称' }}
               </p>
-              <p v-if="user?.login" class="mt-0.5 truncate font-mono text-sm text-muted-foreground">
-                @{{ user.login }}
-              </p>
+              <div v-if="user?.login || (canChangeUsername && !syncRestricted)" class="mt-0.5 flex flex-wrap items-center gap-2">
+                <p v-if="user?.login" class="truncate font-mono text-sm text-muted-foreground">
+                  @{{ user.login }}
+                </p>
+                <button
+                  v-if="canChangeUsername && !syncRestricted"
+                  type="button"
+                  class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary transition hover:bg-primary/15"
+                  @click="openUsernameModal"
+                >
+                  <AtSignIcon class="size-3" aria-hidden="true" />
+                  自定义 ID
+                </button>
+              </div>
               <NuxtLink
                 v-if="publicProfilePath"
                 :to="publicProfilePath"
@@ -646,111 +621,28 @@ async function save() {
             <dt class="text-sm text-muted-foreground">
               用户名
             </dt>
-            <dd class="flex items-center justify-between gap-3">
-              <span v-if="hasUsername" class="flex min-w-0 items-center gap-2">
-                <span class="truncate font-mono text-sm text-foreground">@{{ user?.login }}</span>
-                <Badge v-if="hasTemporaryUsername" variant="secondary">临时</Badge>
-              </span>
-              <span v-else class="text-sm text-muted-foreground">尚未设置</span>
-              <Button
-                v-if="canChangeUsername"
-                variant="secondary"
-                size="sm"
-                class="shrink-0 text-primary"
-                @click="openUsernameModal"
-              >
-                <AtSignIcon data-icon="inline-start" />
-                {{ hasTemporaryUsername ? '修改用户名' : '设置用户名' }}
-              </Button>
+            <dd class="flex min-w-0 items-center">
+              <SettingsUsernameIdentityRow
+                :login="user?.login"
+                variant="inline"
+                :show-copy="true"
+                :disabled="syncRestricted"
+                @customize="openUsernameModal"
+              />
             </dd>
           </div>
         </dl>
 
-        <NuxtLink
-          to="/settings?tab=security"
-          class="ylf-profile-editor__secondary-row group mt-5 flex min-h-14 items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-colors duration-150 hover:bg-muted/60"
-        >
-          <span class="flex min-w-0 items-center gap-3">
-            <span class="ylf-dopa-tile profile-security-icon flex size-9 shrink-0 items-center justify-center rounded-lg" style="--tile: var(--ylf-dopa-green)">
-              <ShieldCheckIcon />
-            </span>
-            <span class="min-w-0">
-              <span class="block text-sm font-medium text-foreground">登录与安全</span>
-              <span class="mt-0.5 block truncate text-xs text-muted-foreground">手机号、邮箱和密码</span>
-            </span>
-          </span>
-          <span class="flex shrink-0 items-center gap-1 text-sm font-medium text-primary">
-            管理
-            <ArrowRightIcon class="profile-security-arrow" />
-          </span>
-        </NuxtLink>
+        <SettingsProfileSecurityLink accented class="mt-5" />
       </div>
     </section>
 
-    <Dialog v-model:open="showUsernameModal">
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{{ hasTemporaryUsername ? '修改用户名' : '设置用户名' }}</DialogTitle>
-          <DialogDescription>
-            用户名将用于你的个人主页地址
-          </DialogDescription>
-        </DialogHeader>
-
-        <div class="flex flex-col gap-5 px-6 pb-6">
-          <Alert>
-            <InfoIcon />
-            <AlertTitle>{{ hasTemporaryUsername ? '临时用户名可修改一次' : '用户名设置后不可更改' }}</AlertTitle>
-            <AlertDescription>
-              {{ hasTemporaryUsername ? '这是系统生成的临时用户名，请设置你想长期使用的用户名；确认后将无法自行修改。' : '请仔细确认拼写，保存后将无法自行修改。' }}
-            </AlertDescription>
-          </Alert>
-
-          <Field :data-invalid="!!usernameError">
-            <FieldLabel for="profile-username-input">
-              用户名
-            </FieldLabel>
-            <InputGroup :data-invalid="!!usernameError">
-              <InputGroupInput
-                id="profile-username-input"
-                v-model="usernameInput"
-                placeholder="请输入用户名"
-                autocomplete="username"
-                :maxlength="USERNAME_MAX_LENGTH"
-                :aria-invalid="!!usernameError"
-                @input="onUsernameInputChange"
-              />
-              <InputGroupAddon>
-                <AtSignIcon />
-              </InputGroupAddon>
-            </InputGroup>
-            <FieldError v-if="usernameError">
-              {{ usernameError }}
-            </FieldError>
-            <div class="flex flex-col gap-1 text-xs text-muted-foreground">
-              <p>· 6-20 个字符</p>
-              <p>· 必须以小写字母开头</p>
-              <p>· 只允许小写字母、数字、下划线（_）和连字符（-）</p>
-            </div>
-          </Field>
-        </div>
-
-        <DialogFooter>
-          <DialogClose as-child>
-            <Button variant="outline">
-              取消
-            </Button>
-          </DialogClose>
-          <Button
-            :disabled="!!usernameError || !usernameInput || settingUsername"
-            @click="confirmSetUsername"
-          >
-            <Spinner v-if="settingUsername" data-icon="inline-start" />
-            <CheckIcon v-else data-icon="inline-start" />
-            {{ settingUsername ? '保存中' : (hasTemporaryUsername ? '确认修改' : '确认设置') }}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <SettingsUsernameDialog
+      v-model:open="showUsernameModal"
+      :current-login="user?.login"
+      :user-id="user?.id"
+      :disabled="syncRestricted"
+    />
 
     <!-- 头像裁剪弹窗 -->
     <AvatarCropper
@@ -776,14 +668,6 @@ async function save() {
   border-color: var(--ylf-border-subtle);
 }
 
-.ylf-profile-editor__secondary-row {
-  border-color: var(--input);
-}
-
-.ylf-profile-editor__secondary-row:hover {
-  border-color: color-mix(in srgb, var(--primary) 32%, var(--input));
-}
-
 .ylf-profile-editor__avatar {
   background: var(--ylf-c-bg-soft);
 }
@@ -795,6 +679,8 @@ async function save() {
   border: 1px solid color-mix(in srgb, var(--primary) 16%, var(--border));
   border-radius: var(--ylf-radius-lg);
   padding: 1.25rem;
+  background-image: var(--ylf-liquid-card-sheen);
+  box-shadow: var(--ylf-liquid-card-rim);
 }
 
 .profile-card-preview__sky {
@@ -813,13 +699,11 @@ async function save() {
   opacity: 0.95;
 }
 
-.profile-card-preview__arrow,
-.profile-security-arrow {
+.profile-card-preview__arrow {
   transition: translate var(--ylf-duration-slow) var(--ylf-ease-spring);
 }
 
-.profile-card-preview__link:hover .profile-card-preview__arrow,
-.ylf-profile-editor__secondary-row:hover .profile-security-arrow {
+.profile-card-preview__link:hover .profile-card-preview__arrow {
   translate: 3px 0;
 }
 

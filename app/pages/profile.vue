@@ -5,6 +5,7 @@ import type { SkyGreeting } from '~/utils/skyGreeting'
 import AppSurfaceList from '~/components/apps/AppSurfaceList.vue'
 import { isOfficialUser } from '~/config'
 import { getPublicProfilePath } from '~/utils/publicProfilePath'
+import { isTemporaryUsername } from '~/utils/username'
 
 definePageMeta({
   layout: 'default',
@@ -21,6 +22,7 @@ const { getMyApps, getMyWorkshops } = useApps()
 const { isActive: isMember, state: membershipState, refresh: refreshMembership } = useMembership()
 const { balance: coinBalance, refresh: refreshAccount } = useCoin()
 const { getProfile, syncRestricted } = useUserProfile()
+const canCustomizeUsername = computed(() => !user.value?.login || isTemporaryUsername(user.value.login))
 const router = useRouter()
 
 watch([isAuthenticated, () => authReady?.value ?? true], ([authed, ready]) => {
@@ -247,6 +249,14 @@ function workshopInitial(name?: string) {
                   <span v-else class="ylf-glass rounded-full px-2.5 py-1 font-medium text-white">
                     {{ joinDate }} 加入
                   </span>
+                  <NuxtLink
+                    v-if="canCustomizeUsername && !syncRestricted"
+                    to="/settings?action=username"
+                    class="ylf-glass inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium text-white transition hover:bg-white/25"
+                  >
+                    <Icon name="i-lucide-at-sign" class="size-3" aria-hidden="true" />
+                    {{ user.login ? '自定义 ID' : '设置用户名' }}
+                  </NuxtLink>
                 </div>
               </div>
             </div>

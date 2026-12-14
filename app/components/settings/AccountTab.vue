@@ -35,12 +35,16 @@ const EMPTY_DELETION_STATUS: AccountDeletionStatus = {
 
 const { user, logout } = useTcbAuth()
 const { isActive: isMember, state: membershipState, refresh: refreshMembership } = useMembership()
+const profileApi = useUserProfile()
+const syncRestricted = computed(() => Boolean(profileApi?.syncRestricted?.value))
 const auth = useYunleAuthClient()
 const callRest = useYunleRest()
 const { refresh: refreshAccountAccess } = useAccountAccess()
 const route = useRoute()
 const router = useRouter()
 const toast = useAppToast()
+
+const showUsernameModal = ref(false)
 
 const showLogoutConfirm = ref(false)
 const showDeleteConfirm = ref(false)
@@ -324,6 +328,18 @@ async function handleLogout() {
         </div>
 
         <div class="account-row">
+          <span class="shrink-0 text-sm text-muted">用户名</span>
+          <SettingsUsernameIdentityRow
+            :login="user?.login"
+            variant="inline"
+            align="end"
+            :show-copy="true"
+            :disabled="syncRestricted"
+            @customize="showUsernameModal = true"
+          />
+        </div>
+
+        <div class="account-row">
           <span class="shrink-0 text-sm text-muted">用户 ID</span>
           <div class="flex min-w-0 items-center gap-1.5">
             <span class="truncate font-mono text-sm text-muted">{{ user?.id }}</span>
@@ -577,6 +593,13 @@ async function handleLogout() {
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+
+    <SettingsUsernameDialog
+      v-model:open="showUsernameModal"
+      :current-login="user?.login"
+      :user-id="user?.id"
+      :disabled="syncRestricted"
+    />
   </div>
 </template>
 

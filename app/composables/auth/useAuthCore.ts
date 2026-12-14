@@ -1,9 +1,12 @@
+import type { User } from './types'
 /**
  * 认证核心状态管理
  * 提供 user, loading, error 以及 fetchUser/checkAuthStatus/logout 等基础方法
  */
-import type { User } from './types'
+import type { UserProfile } from '~/types/social'
+import { isTestAccountFeatureRestriction } from '~/utils/account-feature-restriction'
 import { normalizeAvatarSource } from '~/utils/avatar'
+import { seedPublicProfileCache } from '~/utils/public-profile-client'
 import {
   generateTemporaryUsername,
   getUsernameUpdateErrorMessage,
@@ -12,8 +15,7 @@ import {
   normalizeUsername,
 } from '~/utils/username'
 import { clearWalletCache } from '~/utils/wallet-cache'
-import { fetchOidcUserInfo, isPlaceholderAuthEmail } from '~/utils/yunle-oidc'
-import { getErrorMessage } from './types'
+import { clearOidcFlows, fetchOidcUserInfo, isPlaceholderAuthEmail } from '~/utils/yunle-oidc'
 import { useAuthAcquisition } from './useAcquisition'
 import { useServerSession } from './useServerSession'
 
@@ -25,7 +27,7 @@ export function useTcbAuthCore() {
   const router = useRouter()
   const toast = useAppToast()
   const callRest = useYunleRest()
-  const { getProfile, upsertMyProfile, syncRestricted } = useUserProfile()
+  const { getProfile, upsertMyProfile, syncRestricted, markSyncRestricted } = useUserProfile()
   const { refresh: refreshAccountAccess, clear: clearAccountAccess } = useAccountAccess()
   const authOrigin = String(config.public.authOrigin || 'https://auth.yunle.fun').replace(/\/+$/, '')
   // cookie 会话编排（开关 cookieSession 开启时生效）
@@ -60,7 +62,9 @@ export function useTcbAuthCore() {
 
   const clearAuth = () => {
     authEpoch.value += 1
+    useState('header_auth_area_ready', () => false).value = false
     user.value = null
+    needsOnboarding.value = false
     error.value = null
     clearAccountAccess()
     clearWalletCache()
@@ -68,11 +72,14 @@ export function useTcbAuthCore() {
 
   const fetchUser = async () => {
     const startEpoch = authEpoch.value
+    const request = Symbol('auth_fetch_user')
+    nuxtApp._authUserRequest = request
+    const current = () => authEpoch.value === startEpoch && nuxtApp._authUserRequest === request
     try {
       loading.value = true
       error.value = null
       const { data: sessionData, error: sessionError } = await auth.getSession()
-      if (authEpoch.value !== startEpoch)
+      if (!current())
         return null
       const accessToken = sessionData?.session?.access_token
       if (sessionError && !(sessionError.code === 'unauthenticated' && sessionError.message === 'credentials not found'))
@@ -93,8 +100,13 @@ export function useTcbAuthCore() {
       prefetchedContext?.catch(() => {})
 
       const info = await fetchOidcUserInfo({ authOrigin, accessToken })
-      if (authEpoch.value !== startEpoch)
+      if (!current())
         return null
+      if (!info.sub || (knownUserId && knownUserId !== info.sub)) {
+        auth.clearSession()
+        clearAuth()
+        return null
+      }
 
       auth.setSession({
         accessToken,
@@ -105,7 +117,7 @@ export function useTcbAuthCore() {
       if (cookieSession)
         await setServerSession().catch(() => false)
 
-      if (authEpoch.value !== startEpoch)
+      if (!current())
         return null
 
       const oidcEmail = isPlaceholderAuthEmail(info.email) ? null : (info.email || null)
@@ -133,7 +145,7 @@ export function useTcbAuthCore() {
       const [accountAccess, profileLookup] = (knownUserId === info.sub && prefetchedContext)
         ? await prefetchedContext
         : await loadUserContext(info.sub)
-      if (authEpoch.value !== startEpoch)
+      if (!current())
         return null
       if (accountAccess.restricted)
         return user.value
@@ -175,7 +187,7 @@ export function useTcbAuthCore() {
           avatar: resolvedAvatar,
           description: resolvedDescription,
         }).then((syncedProfile) => {
-          if (authEpoch.value !== startEpoch)
+          if (!current())
             return
           if (!syncedProfile && !syncRestricted.value)
             console.warn('[auth] 公开资料同步未完成，将在下次登录重试')
@@ -183,17 +195,16 @@ export function useTcbAuthCore() {
       }
       return user.value
     }
-    catch (err: unknown) {
-      if (authEpoch.value !== startEpoch)
+    catch {
+      if (!current())
         return null
-      console.error('获取用户信息失败:', err)
-      error.value = getErrorMessage(err)
       clearAuth()
       return null
     }
     finally {
       loading.value = false
-      authReady.value = true
+      if (nuxtApp._authUserRequest === request)
+        authReady.value = true
     }
   }
 
@@ -246,26 +257,35 @@ export function useTcbAuthCore() {
       await run
     }
     finally {
-      nuxtApp._authCheckPromise = null
+      if (nuxtApp._authCheckPromise === run)
+        nuxtApp._authCheckPromise = null
     }
   }
 
   const logout = async () => {
+    const request = Symbol('auth_logout')
+    nuxtApp._authUserRequest = request
     try {
-      authEpoch.value += 1
+      nuxtApp._authCheckPromise = null
+      clearOidcFlows()
       loading.value = true
       auth.clearSession()
       clearAuth()
       // 清 httpOnly cookie（若此时仍有封签请求在途，内部会等其落地后再清，防止旧 cookie 复活）
       if (cookieSession)
         await clearServerSession()
+      else
+        nuxtApp._serverSessionEpoch = ((nuxtApp._serverSessionEpoch as number | undefined) ?? 0) + 1
+      if (nuxtApp._authUserRequest !== request)
+        return
       toast.add({ title: '已退出登录', description: '期待您的再次光临', color: 'neutral' })
       auth.redirectToLogout('/login')
     }
-    catch (err: unknown) {
-      console.error('退出登录失败:', err)
+    catch {
+      if (nuxtApp._authUserRequest !== request)
+        return
       clearAuth()
-      toast.add({ title: '退出失败', description: getErrorMessage(err), color: 'error' })
+      toast.add({ title: '退出失败', description: '请稍后重试', color: 'error' })
       await router.push('/login')
     }
     finally {
@@ -275,6 +295,10 @@ export function useTcbAuthCore() {
 
   const setUsername = async (username: string) => {
     const normalizedUsername = normalizeUsername(username)
+    const uid = user.value?.id
+    if (!uid)
+      throw new Error('请先登录')
+    const startEpoch = authEpoch.value
     try {
       loading.value = true
       error.value = null
@@ -285,11 +309,37 @@ export function useTcbAuthCore() {
       if (validationError)
         throw new Error(validationError)
 
-      await callRest(
+      if (syncRestricted.value)
+        throw new Error('测试账号暂不支持修改用户名')
+      const existing = await getProfile(
+        { login: normalizedUsername },
+        { bypassCache: true, throwOnError: true },
+      ).catch(() => {
+        throw new Error('用户名校验暂时不可用，请稍后重试')
+      })
+      if (authEpoch.value !== startEpoch || user.value?.id !== uid || user.value.login !== currentLogin)
+        throw new Error('用户名状态已变化，请刷新后重试')
+      if (existing && existing.userId !== uid)
+        throw new Error('该用户名已被占用，请换一个试试')
+
+      const rawResult = await callRest<UserProfile | Record<string, unknown>>(
         '/v1/account/profiles/me',
         { method: 'PATCH', query: { restrictionResponse: 'v1' }, body: { login: normalizedUsername }, requiresAuth: true },
       )
-      await fetchUser()
+      if (authEpoch.value !== startEpoch || user.value?.id !== uid)
+        throw new Error('用户名状态已变化，请刷新后重试')
+      if (isTestAccountFeatureRestriction(rawResult)) {
+        markSyncRestricted(uid)
+        throw new Error('测试账号暂不支持修改用户名')
+      }
+      const result = rawResult as UserProfile
+      if (result?.userId !== uid || result.login !== normalizedUsername)
+        throw new Error('用户名设置失败，请稍后重试')
+
+      if (import.meta.client)
+        seedPublicProfileCache(result)
+
+      user.value = { ...user.value, login: normalizedUsername }
       toast.add({
         title: currentLogin ? '修改成功' : '设置成功',
         description: `您的用户名已设置为 @${normalizedUsername}`,
@@ -297,9 +347,9 @@ export function useTcbAuthCore() {
       })
     }
     catch (err: unknown) {
-      console.error('设置用户名失败:', err)
       const message = getUsernameUpdateErrorMessage(err)
-      error.value = message
+      if (authEpoch.value === startEpoch && user.value?.id === uid)
+        error.value = message
       throw new Error(message)
     }
     finally {

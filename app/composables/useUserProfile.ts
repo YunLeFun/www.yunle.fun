@@ -19,8 +19,15 @@ export function useUserProfile() {
   const apiOrigin = resolveFinanceOrigin(config.public.financeOrigin).replace(/\/+$/, '')
   // Read shared auth state directly: useTcbAuth itself depends on this composable.
   const user = useState<User | null>('auth_user', () => null)
+  const epoch = useState('auth_epoch', () => 0)
   const restrictedFor = useState<string | null>('profile_sync_restricted_uid', () => null)
   const syncRestricted = computed(() => !!user.value?.id && restrictedFor.value === user.value.id)
+
+  function markSyncRestricted(uid?: string | null) {
+    const target = uid ?? user.value?.id ?? null
+    if (target)
+      restrictedFor.value = target
+  }
 
   /** 公开读取用户资料（按 uid 或 login，二选一），不存在返回 null */
   async function getProfile(
@@ -60,23 +67,23 @@ export function useUserProfile() {
 
   /** 同步本人公开资料（需登录；计数字段由服务端忽略），失败返回 null 不抛错 */
   async function upsertMyProfile(profile: MyProfileInput): Promise<UserProfile | null> {
-    if (import.meta.server || syncRestricted.value)
+    if (import.meta.server || syncRestricted.value || !user.value?.id)
       return null
-    const uid = user.value?.id
+    const uid = user.value.id
+    const started = epoch.value
     try {
       const rawResult = await callRest<UserProfile | Record<string, unknown>>(
         '/v1/account/profiles/me',
         { method: 'PATCH', query: { restrictionResponse: 'v1' }, body: { ...profile }, requiresAuth: true },
       )
-      if (user.value?.id !== uid)
+      if (epoch.value !== started || user.value?.id !== uid)
         return null
       if (isTestAccountFeatureRestriction(rawResult)) {
-        if (uid)
-          restrictedFor.value = uid
+        markSyncRestricted(uid)
         return null
       }
       const result = rawResult as UserProfile
-      if (!result || typeof result.userId !== 'string')
+      if (result?.userId !== uid)
         throw new Error('公开资料同步响应无效')
       if (import.meta.client)
         seedPublicProfileCache(result)
@@ -88,5 +95,5 @@ export function useUserProfile() {
     }
   }
 
-  return { getProfile, upsertMyProfile, syncRestricted }
+  return { getProfile, upsertMyProfile, syncRestricted, markSyncRestricted }
 }

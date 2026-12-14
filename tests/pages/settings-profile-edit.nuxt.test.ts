@@ -5,7 +5,12 @@ import { nextTick, ref } from 'vue'
 import SettingsPage from '../../app/pages/settings.vue'
 
 const h = vi.hoisted(() => ({
-  route: { query: { edit: 'profile' } as Record<string, string> },
+  route: {
+    path: '/settings',
+    fullPath: '/settings?edit=profile',
+    hash: '',
+    query: { edit: 'profile' } as Record<string, string>,
+  },
   router: {
     afterEach: vi.fn(),
     beforeEach: vi.fn(),
@@ -28,11 +33,12 @@ const stubs = {
   SettingsAccountTab: { template: '<div>账户内容</div>' },
   SettingsPrivacyTab: { template: '<div>隐私内容</div>' },
   SettingsProfileTab: {
-    props: ['startEditing'],
-    emits: ['editFinished'],
+    props: ['startEditing', 'openUsernameModal'],
+    emits: ['editFinished', 'usernameModalHandled'],
     template: `
       <div data-testid="profile-tab" :data-start-editing="String(startEditing)">
         <button type="button" @click="$emit('editFinished')">完成编辑</button>
+        <button v-if="openUsernameModal" data-testid="handle-username" type="button" @click="$emit('usernameModalHandled')">设置用户名</button>
       </div>
     `,
   },
@@ -41,6 +47,9 @@ const stubs = {
 
 describe('settings profile edit route', () => {
   beforeEach(() => {
+    h.route.path = '/settings'
+    h.route.fullPath = '/settings?edit=profile'
+    h.route.hash = ''
     h.route.query = { edit: 'profile' }
     h.router.afterEach.mockReset()
     h.router.beforeEach.mockReset()
@@ -66,10 +75,27 @@ describe('settings profile edit route', () => {
     expect(finish).toBeTruthy()
     await finish!.trigger('click')
 
-    expect(h.router.replace).toHaveBeenCalledWith({ query: {} })
+    expect(h.router.replace).toHaveBeenCalledWith('/settings')
+  })
+
+  it('consumes a username action once without switching tabs or losing other parameters', async () => {
+    h.route.query = { tab: 'account', action: 'username', source: 'profile' }
+    h.route.fullPath = '/settings?tab=account&action=username&source=profile#%41'
+    h.route.hash = '#A'
+    const wrapper = await mountSuspended(SettingsPage, { global: { stubs } })
+    h.router.replace.mockClear()
+    await wrapper.get('[data-testid="handle-username"]').trigger('click')
+    expect(h.router.replace).toHaveBeenCalledExactlyOnceWith({
+      path: '/settings',
+      query: { source: 'profile' },
+      hash: '#A',
+      state: { ylfRawHash: '#%41' },
+    })
+    wrapper.unmount()
   })
 
   it('uses accessible tabs and keeps the selected tab in the URL', async () => {
+    h.route.fullPath = '/settings?tab=security'
     h.route.query = { tab: 'security' }
 
     const wrapper = await mountSuspended(SettingsPage, { global: { stubs } })
@@ -87,7 +113,7 @@ describe('settings profile edit route', () => {
     await nextTick()
 
     await vi.waitFor(() => {
-      expect(h.router.replace).toHaveBeenCalledWith({ query: { tab: 'account' } })
+      expect(h.router.replace).toHaveBeenCalledWith('/settings?tab=account')
     })
   })
 })

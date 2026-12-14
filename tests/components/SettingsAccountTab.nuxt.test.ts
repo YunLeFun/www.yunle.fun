@@ -8,7 +8,7 @@ import { clearStepUpToken, saveStepUpToken } from '../../app/utils/yunle-oidc'
 
 const h = vi.hoisted(() => ({ s: {} as Record<string, any> }))
 
-mockNuxtImport('useTcbAuth', () => () => ({ user: h.s.user, logout: h.s.logout }))
+mockNuxtImport('useTcbAuth', () => () => ({ user: h.s.user, logout: h.s.logout, setUsername: h.s.setUsername }))
 mockNuxtImport('useMembership', () => () => ({
   isActive: ref(false),
   state: ref(null),
@@ -31,8 +31,9 @@ const stubs = {
 describe('settings account deletion state', () => {
   beforeEach(() => {
     clearStepUpToken()
-    h.s.user = ref({ id: 'u1', role: 'USER', createdAt: 1_700_000_000_000 })
+    h.s.user = ref({ id: 'u1', login: 'tmp_ftddhqtxqnsw', role: 'USER', createdAt: 1_700_000_000_000 })
     h.s.logout = vi.fn()
+    h.s.setUsername = vi.fn()
     h.s.refreshMembership = vi.fn()
     h.s.refreshAccountAccess = vi.fn()
     h.s.toastAdd = vi.fn()
@@ -201,6 +202,26 @@ describe('settings account deletion state', () => {
       }),
     )
     expect(h.s.refreshAccountAccess).toHaveBeenCalledWith('u1', true)
+    wrapper.unmount()
+  })
+
+  it('renders the username row above user ID and opens the customization dialog', async () => {
+    const wrapper = await mountSuspended(AccountTab, {
+      attachTo: document.body,
+      global: { stubs },
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('用户名')
+    expect(wrapper.text()).toContain('tmp_ftddhqtxqnsw')
+    expect(wrapper.text()).toContain('用户 ID')
+
+    const editHandleBtn = wrapper.findAll('button').find(button => button.text().includes('修改用户名'))
+    expect(editHandleBtn).toBeTruthy()
+    await editHandleBtn!.trigger('click')
+    await flushPromises()
+
+    expect(document.body.textContent).toContain('公开主页地址')
     wrapper.unmount()
   })
 })

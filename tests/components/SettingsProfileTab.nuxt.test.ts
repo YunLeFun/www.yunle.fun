@@ -12,7 +12,11 @@ mockNuxtImport('useTcbAuth', () => () => ({
   fetchUser: h.s.fetchUser,
   setUsername: h.s.setUsername,
 }))
-mockNuxtImport('useUserProfile', () => () => ({ upsertMyProfile: h.s.upsertMyProfile }))
+mockNuxtImport('useUserProfile', () => () => ({
+  upsertMyProfile: h.s.upsertMyProfile,
+  getProfile: h.s.getProfile,
+  syncRestricted: h.s.syncRestricted,
+}))
 mockNuxtImport('useAvatarUpload', () => () => ({ uploadAvatar: h.s.uploadAvatar }))
 mockNuxtImport('useAppToast', () => () => ({ add: h.s.toastAdd }))
 
@@ -77,6 +81,8 @@ describe('settings profile editing entry', () => {
     h.s.setUsername = vi.fn()
     h.s.uploadAvatar = vi.fn()
     h.s.upsertMyProfile = vi.fn().mockResolvedValue({ userId: 'u1' })
+    h.s.getProfile = vi.fn().mockResolvedValue(null)
+    h.s.syncRestricted = ref(false)
     h.s.toastAdd = vi.fn()
   })
 
@@ -120,6 +126,7 @@ describe('settings profile editing entry', () => {
     await wrapper.get('input[placeholder="请输入用户名"]').setValue('new_github_user')
     const confirmButton = wrapper.findAll('button').find(button => button.text().includes('确认设置'))
     expect(confirmButton).toBeTruthy()
+    await vi.waitFor(() => expect(confirmButton!.attributes('disabled')).toBeUndefined())
     await confirmButton!.trigger('click')
     await flushPromises()
 
@@ -144,6 +151,7 @@ describe('settings profile editing entry', () => {
     expect((input.element as HTMLInputElement).value).toBe('yuier1')
 
     const confirmButton = wrapper.findAll('button').find(button => button.text().includes('确认设置'))
+    await vi.waitFor(() => expect(confirmButton!.attributes('disabled')).toBeUndefined())
     await confirmButton!.trigger('click')
     await flushPromises()
 
@@ -187,6 +195,7 @@ describe('settings profile editing entry', () => {
     await wrapper.get('input[placeholder="请输入用户名"]').setValue('chosen_username')
     const confirmButton = wrapper.findAll('button').find(button => button.text().includes('确认修改'))
     expect(confirmButton).toBeTruthy()
+    await vi.waitFor(() => expect(confirmButton!.attributes('disabled')).toBeUndefined())
     await confirmButton!.trigger('click')
     await flushPromises()
 
@@ -348,5 +357,82 @@ describe('settings profile editing entry', () => {
 
     expect(wrapper.text()).toContain('昵称至少 2 个字符')
     expect(upsertMyProfile).not.toHaveBeenCalled()
+  })
+
+  it('submits the username dialog on form submit and preserves unsaved profile edits', async () => {
+    h.s.user.value = {
+      ...h.s.user.value,
+      login: 'tmp_ftddhqtxqnsw',
+    }
+    const setUsername = vi.fn(async (nextLogin: string) => {
+      h.s.user.value = {
+        ...h.s.user.value,
+        login: nextLogin,
+      }
+    })
+    h.s.setUsername = setUsername
+
+    const wrapper = await mountSuspended(ProfileTab, {
+      props: { startEditing: true },
+      global: { stubs },
+    })
+
+    await wrapper.get('input[placeholder="输入您的昵称"]').setValue('未保存的新昵称')
+    await wrapper.get('textarea').setValue('未保存的简介')
+
+    const openButton = wrapper.findAll('button').find(button => button.text().includes('修改用户名'))
+    await openButton!.trigger('click')
+    await wrapper.get('input[placeholder="请输入用户名"]').setValue('fresh_handle')
+    const confirm = wrapper.findAll('button').find(button => button.text().includes('确认修改'))!
+    await vi.waitFor(() => expect(confirm.attributes('disabled')).toBeUndefined())
+    await wrapper.get('input[placeholder="请输入用户名"]').element.closest('form')!.dispatchEvent(new Event('submit'))
+    await flushPromises()
+
+    expect(setUsername).toHaveBeenCalledWith('fresh_handle')
+    expect(h.s.user.value.login).toBe('fresh_handle')
+    expect((wrapper.get('input[placeholder="输入您的昵称"]').element as HTMLInputElement).value).toBe('未保存的新昵称')
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('未保存的简介')
+  })
+
+  it('shows live availability conflict when another user owns the typed username', async () => {
+    vi.useFakeTimers()
+    try {
+      h.s.user.value = {
+        ...h.s.user.value,
+        login: 'tmp_ftddhqtxqnsw',
+      }
+      const getProfile = h.s.getProfile as ReturnType<typeof vi.fn>
+      getProfile.mockResolvedValue({ userId: 'u-other', login: 'taken_id' })
+
+      const wrapper = await mountSuspended(ProfileTab, { global: { stubs } })
+      const openButton = wrapper.findAll('button').find(button => button.text().includes('修改用户名'))
+      await openButton!.trigger('click')
+
+      await wrapper.get('input[placeholder="请输入用户名"]').setValue('taken_id')
+      await vi.advanceTimersByTimeAsync(350)
+      await flushPromises()
+
+      expect(getProfile).toHaveBeenCalledWith({ login: 'taken_id' }, { bypassCache: true, throwOnError: true })
+      expect(wrapper.text()).toContain('该用户名已被占用，请换一个试试')
+      const submitBtn = wrapper.findAll('button').find(button => button.text().includes('确认修改'))
+      expect(submitBtn?.attributes('disabled')).toBeDefined()
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows restriction notice and disables username customization for restricted test accounts', async () => {
+    h.s.user.value = {
+      ...h.s.user.value,
+      login: 'tmp_ftddhqtxqnsw',
+    }
+    ;(h.s.syncRestricted as { value: boolean }).value = true
+
+    const wrapper = await mountSuspended(ProfileTab, { global: { stubs } })
+
+    expect(wrapper.get('[data-testid="test-account-profile-sync"]').exists()).toBe(true)
+    const openButton = wrapper.findAll('button').find(button => button.text().includes('修改用户名'))
+    expect(openButton?.attributes('disabled')).toBeDefined()
   })
 })

@@ -6,6 +6,7 @@ import {
   ShieldIcon,
   UserIcon,
 } from '@lucide/vue'
+import { stringifyQuery } from 'vue-router'
 import {
   Tabs,
   TabsContent,
@@ -19,6 +20,7 @@ definePageMeta({
 
 const route = useRoute()
 const editProfileRequested = computed(() => route.query.edit === 'profile')
+const usernameActionRequested = computed(() => route.query.action === 'username')
 
 useSeoMeta({
   title: computed(() => editProfileRequested.value ? '编辑资料' : '设置'),
@@ -48,32 +50,40 @@ function isSettingsTab(value: unknown): value is SettingsTab {
   return typeof value === 'string' && tabs.some(tab => tab.value === value)
 }
 
-const initialTab: SettingsTab = editProfileRequested.value
-  ? 'profile'
-  : isSettingsTab(route.query.tab) ? route.query.tab : 'profile'
-const activeTab = shallowRef<SettingsTab>(initialTab)
 const isDesktop = useMediaQuery('(min-width: 768px)')
 
-watch(activeTab, (val) => {
-  router.replace({ query: val === 'profile' ? {} : { tab: val } })
-})
+function selectTab(tab: SettingsTab) {
+  const query = { ...route.query }
+  if (usernameActionRequested.value)
+    delete query.action
+  if (editProfileRequested.value)
+    delete query.edit
+  if (tab === 'profile')
+    delete query.tab
+  else
+    query.tab = tab
+  const search = stringifyQuery(query)
+  const basePath = route.path || '/settings'
+  const rawHash = route.fullPath ? extractRawRouteHash(route) : (route.hash || '')
+  return router.replace(authLocation(basePath + (search ? `?${search}` : '') + rawHash))
+}
 
-// URL ?tab= → activeTab：支持深链与站内链接（如个人资料里跳「安全设置」）切换
-watch(() => route.query.tab, (tab) => {
-  const next = editProfileRequested.value
+// Keep the URL as the single source of truth, including Back and deep links.
+const activeTab = computed<SettingsTab>({
+  get: () => editProfileRequested.value || usernameActionRequested.value
     ? 'profile'
-    : isSettingsTab(tab) ? tab : 'profile'
-  if (next !== activeTab.value)
-    activeTab.value = next
+    : isSettingsTab(route.query.tab) ? route.query.tab : 'profile',
+  set: selectTab,
 })
 
 function clearProfileEditRequest() {
-  if (!editProfileRequested.value)
-    return
+  if (editProfileRequested.value)
+    void selectTab('profile')
+}
 
-  const query = { ...route.query }
-  delete query.edit
-  router.replace({ query })
+function clearUsernameActionRequest() {
+  if (usernameActionRequested.value)
+    void selectTab('profile')
 }
 </script>
 
@@ -116,7 +126,12 @@ function clearProfileEditRequest() {
       </aside>
       <TabsContent value="profile" class="settings-panel">
         <SettingsPageHeader title="个人资料" description="让大家认识独一无二的你。" />
-        <SettingsProfileTab :start-editing="false" @edit-finished="clearProfileEditRequest" />
+        <SettingsProfileTab
+          :start-editing="false"
+          :open-username-modal="usernameActionRequested"
+          @edit-finished="clearProfileEditRequest"
+          @username-modal-handled="clearUsernameActionRequest"
+        />
       </TabsContent>
       <TabsContent value="privacy" class="settings-panel">
         <SettingsPageHeader title="隐私与通知" description="留一点空间，也不错。由你决定分享与接收。" />

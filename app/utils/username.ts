@@ -18,6 +18,43 @@ export function isAuthUsernameCompatible(username: string) {
   return AUTH_USERNAME_COMPATIBILITY_PATTERN.test(username)
 }
 
+export interface UsernameRuleCheck {
+  id: 'length' | 'leading' | 'charset'
+  label: string
+  state: 'idle' | 'pass' | 'fail'
+}
+
+export function getUsernameRuleChecks(username: string): UsernameRuleCheck[] {
+  if (!username) {
+    return [
+      { id: 'length', label: `${USERNAME_MIN_LENGTH}-${USERNAME_MAX_LENGTH} 个字符`, state: 'idle' },
+      { id: 'leading', label: '以小写字母开头', state: 'idle' },
+      { id: 'charset', label: '仅小写字母、数字、_ 或 -', state: 'idle' },
+    ]
+  }
+  const hasValidLength = username.length >= USERNAME_MIN_LENGTH && username.length <= USERNAME_MAX_LENGTH
+  const hasValidLeading = /^[a-z]/.test(username)
+  const hasValidCharset = /^[0-9a-z_-]+$/.test(username) && !isTemporaryUsername(username)
+
+  return [
+    {
+      id: 'length',
+      label: `${USERNAME_MIN_LENGTH}-${USERNAME_MAX_LENGTH} 个字符`,
+      state: hasValidLength ? 'pass' : 'fail',
+    },
+    {
+      id: 'leading',
+      label: '以小写字母开头',
+      state: hasValidLeading ? 'pass' : 'fail',
+    },
+    {
+      id: 'charset',
+      label: '仅小写字母、数字、_ 或 -',
+      state: hasValidCharset ? 'pass' : 'fail',
+    },
+  ]
+}
+
 export function getUsernameValidationError(username: string) {
   if (!username)
     return '请输入用户名'
@@ -47,8 +84,14 @@ function getErrorMessage(error: unknown) {
 /** 把后端原始错误收敛为可直接显示在用户名字段下方的消息。 */
 export function getUsernameUpdateErrorMessage(error: unknown) {
   const message = getErrorMessage(error)
-  if (/^用户名(?:至少|不能超过|必须以)|^只允许小写字母、数字、下划线和连字符$/.test(message))
+  if ([
+    `用户名至少 ${USERNAME_MIN_LENGTH} 个字符`,
+    `用户名不能超过 ${USERNAME_MAX_LENGTH} 个字符`,
+    '用户名必须以字母开头',
+    '只允许小写字母、数字、下划线和连字符',
+  ].includes(message)) {
     return message
+  }
   if (/duplicate|already.*exist|already.*used|exist.*already|已被?占用|已存在/i.test(message))
     return '该用户名已被占用，请换一个试试'
   if (/conflict|concurrent|version|状态已变化|并发/i.test(message))
@@ -57,6 +100,12 @@ export function getUsernameUpdateErrorMessage(error: unknown) {
     return '该用户名使用了系统保留格式，请换一个试试'
   if (/必须匹配|pattern|格式不正确|format|5\s*[-–]\s*20|6\s*[-–]\s*2[05]/i.test(message))
     return USERNAME_RULE_DESCRIPTION
+  if (/测试账号暂不支持/.test(message))
+    return '测试账号暂不支持修改用户名'
+  if (/请先登录/.test(message))
+    return '请先登录'
+  if (/用户名校验暂时不可用/.test(message))
+    return '用户名校验暂时不可用，请稍后重试'
   if (/用户名已设置|不可修改/.test(message))
     return '用户名已设置，不可修改'
   return '用户名设置失败，请稍后重试'

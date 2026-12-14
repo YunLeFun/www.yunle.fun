@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   generateTemporaryUsername,
+  getUsernameRuleChecks,
   getUsernameUpdateErrorMessage,
   getUsernameValidationError,
   isAuthUsernameCompatible,
@@ -37,8 +38,32 @@ describe('username utilities', () => {
       .toBe('用户名状态已变化，请刷新后重试')
     expect(getUsernameUpdateErrorMessage(new Error('用户名至少 6 个字符')))
       .toBe('用户名至少 6 个字符')
+    expect(getUsernameUpdateErrorMessage(new Error('测试账号暂不支持修改用户名')))
+      .toBe('测试账号暂不支持修改用户名')
+    expect(getUsernameUpdateErrorMessage(new Error('请先登录')))
+      .toBe('请先登录')
+    expect(getUsernameUpdateErrorMessage(new Error('用户名校验暂时不可用，请稍后重试')))
+      .toBe('用户名校验暂时不可用，请稍后重试')
     expect(getUsernameUpdateErrorMessage(new Error('internal details')))
       .toBe('用户名设置失败，请稍后重试')
+  })
+
+  it('reports per-rule checklist states across idle, partial, reserved, and valid inputs', () => {
+    expect(getUsernameRuleChecks('').every(rule => rule.state === 'idle')).toBe(true)
+
+    expect(getUsernameRuleChecks('1ab')).toEqual([
+      { id: 'length', label: '6-20 个字符', state: 'fail' },
+      { id: 'leading', label: '以小写字母开头', state: 'fail' },
+      { id: 'charset', label: '仅小写字母、数字、_ 或 -', state: 'pass' },
+    ])
+
+    expect(getUsernameRuleChecks('tmp_123456')).toEqual([
+      { id: 'length', label: '6-20 个字符', state: 'pass' },
+      { id: 'leading', label: '以小写字母开头', state: 'pass' },
+      { id: 'charset', label: '仅小写字母、数字、_ 或 -', state: 'fail' },
+    ])
+
+    expect(getUsernameRuleChecks('yunyou_01').every(rule => rule.state === 'pass')).toBe(true)
   })
 
   it('generates a stable valid temporary username from a numeric uid', () => {
