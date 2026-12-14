@@ -59,8 +59,9 @@ async function prepareAuthArea() {
     const { useAccountAccess } = await import('~/composables/useAccountAccess')
     const { access, refresh } = useAccountAccess()
     await refresh(user.value?.id)
-    if (access.value.restricted && useRoute().path !== '/account-status') {
-      await navigateTo('/account-status')
+    const route = useRoute()
+    if (access.value.restricted && route.path !== '/account-status') {
+      await navigateTo(buildAccountStatusLocation(route.fullPath))
       return
     }
 

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import {
+  ArrowRightIcon,
   CircleCheckIcon,
   HourglassIcon,
   InfoIcon,
+  KeyRoundIcon,
   LoaderCircleIcon,
   LogOutIcon,
   MessageSquareWarningIcon,
@@ -11,6 +13,7 @@ import {
   ShieldBanIcon,
   SnowflakeIcon,
   Undo2Icon,
+  WifiOffIcon,
 } from '@lucide/vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -40,11 +43,51 @@ useSeoMeta({
   description: '查看账号限制、注销恢复期限与申诉方式',
 })
 
+const route = useRoute()
+const returnTarget = computed(() =>
+  getSafeAccountStatusRedirect(Array.isArray(route.query.redirect) ? route.query.redirect[0] : route.query.redirect),
+)
+
 const { access, loading, refresh, recoverAccount } = useAccountAccess()
-const { user, logout } = useTcbAuth()
+const { user, logout, startLogin } = useTcbAuth()
 const toast = useAppToast()
 const recovering = ref(false)
 const showRecoverConfirm = ref(false)
+
+const unavailableView = computed(() => {
+  const reason = access.value.unavailableReason
+  if (reason === 'network' || reason === 'timeout') {
+    return {
+      label: reason === 'timeout' ? '网络请求超时' : '网络连接异常',
+      title: '暂时无法核验账号状态',
+      alertTitle: '当前网络暂时无法连接云乐坊状态服务',
+      alertDescription: '你的账号大概率没有异常，只是当前网络无法完成安全核验。为保护账号与资产，核验恢复前暂不放行。',
+      showProxyTips: true,
+      isSessionExpired: false,
+      diagnosticLabel: reason === 'timeout' ? '网络请求超时' : '无法连接状态服务',
+    }
+  }
+  if (reason === 'session_expired') {
+    return {
+      label: '登录态已失效',
+      title: '登录状态已过期',
+      alertTitle: '当前登录凭证已失效',
+      alertDescription: '这通常是因为会话已过期或在其他设备退出登录，并非账号被封禁。请重新登录后继续使用。',
+      showProxyTips: false,
+      isSessionExpired: true,
+      diagnosticLabel: '',
+    }
+  }
+  return {
+    label: '状态核验异常',
+    title: '暂时无法核验账号状态',
+    alertTitle: '账号状态服务暂不可用',
+    alertDescription: '云乐坊状态服务正在短暂恢复中，并非你的账号存在异常。为保护账号与资产，敏感功能暂时不会放行，请稍后重试。',
+    showProxyTips: false,
+    isSessionExpired: false,
+    diagnosticLabel: '',
+  }
+})
 
 const statusMeta = computed(() => {
   switch (access.value.state) {
@@ -66,12 +109,18 @@ const statusMeta = computed(() => {
         label: '访问受到限制',
         title: '账号已被封禁',
       }
-    case 'unavailable':
+    case 'unavailable': {
+      const reason = access.value.unavailableReason
       return {
-        icon: ShieldAlertIcon,
-        label: '状态核验异常',
-        title: '暂时无法核验账号状态',
+        icon: unavailableView.value.isSessionExpired
+          ? KeyRoundIcon
+          : (reason === 'network' || reason === 'timeout')
+              ? WifiOffIcon
+              : ShieldAlertIcon,
+        label: unavailableView.value.label,
+        title: unavailableView.value.title,
       }
+    }
     default:
       return {
         icon: CircleCheckIcon,
@@ -123,8 +172,61 @@ async function handleRecover() {
   }
 }
 
-onMounted(() => {
-  void refresh(user.value?.id)
+async function handleRecheck(silent = false) {
+  if (loading.value)
+    return
+  await refresh(user.value?.id, true)
+  if (!access.value.restricted) {
+    if (!silent) {
+      toast.add({
+        title: '账号状态已恢复正常',
+        color: 'success',
+        icon: 'i-lucide-circle-check',
+      })
+    }
+    await navigateTo(returnTarget.value, { replace: true })
+    return
+  }
+  if (!silent && access.value.state === 'unavailable') {
+    const reason = access.value.unavailableReason
+    toast.add({
+      title: reason === 'session_expired'
+        ? '登录状态已过期'
+        : (reason === 'network' || reason === 'timeout')
+            ? '仍无法连接状态服务'
+            : '账号状态服务暂不可用',
+      description: reason === 'session_expired'
+        ? '请点击「重新登录」刷新会话。'
+        : (reason === 'network' || reason === 'timeout')
+            ? '请检查当前网络，或将 *.yunle.fun 加入代理/VPN 直连规则后再试。'
+            : '请稍后再试。',
+      color: 'warning',
+    })
+  }
+}
+
+async function handleRelogin() {
+  if (typeof startLogin === 'function') {
+    await startLogin({ redirect: returnTarget.value })
+    return
+  }
+  await logout()
+}
+
+function handleNetworkOnline() {
+  if (access.value.state === 'unavailable' && access.value.unavailableReason !== 'session_expired' && !loading.value)
+    void handleRecheck(true)
+}
+
+onMounted(async () => {
+  window.addEventListener('online', handleNetworkOnline)
+  await refresh(user.value?.id)
+  if (!access.value.restricted)
+    await navigateTo(returnTarget.value, { replace: true })
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('online', handleNetworkOnline)
 })
 </script>
 
@@ -255,11 +357,40 @@ onMounted(() => {
           <template v-else-if="access.state === 'unavailable'">
             <Alert variant="warning" class="rounded-2xl px-4 py-3.5">
               <ShieldAlertIcon aria-hidden="true" />
-              <AlertTitle>账号状态服务暂不可用</AlertTitle>
+              <AlertTitle>{{ unavailableView.alertTitle }}</AlertTitle>
               <AlertDescription class="mt-1 leading-6 text-pretty">
-                为保护账号与资产，敏感功能暂时不会放行。请稍后重试。
+                {{ unavailableView.alertDescription }}
               </AlertDescription>
             </Alert>
+
+            <Card
+              v-if="unavailableView.showProxyTips"
+              size="sm"
+              class="border border-border/70 bg-muted/55 ring-0"
+            >
+              <CardHeader class="gap-1 px-4 pb-2">
+                <CardTitle class="text-sm font-semibold">
+                  排查建议
+                </CardTitle>
+              </CardHeader>
+              <CardContent class="px-4 text-xs leading-5 text-muted-foreground">
+                <ol class="grid list-decimal gap-1.5 pl-4">
+                  <li>
+                    <strong class="font-medium text-foreground">检查代理或 VPN（梯子）</strong>：若开启了代理或全局 VPN，请先尝试关闭，或将 <code class="rounded bg-background px-1 py-0.5 font-mono text-[11px] text-foreground">*.yunle.fun</code>（尤其是 <code class="rounded bg-background px-1 py-0.5 font-mono text-[11px] text-foreground">api.yunle.fun</code>、<code class="rounded bg-background px-1 py-0.5 font-mono text-[11px] text-foreground">auth.yunle.fun</code>）加入直连规则后点击「重新检查」。
+                  </li>
+                  <li>
+                    <strong class="font-medium text-foreground">检查当前网络</strong>：可尝试切换 Wi‑Fi / 移动网络，或确认未被公司/校园防火墙拦截。
+                  </li>
+                </ol>
+                <p v-if="unavailableView.diagnosticLabel" class="mt-2.5 text-[11px] text-muted-foreground/90">
+                  异常类型：{{ unavailableView.diagnosticLabel }}
+                </p>
+              </CardContent>
+            </Card>
+
+            <p v-else-if="!unavailableView.isSessionExpired" class="px-1 text-xs leading-5 text-muted-foreground">
+              若持续无法恢复，也可检查代理 / VPN 是否影响了 *.yunle.fun 的连接，稍后点击「重新检查」。
+            </p>
           </template>
         </CardContent>
 
@@ -293,16 +424,40 @@ onMounted(() => {
           </Button>
 
           <Button
+            v-else-if="access.state === 'unavailable' && unavailableView.isSessionExpired"
+            variant="brand"
+            size="lg"
+            class="min-h-12 w-full"
+            @click="handleRelogin"
+          >
+            <KeyRoundIcon data-icon="inline-start" />
+            重新登录
+          </Button>
+
+          <Button
             v-else-if="access.state === 'unavailable'"
             variant="brand"
             size="lg"
             class="min-h-12 w-full"
             :disabled="loading"
-            @click="refresh(user?.id, true)"
+            @click="handleRecheck(false)"
           >
             <Spinner v-if="loading" />
             <RefreshCwIcon v-else data-icon="inline-start" />
             {{ loading ? '正在检查…' : '重新检查' }}
+          </Button>
+
+          <Button
+            v-else-if="access.state === 'active'"
+            as-child
+            variant="brand"
+            size="lg"
+            class="min-h-12 w-full"
+          >
+            <NuxtLink :to="returnTarget">
+              <ArrowRightIcon data-icon="inline-start" />
+              返回云乐坊
+            </NuxtLink>
           </Button>
 
           <Button

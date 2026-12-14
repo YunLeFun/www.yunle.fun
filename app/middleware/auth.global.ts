@@ -65,9 +65,11 @@ export default defineNuxtRouteMiddleware(async (to) => {
     // 状态页必须绕过短缓存，避免用户刚提交注销后仍被旧 active 状态送回首页。
     await refresh(user.value?.id, to.path === '/account-status')
     if (access.value.restricted && to.path !== '/account-status')
-      return navigateTo('/account-status')
-    if (!access.value.restricted && to.path === '/account-status')
-      return navigateTo('/')
+      return navigateTo(buildAccountStatusLocation(to.fullPath))
+    if (!access.value.restricted && to.path === '/account-status') {
+      const redirect = Array.isArray(to.query.redirect) ? to.query.redirect[0] : to.query.redirect
+      return navigateTo(getSafeAccountStatusRedirect(redirect))
+    }
   }
 
   if (isPublicAuthRoute(to.path))

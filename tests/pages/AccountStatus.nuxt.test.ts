@@ -12,7 +12,11 @@ mockNuxtImport('useAccountAccess', () => () => ({
   refresh: h.s.refresh,
   recoverAccount: h.s.recoverAccount,
 }))
-mockNuxtImport('useTcbAuth', () => () => ({ user: h.s.user, logout: h.s.logout }))
+mockNuxtImport('useTcbAuth', () => () => ({
+  user: h.s.user,
+  logout: h.s.logout,
+  startLogin: h.s.startLogin,
+}))
 mockNuxtImport('navigateTo', () => h.navigateTo)
 
 const stubs = {
@@ -52,6 +56,7 @@ describe('account status page', () => {
     h.s.refresh = vi.fn()
     h.s.recoverAccount = vi.fn(async () => ({ state: 'active', restricted: false }))
     h.s.logout = vi.fn()
+    h.s.startLogin = vi.fn()
     h.navigateTo.mockReset()
   })
 
@@ -129,5 +134,94 @@ describe('account status page', () => {
     expect(wrapper.text()).toContain('账号正在完成注销')
     expect(wrapper.text()).toContain('已超过可恢复截止时间')
     expect(wrapper.text()).not.toContain('恢复账号')
+  })
+
+  it('网络或代理异常时提示排查梯子/VPN 与 *.yunle.fun 直连', async () => {
+    h.s.access = ref({
+      state: 'unavailable',
+      restricted: true,
+      unavailableReason: 'network',
+    })
+
+    const wrapper = await mountSuspended(AccountStatusPage, { global: { stubs } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('暂时无法核验账号状态')
+    expect(wrapper.text()).toContain('当前网络暂时无法连接云乐坊状态服务')
+    expect(wrapper.text()).toContain('检查代理或 VPN（梯子）')
+    expect(wrapper.text()).toContain('*.yunle.fun')
+    expect(wrapper.text()).toContain('api.yunle.fun')
+    expect(wrapper.text()).toContain('异常类型：无法连接状态服务')
+    expect(wrapper.text()).toContain('重新检查')
+  })
+
+  it('超时异常明确提示网络请求超时', async () => {
+    h.s.access = ref({
+      state: 'unavailable',
+      restricted: true,
+      unavailableReason: 'timeout',
+    })
+
+    const wrapper = await mountSuspended(AccountStatusPage, { global: { stubs } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('网络请求超时')
+    expect(wrapper.text()).toContain('异常类型：网络请求超时')
+  })
+
+  it('会话过期展示重新登录按钮并调用 startLogin', async () => {
+    h.s.access = ref({
+      state: 'unavailable',
+      restricted: true,
+      unavailableReason: 'session_expired',
+    })
+
+    const wrapper = await mountSuspended(AccountStatusPage, { global: { stubs } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('登录状态已过期')
+    expect(wrapper.text()).toContain('当前登录凭证已失效')
+    const relogin = wrapper.findAll('button').find(button => button.text().includes('重新登录'))
+    expect(relogin).toBeTruthy()
+    await relogin!.trigger('click')
+    await flushPromises()
+    expect(h.s.startLogin).toHaveBeenCalledWith({ redirect: '/' })
+  })
+
+  it('点击重新检查恢复正常后自动跳转回目标页', async () => {
+    h.s.access = ref({
+      state: 'unavailable',
+      restricted: true,
+      unavailableReason: 'network',
+    })
+    h.s.refresh = vi.fn(async (_uid?: string, force?: boolean) => {
+      if (force)
+        h.s.access.value = { state: 'active', restricted: false }
+      return h.s.access.value
+    })
+
+    const wrapper = await mountSuspended(AccountStatusPage, { global: { stubs } })
+    await flushPromises()
+    expect(h.navigateTo).not.toHaveBeenCalled()
+
+    const recheck = wrapper.findAll('button').find(button => button.text().includes('重新检查'))
+    expect(recheck).toBeTruthy()
+    await recheck!.trigger('click')
+    await flushPromises()
+
+    expect(h.navigateTo).toHaveBeenCalledWith('/', { replace: true })
+  })
+
+  it('账号状态为 active 时仍提供返回云乐坊兜底按钮', async () => {
+    h.s.access = ref({
+      state: 'active',
+      restricted: false,
+    })
+
+    const wrapper = await mountSuspended(AccountStatusPage, { global: { stubs } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('账号状态正常')
+    expect(wrapper.text()).toContain('返回云乐坊')
   })
 })

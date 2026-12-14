@@ -87,3 +87,25 @@ export function getSafeLoginRedirect(value: unknown) {
     return '/'
   }
 }
+
+function isAccountStatusPath(path: string) {
+  return path === '/account-status'
+    || path.startsWith('/account-status/')
+    || path.startsWith('/account-status?')
+    || path.startsWith('/account-status#')
+}
+
+export function buildAccountStatusLocation(currentFullPath?: string) {
+  const safePath = getSafeLoginRedirect(currentFullPath)
+  if (safePath === '/' || isAccountStatusPath(safePath))
+    return '/account-status'
+  return {
+    path: '/account-status',
+    query: { redirect: safePath },
+  }
+}
+
+export function getSafeAccountStatusRedirect(value: unknown) {
+  const safePath = getSafeLoginRedirect(value)
+  return isAccountStatusPath(safePath) ? '/' : safePath
+}

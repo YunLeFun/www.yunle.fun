@@ -386,6 +386,7 @@ export function useYunleAuthClient() {
 
   return {
     getSession,
+    refreshSession: refreshFromServer,
     setSession,
     clearSession,
     startLogin,
