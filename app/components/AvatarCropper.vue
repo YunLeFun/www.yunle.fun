@@ -10,11 +10,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Slider } from '@/components/ui/slider'
+import { exportAvatarCanvasToFile } from '@/utils/avatar'
 
 const props = defineProps<{
   file: File | null
   maxSize?: number // 输出最大尺寸（px），默认 512
-  quality?: number // JPEG 压缩质量 0-1，默认 0.85
+  quality?: number // 压缩质量 0-1，默认 0.85
 }>()
 
 const emit = defineEmits<{
@@ -414,14 +415,10 @@ async function confirm() {
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(image, srcX, srcY, srcSize, srcSize, 0, 0, outputSize, outputSize)
 
-  const blob = await new Promise<Blob | null>(resolve =>
-    offscreen.toBlob(resolve, 'image/jpeg', outputQuality.value),
-  )
-
-  if (!blob)
+  const file = await exportAvatarCanvasToFile(offscreen, outputQuality.value)
+  if (!file)
     return
 
-  const file = new File([blob], `avatar_${Date.now()}.jpg`, { type: 'image/jpeg' })
   emit('confirm', file)
   open.value = false
 }
