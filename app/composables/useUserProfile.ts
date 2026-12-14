@@ -50,9 +50,13 @@ export function useUserProfile() {
           apiOrigin,
           bypassCache: options?.bypassCache,
           useCache: true,
+          fallbackSameOrigin: true,
         })
       }
-      return await $fetch<UserProfile>('/api/profile', { query: params, retry: 0 })
+      return await $fetch<UserProfile>('/api/profile', {
+        query: options?.bypassCache ? { ...params, fresh: '1' } : params,
+        retry: 0,
+      })
     }
     catch (err) {
       const statusCode = (err as { statusCode?: number } | null)?.statusCode

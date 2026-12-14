@@ -106,6 +106,8 @@ export function getUsernameUpdateErrorMessage(error: unknown) {
     return '请先登录'
   if (/用户名校验暂时不可用/.test(message))
     return '用户名校验暂时不可用，请稍后重试'
+  if (/用户名状态暂未同步/.test(message))
+    return '用户名状态暂未同步，请刷新后重试'
   if (/用户名已设置|不可修改/.test(message))
     return '用户名已设置，不可修改'
   return '用户名设置失败，请稍后重试'

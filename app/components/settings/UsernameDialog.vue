@@ -120,7 +120,7 @@ function handleInteractOutside(event: Event) {
 }
 
 async function confirmSetUsername() {
-  if (!open.value || !props.userId || submitting.value || props.disabled || !canSubmit.value)
+  if (!open.value || !props.userId || submitting.value || props.disabled || !canSubmit.value || (props.currentLogin && !isTemporaryUsername(props.currentLogin)))
     return
   usernameInput.value = normalizeUsername(usernameInput.value)
   const uid = props.userId

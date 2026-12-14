@@ -575,8 +575,50 @@ describe('auth session persistence & dual-layer synchronization', () => {
     const fetched = await core.fetchUser()
 
     expect(fetched?.id).toBe('uid-10')
+    expect(fetched?.login).toBeNull()
+    expect(core.profileLoadFailed.value).toBe(true)
     expect(h.upsertMyProfile).not.toHaveBeenCalled()
     expect(core.needsOnboarding.value).toBe(false)
+  })
+
+  it('preserves an already-loaded finalized login and avoids profileLoadFailed when a later fetchUser fails', async () => {
+    h.auth.getSession.mockResolvedValue({
+      data: {
+        session: {
+          access_token: 'access-yun',
+          refresh_token: '',
+          expires_at: 1_800_000_000_000,
+          user: { id: 'uid-yun' },
+        },
+      },
+      error: null,
+    })
+    h.userInfo = { sub: 'uid-yun', name: '云游君', email: null, phone_number: null, picture: null }
+
+    const core = useTcbAuthCore()
+    core.user.value = {
+      id: 'uid-yun',
+      login: 'yunyoujun',
+      email: null,
+      phone: null,
+      nickname: '云游君',
+      avatar: null,
+      description: '',
+      gender: '',
+      role: 'USER',
+      hasPassword: true,
+      providers: [],
+      identities: [],
+      createdAt: '',
+      updatedAt: '',
+    }
+    h.getProfile.mockRejectedValueOnce(new Error('network error'))
+
+    const fetched = await core.fetchUser()
+
+    expect(fetched?.login).toBe('yunyoujun')
+    expect(core.profileLoadFailed.value).toBe(false)
+    expect(h.upsertMyProfile).not.toHaveBeenCalled()
   })
 
   it('consumes and deletes window.__YLF_BOOTSTRAP_PROMISE__ without a duplicate /api/session/bootstrap fetch', async () => {

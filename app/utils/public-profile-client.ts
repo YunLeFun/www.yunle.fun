@@ -21,6 +21,7 @@ export interface PublicProfileDirectOptions {
 export interface CachedPublicProfileOptions extends PublicProfileDirectOptions {
   bypassCache?: boolean
   useCache?: boolean
+  fallbackSameOrigin?: boolean
 }
 
 const LOGIN_PATTERN = /^[a-z][\w-]{2,24}$/i
@@ -113,6 +114,49 @@ function inflightKey(lookup: PublicProfileLookup, apiOrigin: string): string {
   return `${apiOrigin}:id:${lookup.identifier.trim()}`
 }
 
+function parsePublicProfileResponse(
+  query: PublicProfileQuery,
+  response: { status: number, _data?: unknown },
+): UserProfile | null {
+  if (response.status === 404)
+    return null
+  const data = response._data as UserProfile | undefined
+  if (response.status !== 200 || !data || typeof data.userId !== 'string' || !data.userId
+    || (query.userId && data.userId !== query.userId)) {
+    throw new Error('Invalid public profile response')
+  }
+  return data
+}
+
+export async function fetchPublicProfileSameOrigin(
+  lookup: PublicProfileLookup,
+  options?: { bypassCache?: boolean, fetchRaw?: PublicProfileRawFetch },
+): Promise<UserProfile | null> {
+  const rawFetch: PublicProfileRawFetch = options?.fetchRaw
+    ?? ((url, init) => ($fetch.raw as unknown as PublicProfileRawFetch)(url, init))
+  const query: Record<string, string> = 'userId' in lookup
+    ? { userId: lookup.userId }
+    : 'login' in lookup
+      ? { login: lookup.login }
+      : { identifier: lookup.identifier }
+  if (options?.bypassCache)
+    query.fresh = '1'
+
+  const response = await withRequestDeadline(DIRECT_TIMEOUT_MS, signal => rawFetch('/api/profile', {
+    query,
+    redirect: 'error',
+    retry: 0,
+    credentials: 'same-origin',
+    ...(options?.bypassCache ? { cache: 'no-store' } : {}),
+    signal,
+    ignoreResponseError: true,
+  }))
+  return parsePublicProfileResponse(
+    'userId' in lookup ? { userId: lookup.userId } : 'login' in lookup ? { login: lookup.login } : {},
+    response,
+  )
+}
+
 export async function fetchPublicProfileDirect(
   query: PublicProfileQuery,
   options: PublicProfileDirectOptions,
@@ -130,14 +174,7 @@ export async function fetchPublicProfileDirect(
     signal,
     ignoreResponseError: true,
   }))
-  if (response.status === 404)
-    return null
-  const data = response._data as UserProfile | undefined
-  if (response.status !== 200 || !data || typeof data.userId !== 'string' || !data.userId
-    || (query.userId && data.userId !== query.userId)) {
-    throw new Error('Invalid public profile response')
-  }
-  return data
+  return parsePublicProfileResponse(query, response)
 }
 
 export async function resolvePublicProfileDirect(
@@ -178,7 +215,21 @@ export async function getCachedPublicProfileDirect(
   }
 
   const started = writeRevision
-  const promise = resolvePublicProfileDirect(lookup, options)
+  const loadProfile = async () => {
+    try {
+      return await resolvePublicProfileDirect(lookup, options)
+    }
+    catch (err) {
+      if (!options.fallbackSameOrigin)
+        throw err
+      return await fetchPublicProfileSameOrigin(lookup, {
+        bypassCache: options.bypassCache,
+        fetchRaw: options.fetchRaw,
+      })
+    }
+  }
+
+  const promise = loadProfile()
     .then((profile) => {
       // A slower read must never undo a profile write or restore an old login.
       if (useCache && started !== writeRevision) {

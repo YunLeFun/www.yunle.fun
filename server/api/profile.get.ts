@@ -47,6 +47,7 @@ export default defineEventHandler(async (event): Promise<UserProfile> => {
   const identifier = firstQueryString(query.identifier)
   const login = firstQueryString(query.login)
   const userId = firstQueryString(query.userId)
+  const fresh = firstQueryString(query.fresh) === '1'
   const lookup: PublicProfileLookup | null = identifier
     ? { identifier }
     : userId
@@ -69,24 +70,26 @@ export default defineEventHandler(async (event): Promise<UserProfile> => {
 
   const upstreamBase = `${upstreamOrigin}/v1/account/profiles`
   const cacheKey = buildCacheKey(upstreamBase, lookup)
+  const loadProfile = () => resolvePublicProfile(lookup, async (profileQuery) => {
+    const response = await $fetch.raw<UserProfile>(upstreamBase, {
+      query: profileQuery,
+      redirect: 'error',
+      retry: 0,
+      timeout: UPSTREAM_TIMEOUT_MS,
+      ignoreResponseError: true,
+    })
+    if (response.status === 404)
+      return null
+    if (response.status !== 200 || !response._data || typeof response._data.userId !== 'string')
+      throw new Error('Invalid public profile response')
+    return response._data
+  })
 
   let profile: UserProfile | null
   try {
-    profile = await fetchPublicProfileCached(event, cacheKey, () =>
-      resolvePublicProfile(lookup, async (profileQuery) => {
-        const response = await $fetch.raw<UserProfile>(upstreamBase, {
-          query: profileQuery,
-          redirect: 'error',
-          retry: 0,
-          timeout: UPSTREAM_TIMEOUT_MS,
-          ignoreResponseError: true,
-        })
-        if (response.status === 404)
-          return null
-        if (response.status !== 200 || !response._data || typeof response._data.userId !== 'string')
-          throw new Error('Invalid public profile response')
-        return response._data
-      }))
+    profile = fresh
+      ? await loadProfile()
+      : await fetchPublicProfileCached(event, cacheKey, loadProfile)
   }
   catch (error) {
     console.error('[profile-api] public profile request failed')
@@ -104,6 +107,7 @@ export default defineEventHandler(async (event): Promise<UserProfile> => {
     })
   }
 
-  setResponseHeader(event, 'cache-control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=120')
+  if (!fresh)
+    setResponseHeader(event, 'cache-control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=120')
   return profile
 })

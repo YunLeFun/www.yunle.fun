@@ -44,6 +44,8 @@ describe('username utilities', () => {
       .toBe('请先登录')
     expect(getUsernameUpdateErrorMessage(new Error('用户名校验暂时不可用，请稍后重试')))
       .toBe('用户名校验暂时不可用，请稍后重试')
+    expect(getUsernameUpdateErrorMessage(new Error('用户名状态暂未同步，请刷新后重试')))
+      .toBe('用户名状态暂未同步，请刷新后重试')
     expect(getUsernameUpdateErrorMessage(new Error('internal details')))
       .toBe('用户名设置失败，请稍后重试')
   })

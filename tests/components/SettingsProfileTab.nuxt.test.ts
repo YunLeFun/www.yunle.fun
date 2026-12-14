@@ -9,6 +9,8 @@ const h = vi.hoisted(() => ({ s: {} as Record<string, unknown> }))
 
 mockNuxtImport('useTcbAuth', () => () => ({
   user: h.s.user,
+  loading: h.s.loading,
+  profileLoadFailed: h.s.profileLoadFailed,
   fetchUser: h.s.fetchUser,
   setUsername: h.s.setUsername,
 }))
@@ -78,6 +80,8 @@ describe('settings profile editing entry', () => {
       gender: '',
     })
     h.s.fetchUser = vi.fn()
+    h.s.loading = ref(false)
+    h.s.profileLoadFailed = ref(false)
     h.s.setUsername = vi.fn()
     h.s.uploadAvatar = vi.fn()
     h.s.upsertMyProfile = vi.fn().mockResolvedValue({ userId: 'u1' })
@@ -434,5 +438,34 @@ describe('settings profile editing entry', () => {
     expect(wrapper.get('[data-testid="test-account-profile-sync"]').exists()).toBe(true)
     const openButton = wrapper.findAll('button').find(button => button.text().includes('修改用户名'))
     expect(openButton?.attributes('disabled')).toBeDefined()
+  })
+
+  it('shows unavailable state with retry and blocks entering username setup when profileLoadFailed is true', async () => {
+    h.s.user.value = {
+      ...h.s.user.value,
+      login: null,
+    }
+    h.s.profileLoadFailed.value = true
+    const fetchUser = h.s.fetchUser as ReturnType<typeof vi.fn>
+
+    const wrapper = await mountSuspended(ProfileTab, {
+      props: { openUsernameModal: true },
+      global: { stubs },
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('暂时无法获取')
+    expect(wrapper.text()).toContain('暂不可用')
+    expect(wrapper.text()).not.toContain('尚未设置')
+    expect(wrapper.text()).not.toContain('临时')
+    expect(wrapper.text()).not.toContain('设置用户名')
+    expect(wrapper.text()).not.toContain('修改用户名')
+    expect(wrapper.text()).not.toContain('自定义 ID')
+    expect(wrapper.find('input[placeholder="请输入用户名"]').exists()).toBe(false)
+
+    const retryBtn = wrapper.findAll('button').find(button => button.text().includes('重新获取'))
+    expect(retryBtn).toBeTruthy()
+    await retryBtn!.trigger('click')
+    expect(fetchUser).toHaveBeenCalledOnce()
   })
 })

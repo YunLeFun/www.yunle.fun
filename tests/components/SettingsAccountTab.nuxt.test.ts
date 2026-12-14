@@ -8,7 +8,14 @@ import { clearStepUpToken, saveStepUpToken } from '../../app/utils/yunle-oidc'
 
 const h = vi.hoisted(() => ({ s: {} as Record<string, any> }))
 
-mockNuxtImport('useTcbAuth', () => () => ({ user: h.s.user, logout: h.s.logout, setUsername: h.s.setUsername }))
+mockNuxtImport('useTcbAuth', () => () => ({
+  user: h.s.user,
+  loading: h.s.loading,
+  profileLoadFailed: h.s.profileLoadFailed,
+  fetchUser: h.s.fetchUser,
+  logout: h.s.logout,
+  setUsername: h.s.setUsername,
+}))
 mockNuxtImport('useMembership', () => () => ({
   isActive: ref(false),
   state: ref(null),
@@ -32,6 +39,9 @@ describe('settings account deletion state', () => {
   beforeEach(() => {
     clearStepUpToken()
     h.s.user = ref({ id: 'u1', login: 'tmp_ftddhqtxqnsw', role: 'USER', createdAt: 1_700_000_000_000 })
+    h.s.loading = ref(false)
+    h.s.profileLoadFailed = ref(false)
+    h.s.fetchUser = vi.fn()
     h.s.logout = vi.fn()
     h.s.setUsername = vi.fn()
     h.s.refreshMembership = vi.fn()
@@ -222,6 +232,30 @@ describe('settings account deletion state', () => {
     await flushPromises()
 
     expect(document.body.textContent).toContain('公开主页地址')
+    wrapper.unmount()
+  })
+
+  it('shows unavailable state with retry and hides username setup when profileLoadFailed is true', async () => {
+    h.s.user = ref({ id: 'u1', login: null, role: 'USER', createdAt: 1_700_000_000_000 })
+    h.s.profileLoadFailed.value = true
+
+    const wrapper = await mountSuspended(AccountTab, {
+      attachTo: document.body,
+      global: { stubs },
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('暂时无法获取')
+    expect(wrapper.text()).toContain('暂不可用')
+    expect(wrapper.text()).not.toContain('尚未设置')
+    expect(wrapper.text()).not.toContain('临时')
+    expect(wrapper.text()).not.toContain('设置用户名')
+    expect(wrapper.text()).not.toContain('修改用户名')
+
+    const retryBtn = wrapper.findAll('button').find(button => button.text().includes('重新获取'))
+    expect(retryBtn).toBeTruthy()
+    await retryBtn!.trigger('click')
+    expect(h.s.fetchUser).toHaveBeenCalledOnce()
     wrapper.unmount()
   })
 })

@@ -14,6 +14,7 @@ import {
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
+import { isTemporaryUsername } from '~/utils/username'
 import { FinanceHttpError } from '~/utils/yunle-finance-http'
 import { clearStepUpToken, consumeStepUpToken, readStepUpToken } from '~/utils/yunle-oidc'
 
@@ -33,7 +34,10 @@ const EMPTY_DELETION_STATUS: AccountDeletionStatus = {
   canCancel: false,
 }
 
-const { user, logout } = useTcbAuth()
+const tcbAuth = useTcbAuth()
+const { user, logout, fetchUser } = tcbAuth
+const profileLoadFailed = computed(() => Boolean(tcbAuth.profileLoadFailed?.value))
+const authLoading = computed(() => Boolean(tcbAuth.loading?.value))
 const { isActive: isMember, state: membershipState, refresh: refreshMembership } = useMembership()
 const profileApi = useUserProfile()
 const syncRestricted = computed(() => Boolean(profileApi?.syncRestricted?.value))
@@ -45,6 +49,17 @@ const router = useRouter()
 const toast = useAppToast()
 
 const showUsernameModal = ref(false)
+
+function openUsernameModal() {
+  if (syncRestricted.value || profileLoadFailed.value || (user.value?.login && !isTemporaryUsername(user.value.login)))
+    return
+  showUsernameModal.value = true
+}
+
+watch(profileLoadFailed, (failed) => {
+  if (failed)
+    showUsernameModal.value = false
+})
 
 const showLogoutConfirm = ref(false)
 const showDeleteConfirm = ref(false)
@@ -335,7 +350,10 @@ async function handleLogout() {
             align="end"
             :show-copy="true"
             :disabled="syncRestricted"
-            @customize="showUsernameModal = true"
+            :unavailable="profileLoadFailed"
+            :retrying="authLoading"
+            @customize="openUsernameModal"
+            @retry="() => fetchUser?.()"
           />
         </div>
 
@@ -598,7 +616,7 @@ async function handleLogout() {
       v-model:open="showUsernameModal"
       :current-login="user?.login"
       :user-id="user?.id"
-      :disabled="syncRestricted"
+      :disabled="syncRestricted || profileLoadFailed"
     />
   </div>
 </template>

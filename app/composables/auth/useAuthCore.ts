@@ -59,12 +59,14 @@ export function useTcbAuthCore() {
   const authEpoch = useState<number>('auth_epoch', () => 0)
   // 新手机号用户首次登录时置位，由全局 OnboardingModal 接住弹一次引导（localStorage 按 uid 防重）
   const needsOnboarding = useState<boolean>('needs_onboarding', () => false)
+  const profileLoadFailed = useState<boolean>('auth_profile_load_failed', () => false)
 
   const clearAuth = () => {
     authEpoch.value += 1
     useState('header_auth_area_ready', () => false).value = false
     user.value = null
     needsOnboarding.value = false
+    profileLoadFailed.value = false
     error.value = null
     clearAccountAccess()
     clearWalletCache()
@@ -124,10 +126,13 @@ export function useTcbAuthCore() {
       const oidcPhone = info.phone_number || null
       const infoName = info.name?.trim() || ''
 
+      const previousLogin = user.value?.id === info.sub ? (user.value.login?.trim() || null) : null
+      const preservedFinalizedLogin = previousLogin && !isTemporaryUsername(previousLogin) ? previousLogin : null
+
       // Seed provisional identity so useUserProfile sees user.value.id during upsertMyProfile.
       user.value = {
         id: info.sub,
-        login: null,
+        login: preservedFinalizedLogin,
         email: oidcEmail,
         phone: oidcPhone,
         nickname: (!looksLikePhone(infoName) ? infoName : '') || undefined,
@@ -151,7 +156,11 @@ export function useTcbAuthCore() {
         return user.value
 
       const existingProfile = profileLookup.profile
-      const resolvedLogin = existingProfile?.login?.trim() || generateTemporaryUsername(info.sub)
+      const unresolvedLogin = profileLookup.failed && !preservedFinalizedLogin
+      profileLoadFailed.value = unresolvedLogin
+      const resolvedLogin = profileLookup.failed
+        ? preservedFinalizedLogin
+        : (existingProfile?.login?.trim() || generateTemporaryUsername(info.sub))
       const hasProfileNickname = Boolean(existingProfile?.nickname?.trim())
       const resolvedNickname = existingProfile?.nickname?.trim()
         || (!looksLikePhone(infoName) ? infoName : '')
@@ -298,6 +307,8 @@ export function useTcbAuthCore() {
     const uid = user.value?.id
     if (!uid)
       throw new Error('请先登录')
+    if (profileLoadFailed.value)
+      throw new Error('用户名状态暂未同步，请刷新后重试')
     const startEpoch = authEpoch.value
     try {
       loading.value = true
@@ -340,6 +351,7 @@ export function useTcbAuthCore() {
         seedPublicProfileCache(result)
 
       user.value = { ...user.value, login: normalizedUsername }
+      profileLoadFailed.value = false
       toast.add({
         title: currentLogin ? '修改成功' : '设置成功',
         description: `您的用户名已设置为 @${normalizedUsername}`,
@@ -369,6 +381,7 @@ export function useTcbAuthCore() {
     authReady,
     authStatus,
     needsOnboarding,
+    profileLoadFailed,
     startLogin: auth.startLogin,
     completeCallback: auth.completeCallback,
     clearAuth,

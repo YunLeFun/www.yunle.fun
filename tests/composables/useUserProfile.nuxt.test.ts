@@ -188,12 +188,68 @@ describe('useUserProfile direct fetch, client cache, and write-through', () => {
     h.rawFetch
       .mockResolvedValueOnce({ ok: true, status: 404 })
       .mockRejectedValueOnce(new Error('network error'))
+      .mockRejectedValueOnce(new Error('fallback error'))
       .mockResolvedValueOnce({ ok: true, status: 200, _data: makeProfile() })
 
     await expect(profileFlow.getProfile({ userId: 'u-1' })).resolves.toBeNull()
     await expect(profileFlow.getProfile({ userId: 'u-1' })).resolves.toBeNull()
     await expect(profileFlow.getProfile({ userId: 'u-1' })).resolves.toEqual(makeProfile())
-    expect(h.rawFetch).toHaveBeenCalledTimes(3)
+    expect(h.rawFetch).toHaveBeenCalledTimes(4)
+    harness.unmount()
+  })
+
+  it('falls back to same-origin /api/profile when direct api.yunle.fun fetch fails and caches the result', async () => {
+    const harness = await mountSuspended(Harness)
+    const alice = makeProfile()
+    h.rawFetch
+      .mockRejectedValueOnce(new Error('direct timeout'))
+      .mockResolvedValueOnce({ ok: true, status: 200, _data: alice })
+
+    await expect(profileFlow.getProfile({ userId: 'u-1' })).resolves.toEqual(alice)
+    expect(h.rawFetch).toHaveBeenNthCalledWith(1, 'https://api.yunle.fun/v1/account/profiles', expect.objectContaining({
+      query: { userId: 'u-1' },
+    }))
+    expect(h.rawFetch).toHaveBeenNthCalledWith(2, '/api/profile', {
+      query: { userId: 'u-1' },
+      redirect: 'error',
+      retry: 0,
+      credentials: 'same-origin',
+      signal: expect.any(AbortSignal),
+      ignoreResponseError: true,
+    })
+
+    // Seeded into memory cache after fallback
+    await expect(profileFlow.getProfile({ login: 'alice' })).resolves.toEqual(alice)
+    expect(h.rawFetch).toHaveBeenCalledTimes(2)
+    harness.unmount()
+  })
+
+  it('passes fresh=1 and cache=no-store to /api/profile fallback when bypassCache is true', async () => {
+    const harness = await mountSuspended(Harness)
+    const alice = makeProfile()
+    h.rawFetch
+      .mockRejectedValueOnce(new Error('direct failed'))
+      .mockResolvedValueOnce({ ok: true, status: 200, _data: alice })
+
+    await expect(profileFlow.getProfile({ login: 'alice' }, { bypassCache: true, throwOnError: true })).resolves.toEqual(alice)
+    expect(h.rawFetch).toHaveBeenNthCalledWith(2, '/api/profile', {
+      query: { login: 'alice', fresh: '1' },
+      redirect: 'error',
+      retry: 0,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal: expect.any(AbortSignal),
+      ignoreResponseError: true,
+    })
+    harness.unmount()
+  })
+
+  it('does not fall back to /api/profile when direct api.yunle.fun definitively returns 404', async () => {
+    const harness = await mountSuspended(Harness)
+    h.rawFetch.mockResolvedValueOnce({ ok: false, status: 404 })
+
+    await expect(profileFlow.getProfile({ login: 'missing_user' })).resolves.toBeNull()
+    expect(h.rawFetch).toHaveBeenCalledTimes(1)
     harness.unmount()
   })
 })

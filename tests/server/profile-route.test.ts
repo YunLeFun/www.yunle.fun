@@ -190,4 +190,18 @@ describe('get /api/profile', () => {
     })
     expect(h.upstreamFetch.raw).not.toHaveBeenCalled()
   })
+
+  it('bypasses SWR cache and preserves no-store when fresh=1 is requested', async () => {
+    const updated = { ...profile, login: 'alice', nickname: 'Fresh Alice' }
+    h.upstreamFetch.raw
+      .mockResolvedValueOnce({ status: 200, _data: profile })
+      .mockResolvedValueOnce({ status: 200, _data: updated })
+
+    await expect(profileHandler({ query: { login: 'alice' } } as never)).resolves.toEqual(profile)
+    expect(h.upstreamFetch.raw).toHaveBeenCalledTimes(1)
+
+    await expect(profileHandler({ query: { login: 'alice', fresh: '1' } } as never)).resolves.toEqual(updated)
+    expect(h.upstreamFetch.raw).toHaveBeenCalledTimes(2)
+    expect(h.setResponseHeader).toHaveBeenLastCalledWith(expect.anything(), 'cache-control', 'no-store')
+  })
 })

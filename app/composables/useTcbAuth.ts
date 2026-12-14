@@ -25,6 +25,7 @@ export function useTcbAuth() {
     isAuthenticated: core.isAuthenticated,
     // 新用户首次引导（OnboardingModal 消费）
     needsOnboarding: core.needsOnboarding,
+    profileLoadFailed: readonly(core.profileLoadFailed),
 
     // YunLeFun ID OIDC
     startLogin: core.startLogin,

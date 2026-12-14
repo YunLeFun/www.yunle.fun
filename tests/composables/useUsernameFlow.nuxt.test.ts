@@ -230,4 +230,27 @@ describe('custom username flow in useAuthCore', () => {
     await expect(core.setUsername('another_name')).rejects.toThrow('用户名已设置，不可修改')
     expect(h.rawFetch).not.toHaveBeenCalled()
   })
+
+  it('refuses setUsername when profile state failed to load', async () => {
+    const core = useTcbAuthCore()
+    core.user.value = {
+      id: 'u1',
+      login: null,
+      email: null,
+      phone: null,
+      nickname: 'User',
+      avatar: null,
+      description: '',
+      role: 'USER',
+      hasPassword: true,
+      providers: [],
+      identities: [],
+      createdAt: '',
+      updatedAt: '',
+    }
+    core.profileLoadFailed.value = true
+
+    await expect(core.setUsername('yunyoujun')).rejects.toThrow('用户名状态暂未同步，请刷新后重试')
+    expect(h.rawFetch).not.toHaveBeenCalled()
+  })
 })

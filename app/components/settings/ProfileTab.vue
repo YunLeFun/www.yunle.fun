@@ -49,7 +49,10 @@ const emit = defineEmits<{
   usernameModalHandled: []
 }>()
 
-const { user, fetchUser } = useTcbAuth()
+const tcbAuth = useTcbAuth()
+const { user, fetchUser } = tcbAuth
+const profileLoadFailed = computed(() => Boolean(tcbAuth.profileLoadFailed?.value))
+const authLoading = computed(() => Boolean(tcbAuth.loading?.value))
 const profileApi = useUserProfile()
 const upsertMyProfile = profileApi.upsertMyProfile
 const syncRestricted = computed(() => Boolean(profileApi.syncRestricted?.value))
@@ -200,12 +203,21 @@ const showUsernameModal = ref(false)
 const hasUsername = computed(() => !!user.value?.login)
 const publicProfilePath = computed(() => getPublicProfilePath(user.value, null))
 const hasTemporaryUsername = computed(() => isTemporaryUsername(user.value?.login))
-const canChangeUsername = computed(() => !hasUsername.value || hasTemporaryUsername.value)
+const canChangeUsername = computed(() => !profileLoadFailed.value && (!hasUsername.value || hasTemporaryUsername.value))
 
 function openUsernameModal() {
-  if (syncRestricted.value)
+  if (syncRestricted.value || profileLoadFailed.value || !canChangeUsername.value)
     return
   showUsernameModal.value = true
+}
+
+watch(profileLoadFailed, (failed) => {
+  if (failed)
+    showUsernameModal.value = false
+})
+
+function retryProfileLoad() {
+  return fetchUser?.()
 }
 
 watch(() => props.openUsernameModal, (requested) => {
@@ -494,13 +506,16 @@ async function save() {
                 用户名
               </FieldLabel>
               <FieldDescription>
-                {{ hasTemporaryUsername ? '当前为系统生成，可自行修改一次' : '用于个人主页地址，确认后不可修改' }}
+                {{ profileLoadFailed ? '当前未能读取用户名状态，请重新获取后再确认，暂不可修改' : hasTemporaryUsername ? '当前为系统生成，可自行修改一次' : '用于个人主页地址，确认后不可修改' }}
               </FieldDescription>
               <SettingsUsernameIdentityRow
                 :login="user?.login"
                 variant="card"
                 :disabled="syncRestricted"
+                :unavailable="profileLoadFailed"
+                :retrying="authLoading"
                 @customize="openUsernameModal"
+                @retry="retryProfileLoad"
               />
             </Field>
 
@@ -627,7 +642,10 @@ async function save() {
                 variant="inline"
                 :show-copy="true"
                 :disabled="syncRestricted"
+                :unavailable="profileLoadFailed"
+                :retrying="authLoading"
                 @customize="openUsernameModal"
+                @retry="retryProfileLoad"
               />
             </dd>
           </div>
@@ -641,7 +659,7 @@ async function save() {
       v-model:open="showUsernameModal"
       :current-login="user?.login"
       :user-id="user?.id"
-      :disabled="syncRestricted"
+      :disabled="syncRestricted || profileLoadFailed"
     />
 
     <!-- 头像裁剪弹窗 -->
