@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { saierManifestUrl } from '../app/utils/saier-release'
 
 const config = JSON.parse(readFileSync(new URL('../edgeone.json', import.meta.url), 'utf8'))
 const packageManifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
@@ -30,6 +31,17 @@ describe('edgeOne production configuration', () => {
     expect(headers['Content-Security-Policy']).not.toContain('tcloudbasegateway.com')
     expect(headers['Content-Security-Policy']).not.toContain('fonts.loli.net')
     expect(headers['Content-Security-Policy']).not.toContain('gstatic.loli.net')
+  })
+
+  it('allows only the Saier stable manifest on the download host', () => {
+    for (const rule of config.headers) {
+      const policy = rule.headers.find(header => header.key === 'Content-Security-Policy')?.value
+      if (!policy)
+        continue
+      const connections = policy.split(';').find(part => part.trim().startsWith('connect-src '))
+      const downloads = connections?.split(/\s+/).filter(url => url.includes('dl.yunle.fun'))
+      expect(downloads).toEqual(rule.source === '/*' ? [saierManifestUrl] : [])
+    }
   })
 
   it('prevents claim links from leaking referrer context', () => {
