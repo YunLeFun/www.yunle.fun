@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { parseAuthEntry, withAuthRedirect } from '../../app/utils/auth-entry'
+import { parseAuthEntry } from '../../app/utils/auth-entry'
+import { authLink, getSafeAccountStatusRedirect, resolvePostAuthDestination } from '../../app/utils/authRoutes'
 
 describe('login entry context', () => {
   it('treats a missing or unsafe redirect as a direct visit', () => {
@@ -17,8 +18,22 @@ describe('login entry context', () => {
     expect(parseAuthEntry('/somewhere-new')).toMatchObject({ kind: 'page', label: null })
   })
 
-  it('carries the entry between login and signup', () => {
-    expect(withAuthRedirect('/signup', parseAuthEntry(undefined))).toEqual({ path: '/signup' })
-    expect(withAuthRedirect('/login', parseAuthEntry('/wallet'))).toEqual({ path: '/login', query: { redirect: '/wallet' } })
+  it.each([
+    [undefined, '#section', '/signup#section'],
+    ['/#section%20two', '', '/signup#section%20two'],
+    ['/account-status?redirect=%2F%23section', '', '/signup#section'],
+    ['/account-status?redirect=%2Fclaim%23tok', '#override', '/signup?redirect=%2Fclaim#override'],
+    ['/claim?source=mail#token=secret', '', '/signup?redirect=%2Fclaim%3Fsource%3Dmail#token=secret'],
+    [['/claim#old', '/other'], '#new', '/signup?redirect=%2Fclaim#new'],
+    ['/account-status?redirect=%2Faccount-status%3Fredirect%3D%252Fclaim', '', '/signup'],
+    ['//evil.example', '', '/signup'],
+  ] as const)('preserves the outer fragment separately from %j', (redirect, hash, expected) => {
+    expect(authLink('/signup', resolvePostAuthDestination(redirect, hash))).toBe(expected)
+  })
+
+  it('rejects loops and normalized external targets', () => {
+    for (const path of ['/LOGIN/', '/signup', '/Auth/Callback', '/a/..//evil.example', '/account-status?redirect=/wallet', 'https://evil.example'])
+      expect(getSafeAccountStatusRedirect(path)).toBe('/')
+    expect(getSafeAccountStatusRedirect('/wallet?asset=coin')).toBe('/wallet?asset=coin')
   })
 })

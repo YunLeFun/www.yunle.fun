@@ -1,8 +1,5 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button'
-import { withAuthRedirect } from '~/utils/auth-entry'
-import { navigateAfterAuth } from '~/utils/authNavigation'
-import { getSafeLoginRedirect } from '~/utils/authRoutes'
 
 definePageMeta({
   layout: 'auth',
@@ -13,13 +10,7 @@ useSeoMeta({
   description: '登录或创建您的云乐坊账号',
 })
 
-const { startLogin, loading } = useTcbAuth()
-const user = useState<{ id?: string } | null>('auth_user', () => null)
-const router = useRouter()
-const toast = useAppToast()
-const { entry } = useAuthEntry()
-const redirectTarget = computed(() => getSafeLoginRedirect(router.currentRoute.value.query.redirect))
-const signupLink = computed(() => withAuthRedirect('/signup', entry.value))
+const { entry, alternateLink, loading, redirecting, start } = useAuthPage('login')
 
 const heading = computed(() => {
   if (entry.value.kind === 'device')
@@ -27,31 +18,6 @@ const heading = computed(() => {
   return { prefix: '登录', highlight: '云乐坊', subtitle: '统一使用 YunLeFun ID 登录，支持账号密码与通行密钥快捷登录，也可切换验证码登录' }
 })
 const submitLabel = computed(() => entry.value.kind === 'direct' ? '前往 YunLeFun ID 登录' : '前往 YunLeFun ID 登录并继续')
-
-const redirecting = shallowRef(false)
-
-onMounted(() => {
-  if (user.value?.id) {
-    void navigateAfterAuth(router, toast, redirectTarget.value, 'replace')
-  }
-})
-
-async function handleStartLogin() {
-  if (redirecting.value || loading.value)
-    return
-  redirecting.value = true
-  try {
-    await startLogin({ redirect: redirectTarget.value })
-  }
-  catch (err: unknown) {
-    redirecting.value = false
-    toast.add({
-      title: '无法跳转登录页',
-      description: err instanceof Error ? err.message : '请稍后重试',
-      color: 'error',
-    })
-  }
-}
 </script>
 
 <template>
@@ -73,7 +39,7 @@ async function handleStartLogin() {
         size="lg"
         class="min-h-11 w-full"
         :disabled="redirecting || loading"
-        @click="handleStartLogin"
+        @click="start"
       >
         <Icon name="i-lucide-shield-check" class="size-4" aria-hidden="true" />
         {{ redirecting ? '正在前往 YunLeFun ID...' : submitLabel }}
@@ -86,7 +52,7 @@ async function handleStartLogin() {
 
     <div class="flex items-center justify-between border-t border-border/60 pt-4 text-sm text-muted">
       <span>还没有账号？</span>
-      <NuxtLink :to="signupLink" class="font-medium text-primary hover:underline">
+      <NuxtLink :to="alternateLink" class="font-medium text-primary hover:underline">
         创建 YunLeFun ID
       </NuxtLink>
     </div>

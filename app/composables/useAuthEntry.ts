@@ -5,14 +5,15 @@ import { parseAuthEntry } from '~/utils/auth-entry'
  * 供标题和来源横幅使用。
  */
 export function useAuthEntry() {
-  const route = useRoute()
+  const router = useRouter()
   const nuxtApp = useNuxtApp()
   // 预渲染的 /login HTML 在所有查询参数下共用，接管后再显示实际来路。
   const canReadQuery = shallowRef(import.meta.client && (!nuxtApp.isHydrating || nuxtApp.payload.serverRendered !== true))
   onMounted(() => {
     canReadQuery.value = true
   })
-  const entry = computed(() => parseAuthEntry(canReadQuery.value ? route.query.redirect : undefined))
+  const destination = computed(() => canReadQuery.value ? authReturnTarget(router.currentRoute.value) : '/')
+  const entry = computed(() => parseAuthEntry(destination.value))
 
   const destinationName = computed(() => {
     const value = entry.value
@@ -23,5 +24,5 @@ export function useAuthEntry() {
     return null
   })
 
-  return { entry, destinationName }
+  return { entry, destinationName, destination }
 }

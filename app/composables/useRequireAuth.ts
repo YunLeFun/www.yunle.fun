@@ -23,6 +23,6 @@ export function useRequireAuth(redirect?: string) {
     checkAuthStatus()
   watchEffect(() => {
     if (authReady.value && !isAuthenticated.value)
-      router.push(`/login?redirect=${encodeURIComponent(redirect ?? route.fullPath)}`)
+      router.push(authLink('/login', redirect ?? authReturnTarget(route)))
   })
 }

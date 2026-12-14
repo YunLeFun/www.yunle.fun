@@ -1,5 +1,5 @@
 import type { StepUpAction } from '~/utils/yunle-oidc'
-import { getSafeLoginRedirect } from '~/utils/authRoutes'
+import { getSafeLoginRedirect, normalizeRoutePath } from '~/utils/authRoutes'
 import {
   buildOidcAuthorizeUrl,
   buildOidcLogoutUrl,
@@ -16,6 +16,7 @@ import {
   saveOidcFlowState,
   saveStepUpToken,
 } from '~/utils/yunle-oidc'
+import { withRequestDeadline } from '../../shared/utils/http'
 
 export interface YunleMemorySession {
   accessToken: string
@@ -44,14 +45,8 @@ const UNAUTHENTICATED_RESULT: YunleSessionEnvelope = {
   error: { code: 'unauthenticated', message: 'credentials not found' },
 }
 
-function normalizeRoutePath(pathname: string): string {
-  if (pathname === '/')
-    return '/'
-  return pathname.replace(/\/+$/, '') || '/'
-}
-
 function readAutoLoginFlag(): string | null {
-  if (import.meta.server || typeof sessionStorage === 'undefined')
+  if (import.meta.server)
     return null
   try {
     return sessionStorage.getItem(AUTO_LOGIN_ATTEMPT_KEY)
@@ -62,7 +57,7 @@ function readAutoLoginFlag(): string | null {
 }
 
 function writeAutoLoginFlag(value: 'attempted' | 'logged_out'): void {
-  if (import.meta.server || typeof sessionStorage === 'undefined')
+  if (import.meta.server)
     return
   try {
     sessionStorage.setItem(AUTO_LOGIN_ATTEMPT_KEY, value)
@@ -73,7 +68,7 @@ function writeAutoLoginFlag(value: 'attempted' | 'logged_out'): void {
 }
 
 function clearAutoLoginFlag(): void {
-  if (import.meta.server || typeof sessionStorage === 'undefined')
+  if (import.meta.server)
     return
   try {
     sessionStorage.removeItem(AUTO_LOGIN_ATTEMPT_KEY)
@@ -85,6 +80,7 @@ function clearAutoLoginFlag(): void {
 
 export function useYunleAuthClient() {
   const nuxtApp = useNuxtApp()
+  const epoch = useState('auth_epoch', () => 0)
   const config = useRuntimeConfig()
   const authOrigin = String(config.public.authOrigin || 'https://auth.yunle.fun').replace(/\/+$/, '')
   const clientId = String(config.public.authClientId || 'www-web')
@@ -118,23 +114,31 @@ export function useYunleAuthClient() {
     clearStepUpToken()
   }
 
-  async function refreshFromServer(): Promise<YunleMemorySession | null> {
+  async function refreshFromServer(expectedUserId?: string): Promise<YunleMemorySession | null> {
     if (import.meta.server)
       return null
     const existingInflight = nuxtApp._yunleOidcRefreshInflight as Promise<YunleMemorySession | null> | undefined
     if (existingInflight)
       return existingInflight
 
+    const previous = getStored()
     const startEpoch = (nuxtApp._serverSessionEpoch as number | undefined) ?? 0
     const run = (async () => {
       try {
-        const res = await $fetch<{ accessToken?: string, expiresAt?: number }>('/api/session/bootstrap', {
-          method: 'POST',
-          timeout: 8_000,
-          retry: 0,
-        })
-        if (((nuxtApp._serverSessionEpoch as number | undefined) ?? 0) !== startEpoch)
+        const res = await withRequestDeadline(8_000, signal =>
+          $fetch<{ accessToken?: string, expiresAt?: number, user?: { uid?: string } }>('/api/session/bootstrap', {
+            method: 'POST',
+            redirect: 'error',
+            signal,
+            retry: 0,
+          }))
+        if (getStored() !== previous || ((nuxtApp._serverSessionEpoch as number | undefined) ?? 0) !== startEpoch)
           return null
+        const owner = expectedUserId || previous?.userId
+        if (owner && owner !== res?.user?.uid) {
+          clearSession()
+          return null
+        }
         if (!res?.accessToken) {
           clearSession()
           return null
@@ -144,6 +148,7 @@ export function useYunleAuthClient() {
           accessToken: res.accessToken,
           refreshToken: '',
           expiresAt: res.expiresAt,
+          userId: res.user?.uid,
         })
         nuxtApp._serverSessionLastSealedAccessToken = res.accessToken
         return getStored()
@@ -169,9 +174,9 @@ export function useYunleAuthClient() {
 
     if (Date.now() >= current.expiresAt - REFRESH_LEEWAY_MS) {
       const refreshed = await refreshFromServer()
-      if (refreshed?.accessToken)
+      if (refreshed?.accessToken && refreshed === getStored())
         current = refreshed
-      else if (!getStored() || Date.now() >= current.expiresAt)
+      else if (current !== getStored() || Date.now() >= current.expiresAt)
         return UNAUTHENTICATED_RESULT
     }
 
@@ -196,12 +201,15 @@ export function useYunleAuthClient() {
       clearAutoLoginFlag()
 
     const safeRedirect = getSafeLoginRedirect(options.redirect)
+    const started = epoch.value
     const verifier = generatePkceVerifier()
     const codeChallenge = await derivePkceChallenge(verifier)
     const state = generateOidcState()
     const redirectUri = `${window.location.origin}/auth/callback`
 
-    saveOidcFlowState({
+    if (epoch.value !== started)
+      return
+    const stored = saveOidcFlowState({
       state,
       verifier,
       redirect: safeRedirect,
@@ -210,6 +218,8 @@ export function useYunleAuthClient() {
       ...(options.screenHint ? { screenHint: options.screenHint } : {}),
     })
 
+    if (!stored)
+      throw new Error('请允许浏览器使用会话存储后重试')
     const url = buildOidcAuthorizeUrl({
       authOrigin,
       clientId,
@@ -235,12 +245,15 @@ export function useYunleAuthClient() {
       return
     const action = options.action ?? 'request_deletion'
     const safeRedirect = getSafeLoginRedirect(options.redirect)
+    const started = epoch.value
     const verifier = generatePkceVerifier()
     const codeChallenge = await derivePkceChallenge(verifier)
     const state = generateOidcState()
     const redirectUri = `${window.location.origin}/auth/callback`
 
-    saveOidcFlowState({
+    if (epoch.value !== started)
+      return
+    const stored = saveOidcFlowState({
       state,
       verifier,
       redirect: safeRedirect,
@@ -250,6 +263,8 @@ export function useYunleAuthClient() {
       ...(options.expectedUid ? { expectedUid: options.expectedUid } : {}),
     })
 
+    if (!stored)
+      throw new Error('请允许浏览器使用会话存储后重试')
     const url = buildOidcAuthorizeUrl({
       authOrigin,
       clientId,
@@ -282,13 +297,6 @@ export function useYunleAuthClient() {
     return true
   }
 
-  function consumeSilentError(state: string): string | null {
-    const flow = consumeOidcFlowState(state)
-    if (!flow?.silent)
-      return null
-    return getSafeLoginRedirect(flow.redirect)
-  }
-
   function consumeErrorFlow(state: string): { redirect: string, silent: boolean, screenHint?: 'login' | 'signup' } | null {
     const flow = consumeOidcFlowState(state)
     if (!flow)
@@ -311,17 +319,29 @@ export function useYunleAuthClient() {
     }
   }
 
-  async function completeCallback(params: { code: string, state: string }): Promise<{
+  async function completeCallback(params: {
+    code: string
+    state: string
+    signal?: AbortSignal
+    onRedirect?: (redirect: string, screenHint?: 'login' | 'signup') => void
+  }): Promise<{
     redirect: string
     silent?: boolean
     purpose?: 'login' | 'step_up'
     stepUpAction?: StepUpAction
   }> {
+    const started = epoch.value
+    const assertCurrent = () => {
+      if (params.signal?.aborted || epoch.value !== started)
+        throw new Error('授权状态已过期或无效，请重新发起登录')
+    }
     const flow = consumeOidcFlowState(params.state)
     if (!flow)
       throw new Error('授权状态已过期或无效，请重新发起登录')
 
     const redirectUri = `${window.location.origin}/auth/callback`
+    const safeRedirect = getSafeLoginRedirect(flow.redirect)
+    params.onRedirect?.(safeRedirect, flow.screenHint)
     const tokens = await exchangeOidcCode({
       authOrigin,
       clientId,
@@ -330,7 +350,7 @@ export function useYunleAuthClient() {
       code: params.code,
       codeVerifier: flow.verifier,
     })
-    const safeRedirect = getSafeLoginRedirect(flow.redirect)
+    assertCurrent()
     const expiresAt = typeof tokens.expires_in === 'number'
       ? Date.now() + tokens.expires_in * 1000
       : (decodeJwtExpMs(tokens.access_token) ?? Date.now() + 3600_000)
@@ -348,6 +368,7 @@ export function useYunleAuthClient() {
       if (flow.expectedUid && actualUid !== flow.expectedUid)
         throw new Error('重新验证的账号与当前登录账号不一致，请使用当前账号重试')
 
+      assertCurrent()
       saveStepUpToken({
         action,
         uid: actualUid,
@@ -363,7 +384,7 @@ export function useYunleAuthClient() {
     }
 
     clearAutoLoginFlag()
-
+    clearSession()
     setSession({
       accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token || '',
@@ -392,7 +413,6 @@ export function useYunleAuthClient() {
     startLogin,
     startStepUp,
     trySilentLogin,
-    consumeSilentError,
     consumeErrorFlow,
     completeCallback,
     redirectToLogout,

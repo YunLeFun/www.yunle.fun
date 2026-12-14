@@ -83,7 +83,7 @@ describe('login interface', () => {
 
     expect(wrapper.text()).toContain('登录')
     expect(wrapper.text()).toContain('前往 YunLeFun ID 登录')
-    expect(wrapper.get('a[href^="/signup"]').attributes('href')).toBe('/signup?redirect=/wallet')
+    expect(wrapper.get('a[href^="/signup"]').attributes('href')).toBe('/signup?redirect=%2Fwallet')
   })
 
   it('surfaces an error toast and re-enables the entry button if PKCE start fails', async () => {
@@ -96,7 +96,7 @@ describe('login interface', () => {
 
     expect(h.state.toast).toHaveBeenCalledWith(expect.objectContaining({
       title: '无法跳转登录页',
-      description: 'WebCrypto unavailable',
+      description: '请稍后重试',
       color: 'error',
     }))
     expect(loginButton.attributes('disabled')).toBeUndefined()

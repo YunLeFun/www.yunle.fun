@@ -1,3 +1,5 @@
+import { normalizeHttpBase, withRequestDeadline } from '../../shared/utils/http'
+
 function isAnonymousSession(session: Record<string, unknown> | null | undefined): boolean {
   const user = session?.user
   if (!user || typeof user !== 'object')
@@ -51,7 +53,9 @@ export type FinanceHttpFetch = (
     query?: Record<string, string | number | boolean>
     body?: Record<string, unknown>
     ignoreResponseError: true
-    timeout: number
+    signal: AbortSignal
+    redirect: 'error'
+    credentials: 'omit'
     retry: 0
   },
 ) => Promise<{ ok: boolean, status: number, _data?: unknown }>
@@ -67,17 +71,12 @@ export interface FinanceTransportDeps {
   httpFetch?: FinanceHttpFetch
 }
 
-function normalizeOrigin(origin?: string): string {
-  const clean = typeof origin === 'string' ? origin.trim() : ''
-  return clean.replace(/\/+$/, '')
-}
-
 export async function callYunleRestTransport<T = unknown>(
   path: string,
   deps: FinanceTransportDeps,
   options: FinanceRestOptions = {},
 ): Promise<T> {
-  const origin = normalizeOrigin(deps.origin)
+  const origin = normalizeHttpBase(deps.origin)
 
   if (!origin || (!options.bearerToken && typeof deps.auth?.getSession !== 'function')) {
     throw new FinanceHttpError('账户服务暂不可用', 503, 'finance_unavailable')
@@ -123,9 +122,8 @@ export async function callYunleRestTransport<T = unknown>(
     }
   }
 
-  const requester: FinanceHttpFetch = deps.httpFetch
-    ?? ((url, init) => ($fetch.raw as unknown as FinanceHttpFetch)(url, init))
-  const response = await requester(`${origin}${cleanPath}`, {
+  const requester: FinanceHttpFetch = deps.httpFetch ?? ($fetch.raw as unknown as FinanceHttpFetch)
+  const response = await withRequestDeadline(DEFAULT_HTTP_TIMEOUT_MS, signal => requester(`${origin}${cleanPath}`, {
     method,
     headers: {
       ...(method !== 'GET' && options.body !== undefined ? { 'content-type': 'application/json' } : {}),
@@ -134,9 +132,11 @@ export async function callYunleRestTransport<T = unknown>(
     ...(Object.keys(filteredQuery).length ? { query: filteredQuery } : {}),
     ...(method !== 'GET' && options.body !== undefined ? { body: options.body } : {}),
     ignoreResponseError: true,
-    timeout: DEFAULT_HTTP_TIMEOUT_MS,
     retry: 0,
-  })
+    redirect: 'error',
+    credentials: 'omit',
+    signal,
+  }))
   if (!response.ok) {
     const errBody = response._data && typeof response._data === 'object'
       ? response._data as { error?: unknown, code?: unknown }

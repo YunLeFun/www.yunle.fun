@@ -53,7 +53,7 @@ describe('account status page', () => {
     registerEndpoint('/api/session', () => ({}))
     h.s.loading = ref(false)
     h.s.user = ref({ id: 'u1' })
-    h.s.refresh = vi.fn()
+    h.s.refresh = vi.fn(async () => h.s.access.value)
     h.s.recoverAccount = vi.fn(async () => ({ state: 'active', restricted: false }))
     h.s.logout = vi.fn()
     h.s.startLogin = vi.fn()
@@ -93,7 +93,7 @@ describe('account status page', () => {
     await confirm!.trigger('click')
     await flushPromises()
     expect(h.s.recoverAccount).toHaveBeenCalledOnce()
-    expect(h.navigateTo).toHaveBeenCalledWith('/')
+    expect(h.navigateTo).toHaveBeenCalledWith('/', { replace: true })
   })
 
   it('管理员封禁展示公开原因、期限、案件编号和申诉入口', async () => {
@@ -210,6 +210,23 @@ describe('account status page', () => {
     await flushPromises()
 
     expect(h.navigateTo).toHaveBeenCalledWith('/', { replace: true })
+  })
+
+  it('ignores a manual recheck after logout resets shared access to active', async () => {
+    h.s.access = ref({ state: 'unavailable', restricted: true, unavailableReason: 'network' })
+    const wrapper = await mountSuspended(AccountStatusPage, { global: { stubs } })
+    await flushPromises()
+    h.s.refresh.mockImplementationOnce(async () => {
+      h.s.user.value = null
+      h.s.access.value = { state: 'active', restricted: false }
+      return h.s.access.value
+    })
+    await wrapper.findAll('button').find(button => button.text().includes('重新检查'))!.trigger('click')
+    await flushPromises()
+    expect(h.s.refresh).toHaveBeenLastCalledWith('u1', true)
+    expect(h.navigateTo).not.toHaveBeenCalled()
+    expect(wrapper.text()).not.toContain('返回云乐坊')
+    wrapper.unmount()
   })
 
   it('账号状态为 active 时仍提供返回云乐坊兜底按钮', async () => {

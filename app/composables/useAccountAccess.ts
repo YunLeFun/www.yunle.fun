@@ -1,31 +1,21 @@
-export type AccountAccessState
-  = | 'active'
-    | 'deletion_pending'
-    | 'deletion_finalizing'
-    | 'admin_banned'
-    | 'unavailable'
+import type {
+  AccountAccessState,
+  AccountAccessStatus,
+  AccountAccessUnavailableReason,
+} from '../../shared/utils/account-access'
+import { sanitizeAccountAccessPayload } from '../../shared/utils/account-access'
+import { withRequestDeadline } from '../../shared/utils/http'
 
-export type AccountAccessUnavailableReason
-  = | 'network'
-    | 'timeout'
-    | 'server'
-    | 'session_expired'
-    | 'invalid_response'
+export type {
+  AccountAccessState,
+  AccountAccessStatus,
+  AccountAccessUnavailableReason,
+}
 
-export interface AccountAccessStatus {
-  state: AccountAccessState
-  restricted: boolean
-  unavailableReason?: AccountAccessUnavailableReason
-  recoverable?: boolean
-  requestedAt?: number | null
-  scheduledAt?: number | null
-  reasonCode?: string
-  publicReason?: string
-  caseId?: string | null
-  appealUrl?: string
-  startedAt?: number | null
-  expiresAt?: number | null
-  permanent?: boolean
+interface AccessChecks {
+  userId?: string
+  latest?: Promise<AccountAccessStatus>
+  updatedAt?: number
 }
 
 const ACTIVE_ACCESS: AccountAccessStatus = { state: 'active', restricted: false }
@@ -35,11 +25,8 @@ const SAME_ORIGIN_ACCESS_PATH = '/api/account/access'
 const SAME_ORIGIN_TIMEOUT_MS = 8_000
 const RETRY_DELAY_MS = 400
 const MAX_RETRYABLE_ATTEMPTS = 2
-const RESTRICTED_STATES = new Set<AccountAccessState>([
-  'deletion_pending',
-  'deletion_finalizing',
-  'admin_banned',
-])
+// Only checks in the same uninterrupted session may follow a newer result.
+const checksByApp = new WeakMap<object, AccessChecks>()
 
 function extractHttpStatus(error: unknown): number | undefined {
   if (!error || typeof error !== 'object')
@@ -88,150 +75,136 @@ export function classifyAccountAccessError(
 
 /** 兼容历史 `{ result }` envelope；任何畸形响应均失败关闭，避免绕过服务端限制。 */
 export function normalizeAccountAccessResponse(response: unknown): AccountAccessStatus {
-  if (!response || typeof response !== 'object')
-    return { ...UNAVAILABLE_ACCESS }
-  const outer = response as Record<string, unknown>
-  const candidate = outer.result && typeof outer.result === 'object'
-    ? outer.result as Record<string, unknown>
-    : outer
-  const state = candidate.state as AccountAccessState
-  const restricted = candidate.restricted
-  const valid = (state === 'active' && restricted === false)
-    || (RESTRICTED_STATES.has(state) && restricted === true)
-    || (state === 'unavailable' && restricted === true)
-  return valid
-    ? candidate as unknown as AccountAccessStatus
-    : { ...UNAVAILABLE_ACCESS }
+  return sanitizeAccountAccessPayload(response) ?? { ...UNAVAILABLE_ACCESS }
 }
 
 export function useAccountAccess() {
+  const nuxtApp = useNuxtApp()
   const auth = useYunleAuthClient()
   const callRest = useYunleRest()
   const access = useState<AccountAccessStatus>('account_access', () => ({ ...ACTIVE_ACCESS }))
   const loading = useState<boolean>('account_access_loading', () => false)
-  const loadedFor = useState<string | null>('account_access_loaded_for', () => null)
-  const loadedAt = useState<number>('account_access_loaded_at', () => 0)
 
-  async function fetchAccountAccessPayload(): Promise<unknown> {
-    const { data: sessionData } = await auth.getSession()
-    const token = typeof sessionData?.session?.access_token === 'string'
-      ? sessionData.session.access_token.trim()
-      : ''
+  async function fetchPayload(userId: string | undefined, current: () => boolean): Promise<unknown> {
+    const { data } = await auth.getSession()
+    if (!current())
+      return null
+    const session = data?.session
+    const token = session?.access_token?.trim()
+    if (userId && (!token || (session?.user?.id && session.user.id !== userId)))
+      throw Object.assign(new Error('登录状态已变化'), { statusCode: 401 })
 
-    const sameOriginResponse = await $fetch.raw<unknown>(SAME_ORIGIN_ACCESS_PATH, {
-      method: 'GET',
-      headers: token ? { authorization: `Bearer ${token}` } : {},
-      ignoreResponseError: true,
-      timeout: SAME_ORIGIN_TIMEOUT_MS,
-      retry: 0,
+    const missing = Symbol('missing proxy')
+    const payload = await withRequestDeadline(SAME_ORIGIN_TIMEOUT_MS, async (signal) => {
+      const response = await fetch(SAME_ORIGIN_ACCESS_PATH, {
+        method: 'GET',
+        headers: token ? { authorization: `Bearer ${token}` } : undefined,
+        credentials: 'same-origin',
+        redirect: 'error',
+        cache: 'no-store',
+        signal,
+      })
+      if (!response.ok) {
+        void response.body?.cancel().catch(() => {})
+        if ((response.status === 404 || response.status === 405)
+          && response.headers.get('x-account-access-proxy') !== '1') {
+          return missing
+        }
+        throw Object.assign(new Error('账号状态核验失败'), { statusCode: response.status })
+      }
+      return response.json()
     })
 
-    if (sameOriginResponse.status === 404 || sameOriginResponse.status === 405) {
-      return await callRest<unknown>(
-        '/v1/account/access',
-        { method: 'GET', requiresAuth: true },
-      )
-    }
-
-    if (!sameOriginResponse.ok) {
-      throw Object.assign(new Error('账号状态核验失败'), {
-        statusCode: sameOriginResponse.status,
-      })
-    }
-
-    return sameOriginResponse._data
+    if (payload !== missing || !current())
+      return payload
+    return callRest('/v1/account/access', { method: 'GET', requiresAuth: true, bearerToken: token })
   }
 
-  async function refresh(userId?: string, force = false) {
-    if (import.meta.server) {
-      access.value = { ...UNAVAILABLE_ACCESS }
-      return access.value
-    }
-    if (!force
-      && userId
-      && loadedFor.value === userId
-      && Date.now() - loadedAt.value < ACCESS_CACHE_TTL_MS) {
-      return access.value
-    }
-
-    loading.value = true
-    try {
-      let sessionRefreshed = false
-      let retryableAttempts = 0
-
-      for (;;) {
-        try {
-          const response = await fetchAccountAccessPayload()
-          const normalized = normalizeAccountAccessResponse(response)
-          if (normalized.state === 'unavailable') {
-            access.value = { ...normalized, unavailableReason: 'invalid_response' }
-            return access.value
-          }
-          access.value = normalized
-          loadedFor.value = userId || loadedFor.value
-          loadedAt.value = Date.now()
-          return access.value
-        }
-        catch (error) {
-          const reason = classifyAccountAccessError(error)
-          if (reason === 'session_expired') {
-            if (!sessionRefreshed && typeof auth.refreshSession === 'function') {
-              sessionRefreshed = true
-              const refreshed = await auth.refreshSession().catch(() => null)
-              if (refreshed?.accessToken)
-                continue
-            }
-            access.value = { ...UNAVAILABLE_ACCESS, unavailableReason: 'session_expired' }
-            return access.value
-          }
-
-          retryableAttempts += 1
-          if (retryableAttempts < MAX_RETRYABLE_ATTEMPTS) {
-            await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS))
+  async function check(userId: string | undefined, current: () => boolean): Promise<AccountAccessStatus> {
+    let renewed = false
+    let attempts = 0
+    while (current()) {
+      try {
+        const status = normalizeAccountAccessResponse(await fetchPayload(userId, current))
+        return status.state === 'unavailable' ? { ...status, unavailableReason: 'invalid_response' } : status
+      }
+      catch (error) {
+        if (!current())
+          break
+        if (error instanceof SyntaxError)
+          return { ...UNAVAILABLE_ACCESS, unavailableReason: 'invalid_response' }
+        const httpStatus = extractHttpStatus(error)
+        const reason = classifyAccountAccessError(error, httpStatus)
+        if (reason === 'session_expired' && !renewed) {
+          renewed = true
+          const refreshed = await auth.refreshSession?.(userId)?.catch(() => null)
+          if (refreshed?.accessToken && (!userId || refreshed.userId === userId))
             continue
-          }
-
-          console.error('[account-access] 状态读取失败:', error)
-          access.value = { ...UNAVAILABLE_ACCESS, unavailableReason: reason }
-          return access.value
         }
+        if ((!httpStatus || httpStatus >= 500) && ++attempts < MAX_RETRYABLE_ATTEMPTS) {
+          await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS))
+          continue
+        }
+        return { ...UNAVAILABLE_ACCESS, unavailableReason: reason }
       }
     }
-    finally {
-      loading.value = false
-    }
+    return { ...UNAVAILABLE_ACCESS }
   }
 
-  async function recoverAccount() {
+  async function refresh(userId?: string, force = false): Promise<AccountAccessStatus> {
     if (import.meta.server)
+      return { ...UNAVAILABLE_ACCESS }
+
+    const previous = checksByApp.get(nuxtApp)
+    const checks: AccessChecks = previous && previous.userId === userId ? previous : { userId }
+    if (!force && checks.latest && (loading.value || (userId && checks.updatedAt && Date.now() - checks.updatedAt < ACCESS_CACHE_TTL_MS)))
+      return checks.latest
+
+    if (previous && checks !== previous)
+      access.value = { ...UNAVAILABLE_ACCESS }
+    checksByApp.set(nuxtApp, checks)
+    loading.value = true
+    checks.updatedAt = undefined
+    const run: Promise<AccountAccessStatus> = Promise.resolve().then(async () => {
+      const current = (): boolean => checksByApp.get(nuxtApp) === checks && checks.latest === run
+      const status = await check(userId, current)
+      if (checksByApp.get(nuxtApp) !== checks)
+        return { ...UNAVAILABLE_ACCESS }
+      if (checks.latest !== run)
+        return checks.latest ?? { ...UNAVAILABLE_ACCESS }
+      access.value = status
+      if (status.state !== 'unavailable')
+        checks.updatedAt = Date.now()
+      loading.value = false
+      return status
+    })
+    checks.latest = run
+    return run
+  }
+
+  async function recoverAccount(userId: string): Promise<AccountAccessStatus> {
+    const checks = checksByApp.get(nuxtApp)
+    if (import.meta.server || !userId || checks?.userId !== userId || loading.value || !access.value.recoverable)
       throw new Error('账号服务暂不可用')
+    const prior = checks.latest
+    const current = () => checksByApp.get(nuxtApp) === checks && checks.latest === prior
     loading.value = true
     try {
-      await callRest(
-        '/v1/account/deletion',
-        { method: 'DELETE', requiresAuth: true },
-      )
-      access.value = { ...ACTIVE_ACCESS }
-      loadedAt.value = Date.now()
-      return access.value
+      await callRest('/v1/account/deletion', { method: 'DELETE', requiresAuth: true })
+      // Cancellation alone is not proof that all account restrictions are gone.
+      return current() ? await refresh(userId, true) : { ...UNAVAILABLE_ACCESS }
     }
     finally {
-      loading.value = false
+      if (current())
+        loading.value = false
     }
   }
 
   function clear() {
+    checksByApp.delete(nuxtApp)
     access.value = { ...ACTIVE_ACCESS }
-    loadedFor.value = null
-    loadedAt.value = 0
     loading.value = false
   }
 
-  return {
-    access: readonly(access),
-    loading: readonly(loading),
-    refresh,
-    recoverAccount,
-    clear,
-  }
+  return { access: readonly(access), loading: readonly(loading), refresh, recoverAccount, clear }
 }

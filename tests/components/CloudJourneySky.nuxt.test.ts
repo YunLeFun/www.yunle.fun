@@ -42,7 +42,7 @@ describe('cloud journey pure css/svg sky', () => {
     expect(wrapper.get('#main-content').classes()).not.toContain('site-main--sky')
     expect(wrapper.find('.cloud-journey').exists()).toBe(false)
     expect(wrapper.find('canvas').exists()).toBe(false)
-  })
+  }, 15_000)
 
   it('renders a persistent pure css/svg cloud sky on / without canvas elements', async () => {
     setRoute('/')

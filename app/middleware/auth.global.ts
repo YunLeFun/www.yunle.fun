@@ -5,20 +5,32 @@
 import { captureAcquisitionTouch } from '~/utils/acquisition'
 import { captureBrowserAcquisition } from '~/utils/acquisition-storage'
 
+// A guard redirect starts a new navigation, even if the original navigation
+// was superseded while it waited for the account service.
+const latestNavigation = new WeakMap<object, symbol>()
+
 export default defineNuxtRouteMiddleware(async (to) => {
   // 仅在客户端运行
   if (import.meta.server)
     return
 
+  const nuxtApp = useNuxtApp()
+  const navigation = Symbol('auth_navigation')
+  latestNavigation.set(nuxtApp, navigation)
+  const current = () => latestNavigation.get(nuxtApp) === navigation
+  const normalizedPath = normalizeRoutePath(to.path)
+  // The callback must consume its own state before restoring an older session.
+  if (normalizedPath === '/auth/callback')
+    return
+
   const hasUtmQuery = ['utm_source', 'utm_medium', 'utm_campaign'].some(key => to.query[key])
-  const touch = hasUtmQuery && !to.path.startsWith('/auth/callback')
+  const touch = hasUtmQuery
     ? captureAcquisitionTouch(new URL(to.fullPath, window.location.origin), '')
     : null
-  if (['/login', '/signup'].includes(to.path) || touch?.utmSource || touch?.utmMedium || touch?.utmCampaign)
+  if (['/login', '/signup'].includes(normalizedPath) || touch?.utmSource || touch?.utmMedium || touch?.utmCampaign)
     captureBrowserAcquisition(to.fullPath)
 
   const config = useRuntimeConfig()
-  const nuxtApp = useNuxtApp()
   const currentUser = useState<{ id?: string } | null>('auth_user', () => null)
   const cookieSessionEnabled = config.public.cookieSession === true
   const serverSession = cookieSessionEnabled ? useUserSession() : null
@@ -29,16 +41,17 @@ export default defineNuxtRouteMiddleware(async (to) => {
     serverSessionReady: !cookieSessionEnabled || Boolean(serverSession?.ready.value),
   })
 
-  if (restorationState() === 'pending') {
-    // 预渲染公开页由 nuxt-auth-utils 在 app:suspense:resolve 后统一拉取一次 /api/_auth/session，
-    // 再由 HeaderAuthArea 接管会话恢复；预渲染受保护页（如 /wallet）首次水合由 session.client 异步恢复，
-    // 均不阻断首屏水合。
-    if (Boolean(nuxtApp.payload.prerenderedAt) && (isPublicAuthRoute(to.path) || nuxtApp.isHydrating))
-      return
-    await serverSession?.fetch()
-  }
+  const isSsrPrerenderedHydration = Boolean(nuxtApp.payload.serverRendered)
+    && Boolean(nuxtApp.payload.prerenderedAt)
+    && nuxtApp.isHydrating
 
-  if (Boolean(nuxtApp.payload.prerenderedAt) && nuxtApp.isHydrating && !isPublicAuthRoute(to.path))
+  // SSR shells recover after mount (header or session.client). Client-only
+  // shells are also hydrating, but must run the guard on their first visit.
+  if (isSsrPrerenderedHydration)
+    return
+  if (restorationState() === 'pending')
+    await serverSession?.fetch()
+  if (!current())
     return
 
   const hasRestorableSession = restorationState() === 'restorable'
@@ -51,34 +64,42 @@ export default defineNuxtRouteMiddleware(async (to) => {
   }
 
   const { useTcbAuthSession } = await import('~/composables/auth/useAuthSession')
-  const { checkAuthStatus, isAuthenticated, authReady } = useTcbAuthSession()
+  if (!current())
+    return
+  const { checkAuthStatus, isAuthenticated, authReady, user } = useTcbAuthSession()
 
   // 首次访问或访客路由切入后存在可恢复会话时恢复登录态；authReady 且无待恢复会话时
   // 信任内存登录态，不再每次导航重复 getSession（checkAuthStatus 内部亦会折叠并发调用）
   if (!authReady.value || (!isAuthenticated.value && hasRestorableSession))
     await checkAuthStatus()
+  if (!current())
+    return
 
   if (isAuthenticated.value) {
     const { useAccountAccess } = await import('~/composables/useAccountAccess')
-    const { access, refresh } = useAccountAccess()
-    const { user } = useTcbAuthSession()
-    // 状态页必须绕过短缓存，避免用户刚提交注销后仍被旧 active 状态送回首页。
-    await refresh(user.value?.id, to.path === '/account-status')
-    if (access.value.restricted && to.path !== '/account-status')
-      return navigateTo(buildAccountStatusLocation(to.fullPath))
-    if (!access.value.restricted && to.path === '/account-status') {
-      const redirect = Array.isArray(to.query.redirect) ? to.query.redirect[0] : to.query.redirect
-      return navigateTo(getSafeAccountStatusRedirect(redirect))
+    if (!current())
+      return
+    const { refresh } = useAccountAccess()
+    const epoch = useState('auth_epoch', () => 0)
+    const started = epoch.value
+    const userId = user.value?.id
+    if (userId) {
+      const status = await refresh(userId, normalizedPath === '/account-status')
+      if (!current())
+        return
+      if (isAuthenticated.value && user.value?.id === userId && epoch.value === started) {
+        if (status.restricted && normalizedPath !== '/account-status')
+          return navigateTo(authRedirect('/account-status', to))
+        if (!status.restricted && normalizedPath === '/account-status')
+          return navigateTo(authLocation(authReturnTarget(to)))
+        return
+      }
+      // A different signed-in account must pass its own check.
+      if (isAuthenticated.value && user.value?.id)
+        return navigateTo(authRedirect('/account-status', to))
     }
   }
 
-  if (isPublicAuthRoute(to.path))
-    return
-
-  if (!isAuthenticated.value) {
-    return navigateTo({
-      path: '/login',
-      query: { redirect: to.fullPath },
-    })
-  }
+  if (!isPublicAuthRoute(normalizedPath))
+    return navigateTo(authRedirect('/login', to))
 })

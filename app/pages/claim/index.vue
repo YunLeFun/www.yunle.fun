@@ -63,9 +63,7 @@ const canClaim = computed(() =>
   showClaimButton.value
   && !rewardClaim.claiming.value,
 )
-const loginUrl = computed(() =>
-  `/login?redirect=${encodeURIComponent(route.fullPath)}`,
-)
+const loginLocation = computed(() => authLink('/login', authReturnTarget(route)))
 
 const rewardText = computed(() => {
   const reward = campaign.value?.reward
@@ -112,58 +110,63 @@ function formatChinaTime(value?: number) {
   }).format(new Date(value!))
 }
 
-function safeErrorMessage(error: unknown) {
-  const raw = error instanceof Error ? error.message : ''
-  if (/已领完|已结束|已过期|已暂停|尚未开始|请先登录|不能领取/.test(raw))
-    return raw
-  return '领取暂未完成，请稍后重试；重复提交不会重复到账'
-}
+const mounted = shallowRef(false)
+let revision = 0
 
 async function loadCampaign() {
-  if (!token.value) {
-    loadFailed.value = false
-    view.value = { availability: 'unavailable', viewer: { authenticated: false } }
-    return
-  }
-  fetching.value = true
+  const current = ++revision
+  const link = token.value
+  view.value = null
+  localClaim.value = null
+  fetching.value = false
   pageError.value = ''
   loadFailed.value = false
+  if (!mounted.value || !authReady.value || !link)
+    return
+
+  fetching.value = true
   try {
-    view.value = await rewardClaim.inspect(token.value)
-    localClaim.value = null
+    const result = await rewardClaim.inspect(link)
+    if (revision === current)
+      view.value = result
   }
   catch {
-    loadFailed.value = true
-    view.value = { availability: 'unavailable', viewer: { authenticated: !!user.value } }
+    if (revision === current)
+      loadFailed.value = true
   }
   finally {
-    fetching.value = false
+    if (revision === current)
+      fetching.value = false
   }
 }
 
 async function handleClaim() {
   if (!canClaim.value)
     return
+  const current = revision
   pageError.value = ''
   try {
-    localClaim.value = await rewardClaim.claim(token.value)
+    const result = await rewardClaim.claim(token.value)
+    if (current === revision)
+      localClaim.value = result
   }
-  catch (error) {
-    const message = safeErrorMessage(error)
-    await loadCampaign()
-    pageError.value = message
+  catch {
+    if (current !== revision)
+      return
+    void loadCampaign()
+    pageError.value = '领取暂未完成，请稍后重试；重复提交不会重复到账'
   }
 }
 
 onMounted(async () => {
   if (!authReady.value)
     await checkAuthStatus()
-  await loadCampaign()
+  mounted.value = true
 })
 
-watch(() => user.value?.id, (next, previous) => {
-  if (next !== previous && authReady.value)
-    void loadCampaign()
+watch([mounted, authReady, token, () => user.value?.id], loadCampaign, { flush: 'sync' })
+onBeforeUnmount(() => {
+  revision++
 })
 </script>
 
@@ -190,7 +193,7 @@ watch(() => user.value?.id, (next, previous) => {
       </NuxtLink>
 
       <Card class="w-full gap-0 overflow-hidden rounded-[2rem] border-border/80 py-0 shadow-2xl shadow-slate-950/10 dark:shadow-black/25">
-        <div v-if="fetching || !view" class="flex min-h-96 flex-col items-center justify-center gap-3 px-6 text-center">
+        <div v-if="fetching || !mounted || !authReady" class="flex min-h-96 flex-col items-center justify-center gap-3 px-6 text-center">
           <Spinner class="size-7" />
           <p class="text-sm text-muted-foreground">
             正在确认领取信息
@@ -299,7 +302,7 @@ watch(() => user.value?.id, (next, previous) => {
               size="lg"
               class="h-12 w-full rounded-xl text-base font-semibold"
             >
-              <NuxtLink :to="loginUrl">
+              <NuxtLink :to="loginLocation">
                 登录后领取
               </NuxtLink>
             </Button>

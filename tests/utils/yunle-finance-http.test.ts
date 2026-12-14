@@ -1,7 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { callYunleRestTransport, FinanceHttpError, resolveFinanceOrigin } from '~/utils/yunle-finance-http'
 
 describe('callYunleRestTransport', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
   it('calls Guangzhou REST HTTP with Authorization Bearer token, timeout, retry=0, and preserves payloads', async () => {
     const httpFetch = vi.fn()
       .mockResolvedValueOnce({ ok: true, status: 200, _data: { userId: 'u1' } })
@@ -39,7 +43,9 @@ describe('callYunleRestTransport', () => {
         authorization: 'Bearer cb-jwt-token',
       },
       ignoreResponseError: true,
-      timeout: 15_000,
+      signal: expect.any(AbortSignal),
+      redirect: 'error',
+      credentials: 'omit',
       retry: 0,
     })
     expect(httpFetch).toHaveBeenNthCalledWith(2, 'https://api.yunle.fun/v1/account/signin', {
@@ -48,7 +54,9 @@ describe('callYunleRestTransport', () => {
         authorization: 'Bearer cb-jwt-token',
       },
       ignoreResponseError: true,
-      timeout: 15_000,
+      signal: expect.any(AbortSignal),
+      redirect: 'error',
+      credentials: 'omit',
       retry: 0,
     })
   })
@@ -79,7 +87,9 @@ describe('callYunleRestTransport', () => {
       method: 'GET',
       headers: {},
       ignoreResponseError: true,
-      timeout: 15_000,
+      signal: expect.any(AbortSignal),
+      redirect: 'error',
+      credentials: 'omit',
       retry: 0,
     })
   })
@@ -245,7 +255,9 @@ describe('callYunleRestTransport', () => {
       headers: { authorization: 'Bearer rest-jwt' },
       query: { skip: 0, limit: 10 },
       ignoreResponseError: true,
-      timeout: 15_000,
+      signal: expect.any(AbortSignal),
+      redirect: 'error',
+      credentials: 'omit',
       retry: 0,
     })
 
@@ -261,7 +273,9 @@ describe('callYunleRestTransport', () => {
       query: { restrictionResponse: 'v1' },
       body: { extra: 1 },
       ignoreResponseError: true,
-      timeout: 15_000,
+      signal: expect.any(AbortSignal),
+      redirect: 'error',
+      credentials: 'omit',
       retry: 0,
     })
 
@@ -291,8 +305,38 @@ describe('callYunleRestTransport', () => {
       method: 'POST',
       headers: { authorization: 'Bearer step-up-token' },
       ignoreResponseError: true,
-      timeout: 15_000,
+      signal: expect.any(AbortSignal),
+      redirect: 'error',
+      credentials: 'omit',
       retry: 0,
     })
+  })
+
+  it('aborts stalled $fetch.raw requests with TimeoutError after 15000ms using AbortSignal', async () => {
+    vi.useFakeTimers()
+    const stalledFetch = vi.fn((_url: string | URL | Request, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        reject(init.signal?.reason)
+      }, { once: true })
+    }))
+    vi.stubGlobal('fetch', stalledFetch)
+
+    const pending = callYunleRestTransport(
+      '/v1/account/access',
+      {
+        origin: 'https://api.yunle.fun',
+        auth: {
+          getSession: vi.fn().mockResolvedValue({
+            data: { session: { access_token: 'rest-jwt' } },
+          }),
+        },
+      },
+      { requiresAuth: true },
+    )
+
+    const expectation = expect(pending).rejects.toMatchObject({ name: 'TimeoutError' })
+    await vi.advanceTimersByTimeAsync(15_000)
+    await expectation
+    expect(stalledFetch).toHaveBeenCalledTimes(1)
   })
 })

@@ -63,7 +63,7 @@ async function toggle() {
   if (submitting.value || isSelf.value)
     return
   if (!user.value) {
-    navigateTo(`/login?redirect=${encodeURIComponent(route.fullPath)}`)
+    navigateTo(authLink('/login', authReturnTarget(route)))
     return
   }
   const next = !relation.value.isFollowing

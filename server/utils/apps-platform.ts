@@ -1,7 +1,30 @@
 import type { H3Event } from 'h3'
 import { createError, getHeader } from 'h3'
+import { isFailureEnvelope, normalizeHttpBase, withRequestDeadline } from '../../shared/utils/http'
 
 const UPSTREAM_TIMEOUT_MS = 5_000
+const ACCOUNT_CODES: Record<number, readonly string[]> = {
+  401: ['token_expired', 'unauthenticated', 'unauthorized'],
+  403: ['forbidden'],
+  404: ['not_found'],
+  429: ['rate_limited'],
+  503: ['account_access_unconfigured', 'service_unconfigured'],
+}
+const APP_CODES = ['APP_UNAVAILABLE', 'APP_DELISTED', 'APP_SUSPENDED']
+const APP_REASONS = ['delisted', 'suspended']
+
+const PASSTHROUGH_STATUS_MESSAGES: Record<number, string> = {
+  400: '请求参数有误',
+  401: '请先登录',
+  403: '无权访问该资源',
+  404: '请求的资源不存在',
+  409: '操作状态冲突',
+  410: '资源已移除',
+  451: '资源不可用',
+  412: '前置条件未满足',
+  428: '需要进一步验证',
+  429: '请求过于频繁，请稍后再试',
+}
 
 function upstreamStatus(error: unknown): number | undefined {
   if (!error || typeof error !== 'object')
@@ -18,47 +41,31 @@ function upstreamStatus(error: unknown): number | undefined {
   }
 }
 
-function upstreamMessage(error: unknown): string | undefined {
-  if (!error || typeof error !== 'object')
-    return
-  const record = error as Record<string, unknown>
-  const data = record.data
-  if (data && typeof data === 'object') {
-    const message = (data as Record<string, unknown>).message
-    if (typeof message === 'string')
-      return message
-  }
-  return typeof record.message === 'string' ? record.message : undefined
-}
-
-function upstreamErrorData(error: unknown): { code?: string, reasonCode?: string } | undefined {
-  if (!error || typeof error !== 'object')
-    return undefined
-  const record = error as Record<string, unknown>
-  const outer = record.data && typeof record.data === 'object' ? record.data as Record<string, unknown> : undefined
-  const nested = outer?.data && typeof outer.data === 'object' ? outer.data as Record<string, unknown> : undefined
-  const code = typeof outer?.code === 'string'
-    ? outer.code
-    : (typeof nested?.code === 'string' ? nested.code : undefined)
-  const reasonCode = typeof outer?.reasonCode === 'string'
-    ? outer.reasonCode
-    : (typeof nested?.reasonCode === 'string' ? nested.reasonCode : undefined)
-  if (!code && !reasonCode)
-    return undefined
-  return {
-    ...(code ? { code } : {}),
-    ...(reasonCode ? { reasonCode } : {}),
-  }
+export function publicPlatformErrorData(error: unknown, status: number, accountOnly = false) {
+  const outer = (error as { data?: { code?: unknown, reasonCode?: unknown, data?: { code?: unknown, reasonCode?: unknown } } } | null)?.data
+  const appError = !accountOnly && [403, 404, 410, 451].includes(status)
+  const codes = ACCOUNT_CODES[status] ?? []
+  const code = [outer?.code, outer?.data?.code].find((v): v is string =>
+    typeof v === 'string' && (codes.includes(v) || (appError && APP_CODES.includes(v))))
+  const reasonCode = appError && [outer?.reasonCode, outer?.data?.reasonCode].find((v): v is string =>
+    typeof v === 'string' && APP_REASONS.includes(v))
+  if (code || reasonCode)
+    return { ...(code && { code }), ...(reasonCode && { reasonCode }) }
 }
 
 function appsPlatformUrl(event: H3Event, path: string): string {
-  const base = String(useRuntimeConfig(event).appsPlatformApiUrl || '').replace(/\/+$/, '')
-  if (!base)
+  const raw = String(useRuntimeConfig(event).appsPlatformApiUrl || '').trim()
+  if (!raw)
     throw createError({ statusCode: 503, message: '云乐坊应用服务未配置' })
-  return `${base}${path}`
+  const base = normalizeHttpBase(raw)
+  if (!base)
+    throw createError({ statusCode: 503, message: '云乐坊应用服务配置无效' })
+  if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')
+    || path.split('/').some(segment => /^(?:\.|%2e){1,2}$/i.test(segment))) {
+    throw createError({ statusCode: 400, message: '请求路径无效' })
+  }
+  return base + path
 }
-
-const PASSTHROUGH_ERROR_STATUSES = new Set([400, 401, 403, 404, 409, 412, 428, 429])
 
 export async function fetchAppsPlatform<T>(
   event: H3Event,
@@ -67,37 +74,43 @@ export async function fetchAppsPlatform<T>(
   method: 'GET' | 'DELETE' = 'GET',
   extraHeaders?: Record<string, string>,
 ): Promise<T> {
-  const headers: Record<string, string> = {
-    ...(extraHeaders || {}),
-    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-  }
+  const targetUrl = appsPlatformUrl(event, path)
+  const headers: Record<string, string> = {}
+  if (accessToken)
+    headers.Authorization = `Bearer ${accessToken}`
+  if (method === 'DELETE' && extraHeaders?.['If-Match'])
+    headers['If-Match'] = extraHeaders['If-Match']
+
+  let result: unknown
   try {
-    return await $fetch<T>(appsPlatformUrl(event, path), {
+    result = await withRequestDeadline(UPSTREAM_TIMEOUT_MS, signal => $fetch(targetUrl, {
       method,
       headers: Object.keys(headers).length ? headers : undefined,
-      timeout: UPSTREAM_TIMEOUT_MS,
+      credentials: 'omit',
+      redirect: 'error',
+      signal,
       retry: method === 'GET' ? 1 : 0,
-    }) as T
+    }))
   }
   catch (error) {
-    const statusCode = upstreamStatus(error)
-    if (statusCode && PASSTHROUGH_ERROR_STATUSES.has(statusCode)) {
-      const data = upstreamErrorData(error)
-      throw createError({
-        statusCode,
-        message: upstreamMessage(error) || '云乐坊应用请求失败',
-        ...(data ? { data } : {}),
-        cause: error,
-      })
-    }
-
-    console.error('[apps-platform] upstream request failed', { path, statusCode })
-    throw createError({
-      statusCode: 502,
-      message: '云乐坊应用服务暂时不可用',
-      cause: error,
-    })
+    const statusCode = upstreamStatus(error) ?? 502
+    const data = publicPlatformErrorData(error, statusCode)
+    if (statusCode === 503 && data?.code)
+      throw createError({ statusCode, message: '云乐坊应用服务未配置', data })
+    const message = PASSTHROUGH_STATUS_MESSAGES[statusCode]
+    if (message)
+      throw createError({ statusCode, message, ...(data && { data }) })
+    throw createError({ statusCode: 502, message: '云乐坊应用服务暂时不可用' })
   }
+
+  if (result == null || (typeof result === 'string' && !result.trim())) {
+    if (method === 'DELETE')
+      return result as T
+    throw createError({ statusCode: 404, message: '请求的资源不存在' })
+  }
+  if (typeof result !== 'object' || Array.isArray(result) || isFailureEnvelope(result))
+    throw createError({ statusCode: 502, message: '云乐坊应用服务暂时不可用' })
+  return result as T
 }
 
 const PUBLIC_CACHE_FRESH_MS = 60_000
@@ -190,16 +203,21 @@ export async function fetchAppsPlatformCached<T>(
 
 export async function requireAppsPlatformAccessToken(event: H3Event): Promise<string> {
   const authorization = getHeader(event, 'authorization')?.trim() || ''
-  const bearer = authorization.toLowerCase().startsWith('bearer ')
-    ? authorization.slice(7).trim()
-    : ''
-  if (bearer)
+  if (authorization) {
+    const bearer = /^Bearer +([\w.~/+-]+=*)$/i.exec(authorization)?.[1]
+    if (!bearer)
+      throw createError({ statusCode: 401, message: '请先登录' })
     return bearer
+  }
 
-  const session = await getUserSession(event)
-  const accessToken = session.secure?.accessToken?.trim()
-  if (accessToken)
-    return accessToken
-
+  try {
+    const session = await getUserSession(event)
+    const token = session.secure?.accessToken?.trim()
+    if (token)
+      return token
+  }
+  catch {
+    throw createError({ statusCode: 502, message: '登录状态暂时不可用' })
+  }
   throw createError({ statusCode: 401, message: '请先登录' })
 }

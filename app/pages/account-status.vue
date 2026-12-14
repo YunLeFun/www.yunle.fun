@@ -15,6 +15,7 @@ import {
   Undo2Icon,
   WifiOffIcon,
 } from '@lucide/vue'
+import { isValidAccessTimestamp } from '~~/shared/utils/account-access'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -44,9 +45,10 @@ useSeoMeta({
 })
 
 const route = useRoute()
-const returnTarget = computed(() =>
-  getSafeAccountStatusRedirect(Array.isArray(route.query.redirect) ? route.query.redirect[0] : route.query.redirect),
-)
+const returnTarget = computed(() => authReturnTarget(route))
+const epoch = useState('auth_epoch', () => 0)
+let disposed = false
+let operation = 0
 
 const { access, loading, refresh, recoverAccount } = useAccountAccess()
 const { user, logout, startLogin } = useTcbAuth()
@@ -131,8 +133,8 @@ const statusMeta = computed(() => {
 })
 
 function formatChinaTime(value?: number | null) {
-  if (!Number.isFinite(value))
-    return '永久'
+  if (!isValidAccessTimestamp(value))
+    return '待核查'
   return new Intl.DateTimeFormat('zh-CN', {
     timeZone: 'Asia/Shanghai',
     year: 'numeric',
@@ -141,42 +143,66 @@ function formatChinaTime(value?: number | null) {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
-  }).format(new Date(value!))
+  }).format(new Date(value))
+}
+
+function beginCheck() {
+  const id = ++operation
+  const started = epoch.value
+  const path = route.fullPath
+  const userId = user.value?.id
+  const current = () => !disposed && operation === id && epoch.value === started
+    && user.value?.id === userId && route.fullPath === path
+  return { userId, current }
+}
+
+function returnAfterCheck() {
+  return navigateTo(authLocation(returnTarget.value), { replace: true })
 }
 
 async function handleRecover() {
-  if (!access.value.recoverable || recovering.value)
+  if (!access.value.recoverable || recovering.value || loading.value)
+    return
+  const { userId, current } = beginCheck()
+  if (!userId)
     return
   recovering.value = true
   try {
-    await recoverAccount()
+    const resolved = await recoverAccount(userId)
+    if (!current())
+      return
     showRecoverConfirm.value = false
+    if (resolved.restricted)
+      return
     toast.add({
       title: '账号已恢复',
       description: '现有资料、会员、云币和登录绑定保持不变',
       color: 'success',
       icon: 'i-lucide-circle-check',
     })
-    await navigateTo('/')
+    await returnAfterCheck()
   }
-  catch (error) {
-    toast.add({
-      title: '恢复失败',
-      description: error instanceof Error ? error.message : '请稍后重试',
-      color: 'error',
-    })
-    await refresh(user.value?.id, true)
+  catch {
+    if (!current())
+      return
+    toast.add({ title: '恢复失败', description: '请稍后重试', color: 'error' })
+    await refresh(userId, true)
   }
   finally {
     recovering.value = false
   }
 }
 
-async function handleRecheck(silent = false) {
-  if (loading.value)
+async function handleRecheck(silent = false, force = true) {
+  if (force && loading.value)
     return
-  await refresh(user.value?.id, true)
-  if (!access.value.restricted) {
+  const { userId, current } = beginCheck()
+  if (!userId)
+    return
+  const resolved = await refresh(userId, force)
+  if (!current())
+    return
+  if (!resolved.restricted) {
     if (!silent) {
       toast.add({
         title: '账号状态已恢复正常',
@@ -184,11 +210,11 @@ async function handleRecheck(silent = false) {
         icon: 'i-lucide-circle-check',
       })
     }
-    await navigateTo(returnTarget.value, { replace: true })
+    await returnAfterCheck()
     return
   }
-  if (!silent && access.value.state === 'unavailable') {
-    const reason = access.value.unavailableReason
+  if (!silent && resolved.state === 'unavailable') {
+    const reason = resolved.unavailableReason
     toast.add({
       title: reason === 'session_expired'
         ? '登录状态已过期'
@@ -205,27 +231,33 @@ async function handleRecheck(silent = false) {
   }
 }
 
+const relogging = shallowRef(false)
 async function handleRelogin() {
-  if (typeof startLogin === 'function') {
-    await startLogin({ redirect: returnTarget.value })
+  if (relogging.value)
     return
+  operation++
+  relogging.value = true
+  try {
+    await startLogin({ redirect: returnTarget.value })
   }
-  await logout()
+  catch {
+    relogging.value = false
+    toast.add({ title: '无法跳转登录页', description: '请稍后重试', color: 'error' })
+  }
 }
 
 function handleNetworkOnline() {
-  if (access.value.state === 'unavailable' && access.value.unavailableReason !== 'session_expired' && !loading.value)
+  if (!relogging.value && access.value.state === 'unavailable' && access.value.unavailableReason !== 'session_expired' && !loading.value)
     void handleRecheck(true)
 }
 
-onMounted(async () => {
+onMounted(() => {
   window.addEventListener('online', handleNetworkOnline)
-  await refresh(user.value?.id)
-  if (!access.value.restricted)
-    await navigateTo(returnTarget.value, { replace: true })
+  void handleRecheck(true, false)
 })
 
 onBeforeUnmount(() => {
+  disposed = true
   window.removeEventListener('online', handleNetworkOnline)
 })
 </script>
@@ -295,7 +327,7 @@ onBeforeUnmount(() => {
               <CardHeader class="gap-1 px-4">
                 <CardDescription>可恢复截止时间</CardDescription>
                 <CardTitle class="text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">
-                  <time :datetime="access.scheduledAt ? new Date(access.scheduledAt).toISOString() : undefined">
+                  <time :datetime="isValidAccessTimestamp(access.scheduledAt) ? new Date(access.scheduledAt).toISOString() : undefined">
                     {{ formatChinaTime(access.scheduledAt) }}
                   </time>
                 </CardTitle>
@@ -428,6 +460,7 @@ onBeforeUnmount(() => {
             variant="brand"
             size="lg"
             class="min-h-12 w-full"
+            :disabled="relogging"
             @click="handleRelogin"
           >
             <KeyRoundIcon data-icon="inline-start" />
@@ -448,7 +481,7 @@ onBeforeUnmount(() => {
           </Button>
 
           <Button
-            v-else-if="access.state === 'active'"
+            v-else-if="access.state === 'active' && user?.id"
             as-child
             variant="brand"
             size="lg"

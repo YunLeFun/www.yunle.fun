@@ -337,6 +337,10 @@ describe('auth session persistence & dual-layer synchronization', () => {
 
   it('defers /api/_auth/session fetch in auth.global middleware on prerendered public routes while fetching on protected routes', async () => {
     const nuxtApp = useNuxtApp()
+    const { serverRendered } = nuxtApp.payload
+    const hydrating = nuxtApp.isHydrating
+    nuxtApp.payload.serverRendered = true
+    nuxtApp.isHydrating = true
     nuxtApp.payload.prerenderedAt = Date.now()
     readyState.value = false
     useState<boolean>('auth_ready').value = false
@@ -350,6 +354,8 @@ describe('auth session persistence & dual-layer synchronization', () => {
     expect(h.fetchServerSession).not.toHaveBeenCalled()
     expect(useState<boolean>('auth_ready').value).toBe(false)
 
+    nuxtApp.payload.serverRendered = serverRendered
+    nuxtApp.isHydrating = hydrating
     const protectedResult = await authMiddleware(
       { path: '/profile', fullPath: '/profile', query: {} } as never,
       { path: '/', fullPath: '/', query: {} } as never,
@@ -465,6 +471,7 @@ describe('auth session persistence & dual-layer synchronization', () => {
     await Promise.all([logoutPromise, reloginPromise])
 
     expect(order).toEqual(['logout:start', 'logout:done', 'login:seal'])
+    expect(h.auth.redirectToLogout).not.toHaveBeenCalled()
     expect(core.isAuthenticated.value).toBe(true)
     expect(sessionState.value?.user).toEqual({ uid: 'uid-7', name: 'Henry' })
   })

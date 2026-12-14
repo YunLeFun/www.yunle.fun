@@ -98,19 +98,38 @@ export function generateOidcState(): string {
   return generateRandomBase64Url(24)
 }
 
-export function saveOidcFlowState(
-  flow: OidcFlowState,
-  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage,
-): void {
-  if (!storage)
-    return
+function getOidcStorage() {
   try {
-    const existing = readOidcFlows(storage).filter(item => Date.now() - item.createdAt < OIDC_FLOW_TTL_MS && item.state !== flow.state)
-    existing.push(flow)
-    storage.setItem(OIDC_FLOW_STORAGE_KEY, JSON.stringify(existing.slice(-5)))
+    return globalThis.sessionStorage
   }
   catch {
-    // Ignore restricted sessionStorage errors cleanly; callback will surface missing state.
+    return undefined
+  }
+}
+
+export function clearOidcFlows() {
+  try {
+    getOidcStorage()?.removeItem(OIDC_FLOW_STORAGE_KEY)
+  }
+  catch {
+    // Storage may be disabled.
+  }
+}
+
+export function saveOidcFlowState(
+  flow: OidcFlowState,
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined = getOidcStorage(),
+): boolean {
+  if (!storage)
+    return false
+  try {
+    const existing = readOidcFlows(storage).filter(item => item.state !== flow.state)
+    existing.push(flow)
+    storage.setItem(OIDC_FLOW_STORAGE_KEY, JSON.stringify(existing.slice(-5)))
+    return true
+  }
+  catch {
+    return false
   }
 }
 
@@ -124,12 +143,14 @@ function readOidcFlows(
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed))
       return []
+    const now = Date.now()
     return parsed.filter((item): item is OidcFlowState =>
       Boolean(item && typeof item === 'object'
         && typeof item.state === 'string'
         && typeof item.verifier === 'string'
         && typeof item.redirect === 'string'
         && typeof item.createdAt === 'number'
+        && item.createdAt <= now && now - item.createdAt < OIDC_FLOW_TTL_MS
         && (item.silent === undefined || typeof item.silent === 'boolean')
         && (item.screenHint === undefined || item.screenHint === 'login' || item.screenHint === 'signup')
         && (item.purpose === undefined || item.purpose === 'login' || item.purpose === 'step_up')
@@ -144,15 +165,14 @@ function readOidcFlows(
 
 export function consumeOidcFlowState(
   state: string,
-  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage,
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined = getOidcStorage(),
 ): OidcFlowState | null {
   if (!storage || !state)
     return null
   try {
     const flows = readOidcFlows(storage)
-    const now = Date.now()
-    const match = flows.find(item => item.state === state && now - item.createdAt < OIDC_FLOW_TTL_MS) ?? null
-    const remaining = flows.filter(item => item.state !== state && now - item.createdAt < OIDC_FLOW_TTL_MS)
+    const match = flows.find(item => item.state === state) ?? null
+    const remaining = flows.filter(item => item.state !== state)
     if (remaining.length)
       storage.setItem(OIDC_FLOW_STORAGE_KEY, JSON.stringify(remaining))
     else
@@ -218,7 +238,7 @@ export function decodeJwtSub(token: string): string | null {
 
 export function saveStepUpToken(
   input: { action: StepUpAction, uid: string, accessToken: string, expiresAt?: number | null },
-  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage,
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined = getOidcStorage(),
 ): void {
   if (!storage || !input.uid.trim() || !input.accessToken.trim())
     return
@@ -243,7 +263,7 @@ export function saveStepUpToken(
 export function readStepUpToken(
   action: StepUpAction,
   expectedUid?: string | null,
-  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage,
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined = getOidcStorage(),
 ): StepUpTokenRecord | null {
   if (!storage)
     return null
@@ -281,7 +301,7 @@ export function readStepUpToken(
 export function consumeStepUpToken(
   action: StepUpAction,
   expectedUid?: string | null,
-  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage,
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined = getOidcStorage(),
 ): StepUpTokenRecord | null {
   const token = readStepUpToken(action, expectedUid, storage)
   if (token)
@@ -290,7 +310,7 @@ export function consumeStepUpToken(
 }
 
 export function clearStepUpToken(
-  storage: Pick<Storage, 'removeItem'> | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage,
+  storage: Pick<Storage, 'removeItem'> | undefined = getOidcStorage(),
 ): void {
   if (!storage)
     return

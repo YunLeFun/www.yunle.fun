@@ -7,8 +7,10 @@ import HeaderAuthArea from '../../app/components/HeaderAuthArea.vue'
 
 const h = vi.hoisted(() => ({
   s: {} as Record<string, any>,
+  navigateTo: vi.fn(),
 }))
 
+mockNuxtImport('navigateTo', () => h.navigateTo)
 mockNuxtImport('preloadComponents', () => (...args: unknown[]) => h.s.preloadComponents(...args))
 mockNuxtImport('useUserSession', () => () => ({
   ready: h.s.serverReady,
@@ -67,6 +69,7 @@ const globalStubs = {
 describe('headerAuthArea', () => {
   beforeEach(() => {
     localStorage.clear()
+    h.navigateTo.mockReset()
     h.s.authReady = ref(false)
     h.s.isAuthenticated = ref(false)
     h.s.serverReady = ref(true)
@@ -99,6 +102,7 @@ describe('headerAuthArea', () => {
     expect(useState<boolean>('auth_ready').value).toBe(true)
     expect(wrapper.text()).toContain('登录')
     expect(wrapper.find('[data-testid="header-auth-skeleton"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('keeps the complete auth skeleton visible while restoring a persisted session', async () => {
@@ -130,6 +134,7 @@ describe('headerAuthArea', () => {
     expect(h.s.preloadComponents).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('登录')
     expect(wrapper.find('[data-testid="header-auth-skeleton"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('switches atomically to the fixed authenticated slot after authentication', async () => {
@@ -159,6 +164,44 @@ describe('headerAuthArea', () => {
       || wrapper.find('[data-testid="user-menu-skeleton"]').exists(),
     ).toBe(true)
     expect(useState<boolean>('header_auth_area_ready').value).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('retains the raw home fragment when a restored session is restricted', async () => {
+    const raw = '/#section%2Btwo%2Fmore%3a%41'
+    const wrapper = await mountSuspended(HeaderAuthArea, { route: raw, global: { stubs: globalStubs } })
+    const original = window.location.href
+    window.history.replaceState(window.history.state, '', raw)
+    h.s.isAuthenticated.value = true
+    h.s.authReady.value = true
+    h.s.accountAccess.value = { restricted: true }
+    useState('auth_user').value = { id: 'u1' }
+    await vi.waitFor(() => expect(h.s.refreshAccountAccess).toHaveBeenCalled())
+    await flushPromises()
+    window.history.replaceState(window.history.state, '', original)
+    expect(h.navigateTo).toHaveBeenCalledWith({
+      path: '/account-status',
+      hash: '#section+two/more:A',
+      state: { ylfRedirectHash: '#section%2Btwo%2Fmore%3a%41' },
+    }, { replace: true })
+    expect(h.s.preloadComponents).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('does not mount the menu after logout during preload', async () => {
+    const wrapper = await mountSuspended(HeaderAuthArea, { global: { stubs: globalStubs } })
+    h.s.authReady.value = true
+    h.s.isAuthenticated.value = true
+    useState('auth_user').value = { id: 'u1' }
+    h.s.preloadComponents.mockImplementationOnce(async () => {
+      useState('auth_user').value = null
+      h.s.isAuthenticated.value = false
+    })
+    await vi.waitFor(() => expect(h.s.preloadComponents).toHaveBeenCalledOnce())
+    await flushPromises()
+    expect(useState('header_auth_area_ready').value).toBe(false)
+    expect(wrapper.find('[data-testid="notification-bell"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('switches to authenticated controls when a guest logs in after mount', async () => {

@@ -20,6 +20,8 @@ async function publicTokenDigest(token: string) {
 export function useRewardClaim() {
   const callRest = useYunleRest()
   const coin = useCoin()
+  const user = useState<{ id?: string } | null>('auth_user', () => null)
+  const epoch = useState('auth_epoch', () => 0)
   const loading = ref(false)
   const claiming = ref(false)
 
@@ -39,7 +41,10 @@ export function useRewardClaim() {
   }
 
   async function claim(token: string): Promise<RewardClaimResult> {
-    if (import.meta.server)
+    const userId = user.value?.id
+    const started = epoch.value
+    const current = () => user.value?.id === userId && epoch.value === started
+    if (import.meta.server || !userId || claiming.value)
       throw new Error('领取服务暂不可用')
     claiming.value = true
     try {
@@ -48,11 +53,13 @@ export function useRewardClaim() {
         method: 'POST',
         body: { linkDigest },
       })
+      if (!current())
+        throw new Error('登录状态已变化，请重新领取')
       const result = await callRest<RewardClaimResult>(
         '/v1/rewards/campaigns/claim',
         { method: 'POST', body: { token, rateTicket: ticket.rateTicket }, requiresAuth: true },
       )
-      if (result.status === 'succeeded')
+      if (current() && result.status === 'succeeded')
         await coin.refresh()
       return result
     }

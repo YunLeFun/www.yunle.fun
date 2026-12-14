@@ -3,6 +3,7 @@ import YlfButton from '@yunlefun/vue/components/YlfButton.vue'
 import YlfProgress from '@yunlefun/vue/components/YlfProgress.vue'
 import { useAuthAcquisition } from '~/composables/auth/useAcquisition'
 import { navigateAfterAuth } from '~/utils/authNavigation'
+import { authLink, resolvePostAuthDestination } from '~/utils/authRoutes'
 import { isSilentAuthError } from '~/utils/yunle-oidc'
 
 /**
@@ -29,6 +30,10 @@ const toast = useAppToast()
 const status = ref<'checking' | 'success' | 'error'>('checking')
 const message = ref('正在验证身份...')
 const isNativeApp = ref(false)
+const callback = new AbortController()
+const nuxtApp = useNuxtApp()
+const sessionEpoch = nuxtApp._serverSessionEpoch
+const current = () => !callback.signal.aborted && nuxtApp._serverSessionEpoch === sessionEpoch
 const retryTarget = ref('/login')
 const retryIsSignup = ref(false)
 let retryTimer: ReturnType<typeof setTimeout> | null = null
@@ -41,6 +46,7 @@ function clearRetryTimer() {
 }
 
 onBeforeUnmount(() => {
+  callback.abort()
   clearRetryTimer()
 })
 
@@ -62,7 +68,7 @@ function handleNativeAppCallback(): boolean {
   const deeplink = `yunlefun://auth/callback?code=${encodeURIComponent(code)}&state=${encodeURIComponent(state)}`
   window.location.href = deeplink
 
-  setTimeout(() => {
+  retryTimer = setTimeout(() => {
     status.value = 'success'
     message.value = '授权成功，请返回云乐坊 App'
   }, 1500)
@@ -116,27 +122,15 @@ function friendlyAuthError(raw: string): string {
   return '登录未完成，请重新尝试'
 }
 
-function resolveRetryTarget(state: string | null): { target: string, isSignup: boolean } {
-  if (!state)
-    return { target: '/login', isSignup: false }
-  const flow = auth.consumeErrorFlow?.(state)
-  if (!flow)
-    return { target: '/login', isSignup: false }
-  const isSignup = flow.screenHint === 'signup'
-  const basePath = isSignup ? '/signup' : '/login'
-  const hasCustomRedirect = Boolean(flow.redirect && flow.redirect !== '/')
-  const target = hasCustomRedirect
-    ? `${basePath}?redirect=${encodeURIComponent(flow.redirect)}`
-    : basePath
-  return {
-    target,
-    isSignup,
-  }
+function rememberRedirect(redirect: string, screen?: 'login' | 'signup') {
+  retryIsSignup.value = screen === 'signup'
+  retryTarget.value = authLink(retryIsSignup.value ? '/signup' : '/login', redirect)
 }
 
 function navigateToRetry() {
   clearRetryTimer()
-  void router.push(retryTarget.value)
+  if (current())
+    void navigateAfterAuth(router, toast, retryTarget.value)
 }
 
 onMounted(async () => {
@@ -149,19 +143,26 @@ onMounted(async () => {
   const rawError = params.get('error')
 
   try {
-    if (rawError && state && isSilentAuthError(rawError)) {
-      const silentRedirect = auth.consumeSilentError?.(state)
-      if (silentRedirect !== null && silentRedirect !== undefined) {
-        await router.replace(silentRedirect)
-        return
+    if (rawError || !code || !state) {
+      const flow = state ? auth.consumeErrorFlow(state) : null
+      if (flow) {
+        if (flow.silent && rawError && isSilentAuthError(rawError)) {
+          await navigateAfterAuth(router, toast, resolvePostAuthDestination(flow.redirect))
+          return
+        }
+        rememberRedirect(flow.redirect, flow.screenHint)
       }
+      throw new Error(rawError ? mapOidcProviderError(rawError) : '回调参数缺失，请重新发起登录')
     }
-    if (rawError)
-      throw new Error(mapOidcProviderError(rawError))
-    if (!code || !state)
-      throw new Error('回调参数缺失，请重新发起登录')
 
-    const { redirect, silent, purpose } = await completeCallback({ code, state })
+    const { redirect, silent, purpose } = await completeCallback({
+      code,
+      state,
+      signal: callback.signal,
+      onRedirect: rememberRedirect,
+    })
+    if (!current())
+      return
     if (purpose === 'step_up') {
       status.value = 'success'
       message.value = '身份验证成功！正在返回...'
@@ -170,16 +171,21 @@ onMounted(async () => {
         description: '请在确认窗口中完成后续操作',
         color: 'success',
       })
-      await navigateAfterAuth(router, toast, redirect)
+      await navigateAfterAuth(router, toast, resolvePostAuthDestination(redirect))
       return
     }
 
     await fetchUser()
+    if (!current())
+      return
 
     if (!isAuthenticated.value || !user.value)
       throw new Error('未能获取用户信息，请重试')
 
-    await recordAfterOAuthAuthentication('unknown', user.value.id, state)
+    const userId = user.value.id
+    await recordAfterOAuthAuthentication('unknown', userId, state)
+    if (!current() || !isAuthenticated.value || user.value?.id !== userId)
+      return
 
     status.value = 'success'
     message.value = '登录成功！正在跳转...'
@@ -192,15 +198,12 @@ onMounted(async () => {
       })
     }
 
-    await navigateAfterAuth(router, toast, redirect)
+    await navigateAfterAuth(router, toast, resolvePostAuthDestination(redirect))
   }
   catch (err: unknown) {
-    const recovered = resolveRetryTarget(state)
-    retryTarget.value = recovered.target
-    retryIsSignup.value = recovered.isSignup
-
+    if (!current())
+      return
     const errMsg = friendlyAuthError(extractErrorMessage(err))
-    console.error('OIDC 回调处理失败:', err)
     status.value = 'error'
     message.value = errMsg
 
@@ -209,9 +212,7 @@ onMounted(async () => {
       description: errMsg,
       color: 'error',
     })
-    retryTimer = setTimeout(() => {
-      void router.push(retryTarget.value)
-    }, 3000)
+    retryTimer = setTimeout(navigateToRetry, 3000)
   }
 })
 </script>

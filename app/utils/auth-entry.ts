@@ -1,4 +1,4 @@
-import { getSafeLoginRedirect } from './authRoutes'
+import { resolvePostAuthDestination } from './authRoutes'
 
 /**
  * 登录页的「来路」：用户是从哪里被送到 /login 的，登录完成后又要回到哪里。
@@ -36,7 +36,7 @@ function labelForPath(path: string) {
 }
 
 export function parseAuthEntry(rawRedirect: unknown): AuthEntry {
-  const redirect = getSafeLoginRedirect(rawRedirect)
+  const redirect = resolvePostAuthDestination(rawRedirect)
   if (redirect === '/')
     return { kind: 'direct', redirect: '/' }
 
@@ -47,11 +47,4 @@ export function parseAuthEntry(rawRedirect: unknown): AuthEntry {
     return { kind: 'device', redirect, userCode: firstQuery(url.searchParams, 'code') || null }
 
   return { kind: 'page', redirect, label: labelForPath(path) }
-}
-
-/** 在登录 / 注册之间切换时保留来路，避免绕一圈后丢掉回跳目标。 */
-export function withAuthRedirect(path: '/login' | '/signup', entry: AuthEntry) {
-  return entry.kind === 'direct'
-    ? { path }
-    : { path, query: { redirect: entry.redirect } }
 }

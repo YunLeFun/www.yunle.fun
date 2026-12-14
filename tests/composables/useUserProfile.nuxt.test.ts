@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, shallowRef } from 'vue'
 import { clearNuxtState, useRuntimeConfig, useState } from '#imports'
 import { useUserProfile } from '../../app/composables/useUserProfile'
-import { clearPublicProfileClientCache, getCachedPublicProfileDirect } from '../../app/utils/public-profile-client'
+import { clearPublicProfileClientCache, getCachedPublicProfileDirect, seedPublicProfileCache } from '../../app/utils/public-profile-client'
 
 const h = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -76,13 +76,28 @@ describe('useUserProfile direct fetch, client cache, and write-through', () => {
       query: { userId: 'u-1' },
       redirect: 'error',
       retry: 0,
-      timeout: 5_000,
+      signal: expect.any(AbortSignal),
       ignoreResponseError: true,
     })
 
     // Dual-indexed by login: subsequent lookup by login hits memory cache with 0 network calls
     await expect(profileFlow.getProfile({ login: 'ALICE' })).resolves.toEqual(alice)
     expect(h.rawFetch).toHaveBeenCalledTimes(1)
+    harness.unmount()
+  })
+
+  it('preserves a newer username when older profile reads complete late', async () => {
+    const harness = await mountSuspended(Harness)
+    const old = makeProfile()
+    const updated = makeProfile({ login: 'fresh_login' })
+    h.rawFetch.mockResolvedValue({ ok: true, status: 200, _data: old })
+    const readUid = profileFlow.getProfile({ userId: old.userId })
+    const readLogin = profileFlow.getProfile({ login: 'alice' })
+    seedPublicProfileCache(updated)
+    expect(await readUid).toEqual(updated)
+    expect(await readLogin).toBeNull()
+    expect(await profileFlow.getProfile({ login: 'fresh_login' })).toEqual(updated)
+    expect(h.rawFetch).toHaveBeenCalledTimes(2)
     harness.unmount()
   })
 

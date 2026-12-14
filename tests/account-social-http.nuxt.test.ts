@@ -87,7 +87,9 @@ describe('account social & inbox HTTP transport path', () => {
       method: 'GET',
       headers: {},
       ignoreResponseError: true,
-      timeout: 15_000,
+      signal: expect.any(AbortSignal),
+      redirect: 'error',
+      credentials: 'omit',
       retry: 0,
     })
 
@@ -119,7 +121,9 @@ describe('account social & inbox HTTP transport path', () => {
         authorization: 'Bearer user-jwt',
       },
       ignoreResponseError: true,
-      timeout: 15_000,
+      signal: expect.any(AbortSignal),
+      redirect: 'error',
+      credentials: 'omit',
       retry: 0,
     })
     harness.unmount()
@@ -159,7 +163,9 @@ describe('account social & inbox HTTP transport path', () => {
       },
       query: { skip: 0, limit: 20, restrictionResponse: 'v1' },
       ignoreResponseError: true,
-      timeout: 15_000,
+      signal: expect.any(AbortSignal),
+      redirect: 'error',
+      credentials: 'omit',
       retry: 0,
     })
     expect(notifFlow.restricted.value).toBe(true)
@@ -188,7 +194,9 @@ describe('account social & inbox HTTP transport path', () => {
       query: { restrictionResponse: 'v1' },
       body: { nickname: '测试昵称' },
       ignoreResponseError: true,
-      timeout: 15_000,
+      signal: expect.any(AbortSignal),
+      redirect: 'error',
+      credentials: 'omit',
       retry: 0,
     })
     user.value = { id: 'user-2' }
@@ -224,7 +232,9 @@ describe('account social & inbox HTTP transport path', () => {
       },
       query: { skip: 0, limit: 10 },
       ignoreResponseError: true,
-      timeout: 15_000,
+      signal: expect.any(AbortSignal),
+      redirect: 'error',
+      credentials: 'omit',
       retry: 0,
     })
 
@@ -250,7 +260,9 @@ describe('account social & inbox HTTP transport path', () => {
       query: { restrictionResponse: 'v1' },
       body: { kind: 'explore', appId: 'app-1', eventId: expect.any(String) },
       ignoreResponseError: true,
-      timeout: 15_000,
+      signal: expect.any(AbortSignal),
+      redirect: 'error',
+      credentials: 'omit',
       retry: 0,
     })
     harness.unmount()

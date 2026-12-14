@@ -50,6 +50,7 @@ async function mountPage() {
 describe('共享权益领取页', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    window.sessionStorage.clear()
     h.state.inspect = vi.fn().mockResolvedValue(structuredClone(activeCampaign))
     h.state.claim = vi.fn().mockResolvedValue({
       claimId: 'claim-1',
@@ -72,8 +73,11 @@ describe('共享权益领取页', () => {
     expect(wrapper.text()).not.toContain('剩余 50 份')
     expect(wrapper.text()).toContain('每个账户限领一次')
     expect(wrapper.text()).toContain('领取后长期有效')
-    expect(wrapper.get('a[href^="/login?redirect="]').attributes('href'))
-      .toBe('/login?redirect=%2Fclaim%23abcdefghijklmnopqrstuvwxyz1234567890ABCDEFG')
+    expect(window.sessionStorage.getItem('ylf_account_status_return_hash')).toBeNull()
+    const loginLink = wrapper.get('a[href^="/login?redirect="]')
+    expect(loginLink.attributes('href')).toBe('/login?redirect=%2Fclaim#abcdefghijklmnopqrstuvwxyz1234567890ABCDEFG')
+    await loginLink.trigger('click')
+    expect(window.sessionStorage.getItem('ylf_account_status_return_hash')).toBeNull()
     expect(h.state.claim).not.toHaveBeenCalled()
   })
 
@@ -128,6 +132,24 @@ describe('共享权益领取页', () => {
       balanceAfter: 180,
     })
     await flushPromises()
+  })
+
+  it('discards an earlier claim and balance when the account changes', async () => {
+    h.state.user.value = { id: 'user-1' }
+    let finish!: (result: unknown) => void
+    h.state.claim.mockReturnValueOnce(new Promise((resolve) => {
+      finish = resolve
+    }))
+    const wrapper = await mountPage()
+    await wrapper.get('[data-testid="claim-button"]').trigger('click')
+    expect(h.state.claim).toHaveBeenCalledOnce()
+    h.state.user.value = { id: 'user-2' }
+    finish({ status: 'succeeded', balanceAfter: 180 })
+    await flushPromises()
+    expect(h.state.inspect).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).not.toContain('领取成功')
+    expect(wrapper.text()).not.toContain('180 云币')
+    wrapper.unmount()
   })
 
   it('处理中状态不诱导重复领取，不可用链接不泄露活动信息', async () => {

@@ -1,7 +1,14 @@
-import { isPublicAuthRoute } from '~/utils/authRoutes'
-
 export default defineNuxtPlugin(async (nuxtApp) => {
-  const pathname = typeof window !== 'undefined' ? window.location.pathname : ''
+  // Retire the path-only handoff used by older tabs. Never read it back.
+  try {
+    window.sessionStorage.removeItem('ylf_account_status_return_hash')
+  }
+  catch {
+    // Private browsing can disable storage.
+  }
+  const pathname = normalizeRoutePath(window.location.pathname)
+  const epoch = useState('auth_epoch', () => 0)
+  const started = epoch.value
   const cookieSessionEnabled = useRuntimeConfig().public.cookieSession === true
   const isProtectedBootstrapRoute = Boolean(pathname) && !isPublicAuthRoute(pathname)
 
@@ -14,22 +21,34 @@ export default defineNuxtPlugin(async (nuxtApp) => {
       await useUserSession().fetch()
     }
   }
-  else if (Boolean(nuxtApp.payload.prerenderedAt) && isProtectedBootstrapRoute) {
+  else if (nuxtApp.payload.prerenderedAt && (isProtectedBootstrapRoute || pathname === '/login')) {
     // 预渲染受保护页（如 /wallet）：不阻塞水合，同时消费内联 <head> 启动的 bootstrap 请求，
     // 并在挂载后并发预取钱包数据与恢复完整会话。
     const bootstrapPromise = cookieSessionEnabled
       ? import('~/composables/auth/useServerSession').then(m => m.useServerSession().bootstrapFromCookie())
       : Promise.resolve(false)
 
-    nuxtApp.hook('app:mounted', async () => {
+    // app:mounted can precede hydration of an async page inside Suspense.
+    nuxtApp.hooks.hookOnce('app:suspense:resolve', async () => {
+      // During deferred hydration Nuxt temporarily exposes the bare payload
+      // route. The browser still holds the complete, original return URL.
+      const { location } = window
+      const router = useRouter()
+      const route = router.resolve(location.pathname + location.search + location.hash)
+      const locationKey = () => normalizedRouterPath(location.pathname + location.search) + location.hash
+      const original = locationKey()
+      const stillHere = () => epoch.value === started && locationKey() === original
+        && normalizeRoutePath(route.path) === pathname
       const restored = await bootstrapPromise
+      if (!stillHere())
+        return
       if (restored) {
-        if (pathname === '/wallet' || pathname === '/wallet/') {
+        if (pathname === '/wallet') {
           const asset = new URLSearchParams(window.location.search).get('asset') === 'ai-points'
             ? 'ai-points'
             : 'coin'
           if (asset === 'coin')
-            void import('~/composables/useWalletData').then(m => m.prefetchWalletOnSession(asset))
+            void import('~/composables/useWalletData').then(m => stillHere() ? m.prefetchWalletOnSession(asset) : undefined)
         }
 
         const [{ useTcbAuthSession }, { useAccountAccess }] = await Promise.all([
@@ -37,26 +56,31 @@ export default defineNuxtPlugin(async (nuxtApp) => {
           import('~/composables/useAccountAccess'),
         ])
         const { checkAuthStatus, isAuthenticated, user } = useTcbAuthSession()
+        if (!stillHere())
+          return
         await checkAuthStatus()
-        if (isAuthenticated.value) {
-          const { access, refresh } = useAccountAccess()
-          await refresh(user.value?.id)
-          const route = useRoute()
-          if (access.value.restricted && route.path !== '/account-status')
-            await navigateTo(buildAccountStatusLocation(route.fullPath))
+        if (isAuthenticated.value && user.value?.id) {
+          if (!stillHere())
+            return
+          const userId = user.value.id
+          const { refresh } = useAccountAccess()
+          const resolvedAccess = await refresh(userId)
+          if (!stillHere() || !isAuthenticated.value || user.value?.id !== userId)
+            return
+          // Nuxt may still be running middleware for the deferred URL. In that
+          // window navigateTo returns a guard result instead of navigating.
+          if (resolvedAccess.restricted)
+            await router.replace(authRedirect('/account-status', route))
+          else if (pathname === '/login')
+            await router.replace(authLocation(authReturnTarget(route)))
           return
         }
       }
 
       useState<boolean>('auth_ready', () => false).value = true
-      const route = useRoute()
       const currentUser = useState<{ id?: string } | null>('auth_user', () => null)
-      if (!currentUser.value?.id && !isPublicAuthRoute(route.path)) {
-        await navigateTo({
-          path: '/login',
-          query: { redirect: route.fullPath },
-        }, { replace: true })
-      }
+      if (!currentUser.value?.id && locationKey() === original && !isPublicAuthRoute(route.path))
+        await router.replace(authRedirect('/login', route))
     })
   }
   else if (Boolean(nuxtApp.payload.prerenderedAt) || Boolean(nuxtApp.payload.isCached)) {

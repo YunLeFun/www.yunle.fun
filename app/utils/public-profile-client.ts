@@ -1,4 +1,5 @@
 import type { UserProfile } from '~/types/social'
+import { normalizeHttpBase, withRequestDeadline } from '../../shared/utils/http'
 
 export type PublicProfileLookup = { identifier: string } | { userId: string } | { login: string }
 
@@ -32,11 +33,13 @@ interface ClientCacheEntry {
   expiresAt: number
 }
 
+let writeRevision = 0
 const profileCache = new Map<string, ClientCacheEntry>()
 const uidToLogin = new Map<string, string>()
 const profileInflight = new Map<string, Promise<UserProfile | null>>()
 
 export function clearPublicProfileClientCache(): void {
+  writeRevision++
   profileCache.clear()
   uidToLogin.clear()
   profileInflight.clear()
@@ -52,6 +55,11 @@ function setCacheEntry(key: string, entry: ClientCacheEntry): void {
 }
 
 export function seedPublicProfileCache(profile: UserProfile): void {
+  writeRevision++
+  storeProfile(profile)
+}
+
+function storeProfile(profile: UserProfile): void {
   if (!profile || typeof profile.userId !== 'string' || !profile.userId)
     return
   const expiresAt = Date.now() + CLIENT_CACHE_FRESH_MS
@@ -109,22 +117,26 @@ export async function fetchPublicProfileDirect(
   query: PublicProfileQuery,
   options: PublicProfileDirectOptions,
 ): Promise<UserProfile | null> {
-  const origin = options.apiOrigin.replace(/\/+$/, '')
+  const origin = normalizeHttpBase(options.apiOrigin)
+  if (!origin)
+    throw new Error('公开资料服务配置无效')
   const rawFetch: PublicProfileRawFetch = options.fetchRaw
     ?? ((url, init) => ($fetch.raw as unknown as PublicProfileRawFetch)(url, init))
 
-  const response = await rawFetch(`${origin}/v1/account/profiles`, {
+  const response = await withRequestDeadline(DIRECT_TIMEOUT_MS, signal => rawFetch(`${origin}/v1/account/profiles`, {
     query,
     redirect: 'error',
     retry: 0,
-    timeout: DIRECT_TIMEOUT_MS,
+    signal,
     ignoreResponseError: true,
-  })
+  }))
   if (response.status === 404)
     return null
   const data = response._data as UserProfile | undefined
-  if (response.status !== 200 || !data || typeof data.userId !== 'string')
+  if (response.status !== 200 || !data || typeof data.userId !== 'string' || !data.userId
+    || (query.userId && data.userId !== query.userId)) {
     throw new Error('Invalid public profile response')
+  }
   return data
 }
 
@@ -165,10 +177,20 @@ export async function getCachedPublicProfileDirect(
       return existing
   }
 
+  const started = writeRevision
   const promise = resolvePublicProfileDirect(lookup, options)
     .then((profile) => {
-      if (useCache && profile)
-        seedPublicProfileCache(profile)
+      // A slower read must never undo a profile write or restore an old login.
+      if (useCache && started !== writeRevision) {
+        const fresh = readFreshCache(lookup)
+        if (fresh)
+          return fresh
+        if (profile && readFreshCache({ userId: profile.userId }))
+          return null
+      }
+      else if (useCache && profile) {
+        storeProfile(profile)
+      }
       return profile
     })
     .finally(() => {

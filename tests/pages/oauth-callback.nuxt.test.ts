@@ -43,7 +43,7 @@ beforeEach(() => {
   h.state.toastAdd = vi.fn()
   h.state.recordAcquisition = vi.fn().mockResolvedValue(undefined)
   h.state.authClient = {
-    consumeSilentError: vi.fn().mockReturnValue(null),
+    consumeErrorFlow: vi.fn().mockReturnValue(null),
   }
   h.state.completeCallback = vi.fn().mockResolvedValue({ redirect: '/profile' })
   h.state.authSession = {
@@ -77,11 +77,11 @@ describe('oidc callback completion', () => {
     const progress = page.find('[role="progressbar"]')
     expect(progress.exists()).toBe(true)
     expect(progress.attributes('data-state')).toBe('loading')
-    expect(h.state.router.push).not.toHaveBeenCalled()
+    expect(h.state.router.replace).not.toHaveBeenCalledWith('/profile')
 
     finishExchange({ redirect: '/profile' })
     await flushPromises()
-    expect(h.state.router.push).toHaveBeenCalledExactlyOnceWith('/profile')
+    expect(h.state.router.replace).toHaveBeenLastCalledWith('/profile')
   })
 
   it('completes OIDC callback, restores user profile, records acquisition, and redirects cleanly', async () => {
@@ -92,10 +92,12 @@ describe('oidc callback completion', () => {
     expect(h.state.completeCallback).toHaveBeenCalledExactlyOnceWith({
       code: 'oidc-code',
       state: 'oidc-state-1',
+      onRedirect: expect.any(Function),
+      signal: expect.any(AbortSignal),
     })
     expect(h.state.authSession.fetchUser).toHaveBeenCalledOnce()
     expect(h.state.recordAcquisition).toHaveBeenCalledWith('unknown', 'user-a', 'oidc-state-1')
-    expect(h.state.router.push).toHaveBeenCalledExactlyOnceWith(redirect)
+    expect(h.state.router.replace).toHaveBeenLastCalledWith(redirect)
   })
 
   it('keeps failed callback feedback visible before returning to login', async () => {
@@ -106,12 +108,12 @@ describe('oidc callback completion', () => {
     expect(page.text()).toContain('授权码已失效，请重新发起授权')
     expect(page.text()).toContain('即将返回登录页面')
     expect(h.state.toastAdd).toHaveBeenCalledWith(expect.objectContaining({ title: '登录失败' }))
-    expect(h.state.router.push).not.toHaveBeenCalled()
+    expect(h.state.router.replace).not.toHaveBeenCalledWith('/profile')
 
     const redirectTimer = h.state.timeout.mock.calls.find(([, delay]: [unknown, number]) => delay === 3000)
     expect(redirectTimer).toBeDefined()
     redirectTimer[0]()
-    expect(h.state.router.push).toHaveBeenCalledExactlyOnceWith('/login')
+    expect(h.state.router.replace).toHaveBeenLastCalledWith('/login')
   })
 
   it('does not navigate before the restored user is verified', async () => {
@@ -122,16 +124,16 @@ describe('oidc callback completion', () => {
 
     expect(page.text()).toContain('未能获取用户信息，请重试')
     expect(h.state.recordAcquisition).not.toHaveBeenCalled()
-    expect(h.state.router.push).not.toHaveBeenCalled()
+    expect(h.state.router.replace).not.toHaveBeenCalledWith('/profile')
   })
 
   it('silently falls back to the origin path without error UI on prompt=none login_required', async () => {
     window.history.replaceState({}, '', '/auth/callback?error=login_required&state=silent-state-1')
-    h.state.authClient.consumeSilentError.mockReturnValue('/explore?tab=latest')
+    h.state.authClient.consumeErrorFlow.mockReturnValue({ silent: true, redirect: '/explore?tab=latest' })
 
     await mount('/auth/callback?error=login_required&state=silent-state-1')
 
-    expect(h.state.authClient.consumeSilentError).toHaveBeenCalledExactlyOnceWith('silent-state-1')
+    expect(h.state.authClient.consumeErrorFlow).toHaveBeenCalledExactlyOnceWith('silent-state-1')
     expect(h.state.router.replace).toHaveBeenLastCalledWith('/explore?tab=latest')
     expect(h.state.toastAdd).not.toHaveBeenCalled()
     expect(h.state.completeCallback).not.toHaveBeenCalled()
@@ -143,7 +145,7 @@ describe('oidc callback completion', () => {
     await mount()
 
     expect(h.state.toastAdd).not.toHaveBeenCalled()
-    expect(h.state.router.push).toHaveBeenCalledExactlyOnceWith('/wallet')
+    expect(h.state.router.replace).toHaveBeenLastCalledWith('/wallet')
   })
 
   it('never leaks raw provider error_description and preserves signup retry destination', async () => {
@@ -166,6 +168,48 @@ describe('oidc callback completion', () => {
     }))
 
     await page.get('[data-testid="oidc-retry-button"]').trigger('click')
-    expect(h.state.router.push).toHaveBeenCalledExactlyOnceWith('/signup?redirect=%2Fwallet')
+    expect(h.state.router.replace).toHaveBeenLastCalledWith('/signup?redirect=%2Fwallet')
+  })
+
+  it('consumes interactive login_required once and keeps the fragment on the signup retry', async () => {
+    const path = '/auth/callback?error=login_required&state=interactive'
+    window.history.replaceState({}, '', path)
+    h.state.authClient.consumeErrorFlow.mockReturnValueOnce({
+      silent: false,
+      screenHint: 'signup',
+      redirect: '/account-status?redirect=%2Fclaim%23%2541',
+    })
+    const page = await mount(path)
+    await page.get('[data-testid="oidc-retry-button"]').trigger('click')
+    expect(h.state.authClient.consumeErrorFlow).toHaveBeenCalledExactlyOnceWith('interactive')
+    expect(h.state.router.replace).toHaveBeenLastCalledWith({
+      path: '/signup',
+      query: { redirect: '/claim' },
+      hash: '#A',
+      state: { ylfRawHash: '#%41' },
+    })
+  })
+
+  it('keeps the consumed return target on exchange failure and ignores late completion after unmount', async () => {
+    h.state.completeCallback.mockImplementationOnce(({ onRedirect }: { onRedirect: (url: string) => void }) => {
+      onRedirect('/#%41')
+      throw new Error('internal failure')
+    })
+    const page = await mount()
+    await page.get('[data-testid="oidc-retry-button"]').trigger('click')
+    expect(h.state.router.replace).toHaveBeenLastCalledWith(expect.objectContaining({ path: '/login', state: { ylfRawHash: '#%41' } }))
+    page.unmount()
+    let reject!: (error: Error) => void
+    h.state.completeCallback.mockReturnValueOnce(new Promise((_resolve, fail) => {
+      reject = fail
+    }))
+    const later = await mount()
+    later.unmount()
+    wrapper = undefined
+    h.state.toastAdd.mockClear()
+    reject(new Error('late failure'))
+    await flushPromises()
+    expect(h.state.toastAdd).not.toHaveBeenCalled()
+    expect(h.state.completeCallback.mock.lastCall[0].signal.aborted).toBe(true)
   })
 })

@@ -58,11 +58,23 @@ describe('authentication acquisition recording', () => {
   it('bounds a hanging write so successful authentication can continue', async () => {
     vi.useFakeTimers()
     captureAcquisitionEntry(new URL('https://www.yunle.fun/?utm_source=zhihu'), '', {})
-    const httpFetch = vi.fn(() => new Promise(() => {}))
-    const completed = useAuthAcquisition(authenticated(), { financeOrigin: 'https://api.yunle.fun', httpFetch: httpFetch as never }).recordAfterAuthentication('phone_otp', userId)
+    const httpFetch = vi.fn()
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockResolvedValueOnce({ ok: true, status: 200, _data: { ok: true, status: 'recorded' } })
+    const completed = useAuthAcquisition(authenticated(), { financeOrigin: 'https://api.yunle.fun', httpFetch }).recordAfterAuthentication('phone_otp', userId)
     await vi.advanceTimersByTimeAsync(ACQUISITION_WRITE_TIMEOUT_MS)
     await expect(completed).resolves.toBeUndefined()
     expect(currentAcquisitionAttempt()?.context?.registerTouch?.utmSource).toBe('zhihu')
+    // Returning control to login leaves exactly one bounded request. Do not
+    // retry until it actually terminates, even when the transport ignores abort.
+    const signal = httpFetch.mock.calls[0]![1].signal as AbortSignal
+    await vi.advanceTimersByTimeAsync(14_999 - ACQUISITION_WRITE_TIMEOUT_MS)
+    expect(signal.aborted).toBe(false)
+    expect(httpFetch).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(signal.aborted).toBe(true)
+    expect(httpFetch).toHaveBeenCalledTimes(2)
+    expect(readPendingAcquisition()).toBeNull()
     expect(vi.getTimerCount()).toBe(0)
   })
 
