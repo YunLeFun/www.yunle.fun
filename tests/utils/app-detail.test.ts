@@ -187,8 +187,10 @@ describe('app-detail utilities', () => {
       expect(meta.clients.hasAndroidClient).toBe(false)
       expect(meta.clients.macosDmgUrl).toBe('https://github.com/YunYouJun/saier/releases/latest/download/Saier-Studio.dmg')
       expect(meta.clients.macosStatusLabel).toBe('桌面预览版 · 支持本地打包 DMG')
-      expect(meta.clients.windowsInstallerUrl).toBeNull()
-      expect(meta.clients.windowsStatusLabel).toBe('桌面端适配中 · 开放源码体验')
+      expect(meta.clients.windowsInstallerUrl).toBe('https://github.com/YunYouJun/saier/releases/latest/download/Saier-Studio-windows-x86_64-setup.exe')
+      expect(meta.clients.windowsStatusLabel).toBeNull()
+      const override = 'https://dl.yunle.fun/saier/custom.exe'
+      expect(resolveAppDetailMeta(app, { clientOverrides: { windows: { installerUrl: override } } }).clients.windowsInstallerUrl).toBe(override)
       expect(meta.clients.githubReleasesUrl).toBe('https://github.com/YunYouJun/saier/releases')
     })
 

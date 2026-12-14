@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { AppDetailMeta } from '~/utils/app-detail'
+import { useSaierWindowsRelease } from '~/composables/useSaierWindowsRelease'
+import { saierWindowsFallback } from '~/utils/saier-release'
 
 const props = defineProps<{
   meta: AppDetailMeta
@@ -33,6 +35,9 @@ interface PlatformDownloadCard {
 }
 
 const clients = computed(() => props.meta.clients)
+const saierWindows = useSaierWindowsRelease(() =>
+  props.meta.landing?.slug === 'saier' && clients.value.windowsInstallerUrl === saierWindowsFallback.installer,
+)
 
 const platformCards = computed<PlatformDownloadCard[]>(() => {
   const cards: PlatformDownloadCard[] = []
@@ -142,7 +147,7 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
       id: 'windows',
       title: 'Windows',
       icon: 'i-ri-windows-fill',
-      url: c.windowsInstallerUrl,
+      url: saierWindows.value?.installer ?? c.windowsInstallerUrl,
       defaultActionLabel: c.windowsActionLabel || '下载 Windows 安装包',
       minVersion: c.windowsMinimumVersion,
       statusLabel: c.windowsStatusLabel,
@@ -171,6 +176,15 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
       : !spec.statusLabel && c.githubReleasesUrl
           ? [{ href: c.githubReleasesUrl, label: '前往 Releases 获取', icon: 'i-lucide-package', color: 'neutral', variant: 'outline' }]
           : []
+    if (spec.id === 'windows' && saierWindows.value) {
+      actions.push({
+        href: saierWindows.value.portable,
+        label: '下载便携版 (.zip)',
+        icon: 'i-lucide-package',
+        color: 'neutral',
+        variant: 'outline',
+      })
+    }
     cards.push({
       id: spec.id,
       title: spec.title,

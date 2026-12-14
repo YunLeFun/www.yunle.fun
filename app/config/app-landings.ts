@@ -1,4 +1,5 @@
 import type { AppClientDownloads, AppRecord } from '../types/app'
+import { saierWindowsFallback } from '../utils/saier-release'
 
 export type AppLandingShowcaseId = 'todo-multiplatform' | 'saier-studio' | 'cook-kitchen' | 'life-moments'
 
@@ -207,7 +208,7 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
   saier: {
     slug: 'saier',
     tagline: '打开就能画的轻量化绘板，保留顺手压感、纯净延时与作品保护',
-    eyebrowTag: '浏览器即开即画 · 原生桌面端开发中',
+    eyebrowTag: '浏览器即开即画 · Windows 桌面版已上线',
     accent: '#2563eb',
     clientsSubtitle: '专注纯手绘创作 · 作品归你所有 · 云乐坊统一账号同步',
     docsUrl: 'https://docs.saier.yunle.fun',
@@ -228,12 +229,13 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
         description: '原生数位板低延迟压感与 SAI2 风格抖动修正，支持 30 秒纯净延时导出、多图层 PSD 与 3D 构图参考。',
       },
       windows: {
-        minimumVersion: 'Windows 10 / 11',
-        statusLabel: '桌面端适配中 · 开放源码体验',
-        description: '同样流畅的原生手绘手感与防抖体验，支持多图层 PSD 互通、3D 构图参考与 Blender 实时联动。',
+        minimumVersion: 'Windows 10 / 11 · x64',
+        installerUrl: saierWindowsFallback.installer,
+        actionLabel: '下载安装版 (.exe)',
+        description: '按 W 切换压感水彩，轻压取色，加压上色。支持数位板压感曲线、防抖和多图层 PSD。',
       },
       githubReleasesUrl: 'https://github.com/YunYouJun/saier/releases',
-      releasesDescription: '查看版本更新日志、桌面端预览包、Blender 构图插件与 @saier/* 开源包',
+      releasesDescription: '查看版本更新日志、桌面安装包、校验值、Blender 构图插件与 @saier/* 开源包',
     },
     fallbackRecord: {
       _id: 'official-saier',
@@ -312,9 +314,10 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
         ],
       },
       {
-        title: '桌面端预览、Blender 联动与开源开发（进阶）',
-        summary: '面向想提前体验原生桌面端、3D 构图联动，或在自有项目中嵌入画板引擎的开发者。',
+        title: '桌面版下载、Blender 联动与开源开发（进阶）',
+        summary: 'Windows 用户可以选择安装版或便携版，也可以从源码构建桌面应用。',
         steps: [
+          '在客户端下载区选择 Windows 安装包，或将便携版完整解压后运行 saier-studio.exe。请将 SDL3.dll 保留在同一目录。',
           '桌面端源码开放于 YunYouJun/saier，可在仓库根目录执行 pnpm studio:desktop 启动预览，或按脚本打包 macOS 应用。',
           '前端开发者可通过 pnpm add saier 集成模块化的画板运行时，兼容 .myb 与自定义笔刷预设。',
           '桌面端另提供默认关闭的可选扩展接口（含 Blender 5.2 机位桥接与本地隔离草稿层自动化协议），详见开发文档。',
