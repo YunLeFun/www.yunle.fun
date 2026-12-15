@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AppDetailMeta } from '~/utils/app-detail'
+import { todoWindowsDownloads, todoWindowsFallback, todoWindowsFallbackVersion } from '#shared/utils/todo-windows'
 import { useSaierWindowsRelease } from '~/composables/useSaierWindowsRelease'
 import { saierWindowsFallback } from '~/utils/saier-release'
 
@@ -33,6 +34,20 @@ const clients = computed(() => props.meta.clients)
 const saierWindows = useSaierWindowsRelease(() =>
   props.meta.landing?.slug === 'saier' && clients.value.windowsInstallerUrl === saierWindowsFallback.installer,
 )
+const officialTodo = computed(() => props.meta.landing?.slug === 'todo'
+  && clients.value.windowsInstallerUrl === todoWindowsFallback.installerUrl
+  && clients.value.windowsArm64Url === todoWindowsFallback.arm64Url)
+const { data: todoRelease } = useAsyncData('todo-windows-release', async () => {
+  if (!officialTodo.value)
+    return { version: todoWindowsFallbackVersion }
+  return $fetch('/api/todo-windows', { timeout: 4000, retry: 0 }).catch(() => ({ version: todoWindowsFallbackVersion }))
+}, { watch: [officialTodo], immediate: officialTodo.value })
+const todoWindows = computed(() => {
+  if (!officialTodo.value)
+    return null
+  const version = todoRelease.value?.version ?? todoWindowsFallbackVersion
+  return { version, ...todoWindowsDownloads(version) }
+})
 
 const platformCards = computed<PlatformDownloadCard[]>(() => {
   const cards: PlatformDownloadCard[] = []
@@ -125,9 +140,9 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
       title: 'Windows',
       icon: 'i-ri-windows-fill',
       storeUrl: c.windowsStoreUrl,
-      url: saierWindows.value?.installer ?? c.windowsInstallerUrl,
+      url: todoWindows.value?.installerUrl ?? saierWindows.value?.installer ?? c.windowsInstallerUrl,
       defaultActionLabel: c.windowsActionLabel || '下载 Windows 安装包',
-      minVersion: c.windowsMinimumVersion,
+      minVersion: todoWindows.value ? [c.windowsMinimumVersion, `v${todoWindows.value.version}`].filter(Boolean).join(' · ') : c.windowsMinimumVersion,
       description: c.windowsDescription,
       defaultDescription: '原生桌面客户端，支持高帧率绘制与本地工程存盘',
     },
@@ -166,7 +181,7 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
     }
     if (spec.id === 'windows' && c.windowsArm64Url) {
       actions.push({
-        href: c.windowsArm64Url,
+        href: todoWindows.value?.arm64Url ?? c.windowsArm64Url,
         label: '下载 ARM64 ZIP',
         icon: 'i-lucide-download',
         color: 'neutral',

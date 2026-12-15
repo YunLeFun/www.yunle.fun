@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   },
   user: undefined as unknown as Ref<{ id: string, login?: string } | null>,
   ssrApp: undefined as unknown as Ref<AppRecord | null>,
+  windowsRelease: undefined as unknown as Ref<{ version: string } | null>,
   getAppBySlug: vi.fn(),
   deleteApp: vi.fn(),
   getOfficialApps: vi.fn(),
@@ -27,7 +28,7 @@ const h = vi.hoisted(() => ({
 }))
 
 mockNuxtImport('useRoute', () => () => h.route)
-mockNuxtImport('useAsyncData', () => () => ({ data: h.ssrApp }))
+mockNuxtImport('useAsyncData', () => (key: unknown) => ({ data: key === 'todo-windows-release' ? h.windowsRelease : h.ssrApp }))
 mockNuxtImport('useTcbAuth', () => () => ({ user: h.user }))
 mockNuxtImport('useApps', () => () => ({ getAppBySlug: h.getAppBySlug, deleteApp: h.deleteApp }))
 mockNuxtImport('usePublicApps', () => () => ({ getOfficialApps: h.getOfficialApps }))
@@ -96,6 +97,7 @@ describe('appDetailPage', () => {
     h.route.query = {}
     h.user = ref(null)
     h.ssrApp = ref(null)
+    h.windowsRelease = ref(null)
     h.getAppBySlug.mockReset().mockResolvedValue(aiSfcApp)
     h.deleteApp.mockReset().mockResolvedValue(undefined)
     h.getOfficialApps.mockReset().mockResolvedValue([
@@ -246,6 +248,14 @@ describe('appDetailPage', () => {
     const windows = wrapper.get('#downloads [data-platform="windows"]')
     expect(windows.get('a[href$="/yuntodo-windows-x64.zip"]').text()).toContain('x64')
     expect(windows.get('a[href$="/yuntodo-windows-arm64.zip"]').text()).toContain('ARM64')
+    expect(windows.text()).toContain('v0.3.1')
+    h.windowsRelease.value = { version: '0.4.10' }
+    await flushPromises()
+    expect(windows.text()).toContain('v0.4.10')
+    for (const arch of ['x64', 'arm64']) {
+      expect(windows.get(`a[href$="/yuntodo-windows-${arch}.zip"]`).attributes('href'))
+        .toBe(`https://github.com/YunLeFun/todo/releases/download/windows-v0.4.10/yuntodo-windows-${arch}.zip`)
+    }
     expect(wrapper.get('[data-platform="android"] a[href$="/yunle-todo.apk"]').text()).toContain('APK')
     expect(wrapper.text()).toContain('全端体验一览')
     expect(wrapper.text()).toContain('使用说明')

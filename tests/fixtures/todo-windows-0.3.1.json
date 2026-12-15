@@ -1,0 +1,19 @@
+[
+  {
+    "tag_name": "windows-v0.3.1",
+    "draft": false,
+    "prerelease": false,
+    "assets": [
+      {
+        "name": "yuntodo-windows-x64.zip",
+        "digest": "sha256:65e4cd6b9c6bde73b8b2b6aea577351c5c5221bac98432c9db5670c0970a3b9a",
+        "signature": "qrlckS6yrDXQHl/fLh56RZJuYfZduWimH/52ziZJNUj8Wh8HMtVdmJelafNqVce7UaQadBBEJ2zev0iR4+Cxt8jGzF1lPyyQAb4DJB+mHDM8Kcy7LaZ8N/Ipd/xQZPsoLWD0n7eEqparHhjCYCnVY/o6EcfC9co1Fj5wA/38HMYz88wyhZYH78IGm9WklyRYDl+eo90KQtgAFD4y3uQpxxyryNMYNEjlpOG00hnkymOLJPnlW96bWBCGY1myhSjtBhRj73zYxkLrCL4HW6VOZMbL8RJhcpCqc813ovuIR6NwHoHjsfJSsss2wvAK8al7FyBJtGDdMiM7bPKKhZxn9eGjY1smq8aJtym5QU1e9JJQ3FXrxxdUZrjh5GdVm3v+AJeN/YNqYXrcI/PfoGFl/NEbn1yPz9QdRK0oADAPIOekiVVESaDF5tzAE4VJkDR2e1QIq7idTQSBhFruC2L5qloQXPKVK+HcxWRE3hxMfpbrJCEdKmeGMG0mA/rBcrMb"
+      },
+      {
+        "name": "yuntodo-windows-arm64.zip",
+        "digest": "sha256:876c4e6b0df6bf39f6bd578eac57c6739043f09cd20d65301e6c5beee2ce29bd",
+        "signature": "fzRb1RbGVMv6bfuNCsbqt6gkfhGT3aZYDUDPVLNlERPVWNMYCczeeVQSFNZRx/8k53e5bILAwbvsopxc7/f+8JUXKgJr7By6dfKGAamR3jJ8hFUSE52ARlIZTu8xU8IPQwNcYcgkIW11CRTqD07Tnxa96sKerUOZWXze/GHyivG/Md5ymXK/GAZb/D/ONILO6oEQdihbYAB+ZyzOaT9qZwnp5zgg+SgrVf8+sRu6KUzRzlkNVtAJ8oYKcedgRyuNXmjgLzMUFr6zo5BunG2WWtL7HU0j4NGTCpdBIAQCgmyTvlELNyXb/M0otc9Ys7LnCCV+diOSrqZijERAj9BkpTtpojrMpvgi1JoY1F9nbG7h5YvF6G0YA0XAxqkG0HrNouV6HGNtM9xzdJVzjHEOmT+0wmycSs9bV7niuh6Mq/rnokZBgV6DdIPM8cEK4g15pNLSGMGIEzOEOYmZc9Sfd6zj32TojMDL8aizVc0jwLWgRfdfiOKD8NWYW4Bg9jPo"
+      }
+    ]
+  }
+]

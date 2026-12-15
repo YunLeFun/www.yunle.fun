@@ -1,4 +1,5 @@
 import type { AppClientDownloads, AppRecord } from '../types/app'
+import { todoWindowsFallback } from '../../shared/utils/todo-windows'
 import { saierWindowsFallback } from '../utils/saier-release'
 
 export type AppLandingShowcaseId = 'todo-multiplatform' | 'saier-studio' | 'cook-kitchen' | 'life-moments'
@@ -59,7 +60,6 @@ export interface AppLandingConfig {
   customShowcase?: AppLandingShowcaseId
 }
 
-const TODO_WINDOWS_RELEASE = 'https://github.com/YunLeFun/todo/releases/download/windows-v0.2.1'
 const TODO_LANDING_CREATED_AT = 1796083200000
 const TODO_LANDING_UPDATED_AT = 1796601600000
 const SAIER_LANDING_CREATED_AT = 1767225600000
@@ -108,8 +108,7 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
       },
       windows: {
         minimumVersion: 'Windows 10 2004+ / 11',
-        installerUrl: `${TODO_WINDOWS_RELEASE}/yuntodo-windows-x64.zip`,
-        arm64Url: `${TODO_WINDOWS_RELEASE}/yuntodo-windows-arm64.zip`,
+        ...todoWindowsFallback,
         actionLabel: '下载 x64 ZIP',
         description: 'Intel 和 AMD 电脑选 x64，骁龙电脑选 ARM64。完整解压后运行 YunTodo.exe。独立版未签名，系统可能提示未知发布者。',
       },
