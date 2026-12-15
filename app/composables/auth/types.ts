@@ -1,37 +1,6 @@
 /**
  * 认证类型定义与错误处理工具函数
  */
-import { isOAuthUsernamePlaceholder } from '../../utils/username'
-
-/** 兼容历史原始用户映射结构 */
-export interface TcbRawUser {
-  id: string
-  aud: string
-  role: string[]
-  email: string | null
-  phone: string | null
-  app_metadata: {
-    provider: string | null
-    providers: string[]
-  }
-  user_metadata: {
-    name: string | null
-    picture: string | null
-    username: string | null
-    nickName: string | null
-    avatarUrl: string | null
-    hasPassword: boolean | null
-    [key: string]: unknown
-  }
-  identities: Array<{
-    id: string
-    name: string
-    picture: string
-  }> | null
-  created_at: string
-  updated_at: string
-  [key: string]: unknown
-}
 
 export interface UserIdentity {
   id: string
@@ -68,39 +37,6 @@ export interface LinkIdentityReq {
   provider_id: string
   provider_redirect_uri?: string
   [key: string]: unknown
-}
-
-/**
- * 将历史原始用户结构转为本地 User 结构
- */
-export function mapCloudbaseUser(cbUser: TcbRawUser): User | null {
-  if (!cbUser)
-    return null
-  // 通过 HTTP API /auth/v1/user/me 返回的 password 字段判断（"SET" 表示已设置）
-  const passwordStatus = (cbUser as Record<string, unknown>)._passwordStatus as string | undefined
-  const providers = cbUser.app_metadata?.providers || []
-  const rawLogin = cbUser.user_metadata?.username?.trim() || null
-  // OAuth provider 元数据偶尔不完整；占位判断只依赖不会成为合法用户名的纯数字格式。
-  const login = isOAuthUsernamePlaceholder(rawLogin) ? null : rawLogin
-
-  return {
-    id: cbUser.id || '',
-    login,
-    email: cbUser.email || null,
-    phone: cbUser.phone || null,
-    nickname: cbUser.user_metadata?.nickName || cbUser.user_metadata?.name || login || undefined,
-    avatar: cbUser.user_metadata?.avatarUrl || cbUser.user_metadata?.picture || null,
-    description: (cbUser.user_metadata?.description as string) || '',
-    gender: (['MALE', 'FEMALE'].includes(cbUser.user_metadata?.gender as string) ? cbUser.user_metadata.gender : '') as UserGender,
-    role: cbUser.role?.[0] || 'USER',
-    hasPassword: passwordStatus === 'SET',
-    providers,
-    // 仅保留展示所需字段；不会持久回传第三方 OAuth access token，
-    // 故不要在此依赖 token 判断“是否绑定”——绑定状态以 providers / getUserIdentities() 为准。
-    identities: (cbUser.identities || []).map(i => ({ id: i.id, name: i.name, picture: i.picture })),
-    createdAt: cbUser.created_at || '',
-    updatedAt: cbUser.updated_at || '',
-  }
 }
 
 /** 错误信息映射 */
