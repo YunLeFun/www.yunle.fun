@@ -263,6 +263,7 @@ describe('app-detail utilities', () => {
           },
           windows: {
             installerUrl: 'https://other.myqcloud.com/Todo.exe',
+            arm64Url: 'https://github.com/evil/repo/releases/download/v1/Todo.zip',
           },
           linux: {
             packageUrl: 'https://other.tcloudbase.com/Todo.AppImage',
@@ -273,9 +274,10 @@ describe('app-detail utilities', () => {
 
       expect(meta.clients.iosAppStoreUrl).toBeNull()
       expect(meta.clients.iosTestFlightUrl).toBe('https://testflight.apple.com/join/5hP2TQn8')
-      expect(meta.clients.androidApkUrl).toBeNull()
+      expect(meta.clients.androidApkUrl).toBe('https://github.com/YunLeFun/todo/releases/latest/download/yunle-todo.apk')
       expect(meta.clients.macosDmgUrl).toBeNull()
-      expect(meta.clients.windowsInstallerUrl).toBeNull()
+      expect(meta.clients.windowsInstallerUrl).toMatch(/^https:\/\/github\.com\/YunLeFun\/todo\/releases\/download\/windows-v.+\/yuntodo-windows-x64\.zip$/)
+      expect(meta.clients.windowsArm64Url).toBe(meta.clients.windowsInstallerUrl?.replace('x64.zip', 'arm64.zip'))
       expect(meta.clients.linuxPackageUrl).toBeNull()
       expect(meta.clients.githubReleasesUrl).toBe('https://github.com/YunLeFun/todo/releases')
     })

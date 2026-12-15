@@ -176,6 +176,15 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
       : !spec.statusLabel && c.githubReleasesUrl
           ? [{ href: c.githubReleasesUrl, label: '前往 Releases 获取', icon: 'i-lucide-package', color: 'neutral', variant: 'outline' }]
           : []
+    if (spec.id === 'windows' && c.windowsArm64Url) {
+      actions.push({
+        href: c.windowsArm64Url,
+        label: '下载 ARM64 ZIP',
+        icon: 'i-lucide-download',
+        color: 'neutral',
+        variant: 'outline',
+      })
+    }
     if (spec.id === 'windows' && saierWindows.value) {
       actions.push({
         href: saierWindows.value.portable,
@@ -209,6 +218,8 @@ const gridColumnsClass = computed(() => {
   if (platformCards.value.length <= 1)
     return 'max-w-md sm:grid-cols-1'
   if (platformCards.value.length === 2)
+    return 'sm:grid-cols-2'
+  if (platformCards.value.length === 4)
     return 'sm:grid-cols-2'
   return 'sm:grid-cols-3'
 })

@@ -30,6 +30,7 @@ export interface ResolvedAppClients {
   macosDescription: string | null
   macosActionLabel: string | null
   windowsInstallerUrl: string | null
+  windowsArm64Url: string | null
   windowsMinimumVersion: string | null
   windowsStatusLabel: string | null
   windowsDescription: string | null
@@ -395,6 +396,10 @@ export function resolveAppDetailMeta(
     = resolveVerifiedDownloadUrl(app.clients?.windows?.installerUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
       ?? resolveVerifiedDownloadUrl(overrides?.windows?.installerUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
       ?? resolveVerifiedDownloadUrl(landing?.clients?.windows?.installerUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
+  const windowsArm64Url
+    = resolveVerifiedDownloadUrl(app.clients?.windows?.arm64Url, FIRST_PARTY_DOWNLOAD_HOSTS)
+      ?? resolveVerifiedDownloadUrl(overrides?.windows?.arm64Url, FIRST_PARTY_DOWNLOAD_HOSTS)
+      ?? resolveVerifiedDownloadUrl(landing?.clients?.windows?.arm64Url, FIRST_PARTY_DOWNLOAD_HOSTS)
   const windowsMinimumVersion
     = app.clients?.windows?.minimumVersion?.trim()
       || overrides?.windows?.minimumVersion?.trim()
@@ -473,6 +478,7 @@ export function resolveAppDetailMeta(
   )
   const hasWindowsClient = Boolean(
     windowsInstallerUrl
+    || windowsArm64Url
     || windowsMinimumVersion
     || windowsStatusLabel
     || windowsDescription,
@@ -500,6 +506,7 @@ export function resolveAppDetailMeta(
     || androidApkUrl
     || macosDmgUrl
     || windowsInstallerUrl
+    || windowsArm64Url
     || linuxPackageUrl
     || githubReleasesUrl,
   )
@@ -543,6 +550,7 @@ export function resolveAppDetailMeta(
       macosDescription,
       macosActionLabel,
       windowsInstallerUrl,
+      windowsArm64Url,
       windowsMinimumVersion,
       windowsStatusLabel,
       windowsDescription,

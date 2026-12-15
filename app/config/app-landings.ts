@@ -57,6 +57,7 @@ export interface AppLandingConfig {
   customShowcase?: AppLandingShowcaseId
 }
 
+const TODO_WINDOWS_RELEASE = 'https://github.com/YunLeFun/todo/releases/download/windows-v0.2.1'
 const TODO_LANDING_CREATED_AT = 1796083200000
 const TODO_LANDING_UPDATED_AT = 1796601600000
 const SAIER_LANDING_CREATED_AT = 1767225600000
@@ -83,9 +84,21 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
         minimumVersion: 'iOS 17 / iPadOS 17+',
         testFlightUrl: 'https://testflight.apple.com/join/5hP2TQn8',
       },
+      web: {
+        description: '打开即用，支持离线存储。macOS 和 Linux 用户可通过浏览器安装 PWA。',
+      },
       android: {
         minimumVersion: 'Android 8.0+',
+        apkUrl: 'https://github.com/YunLeFun/todo/releases/latest/download/yunle-todo.apk',
       },
+      windows: {
+        minimumVersion: 'Windows 10 2004+ / 11',
+        installerUrl: `${TODO_WINDOWS_RELEASE}/yuntodo-windows-x64.zip`,
+        arm64Url: `${TODO_WINDOWS_RELEASE}/yuntodo-windows-arm64.zip`,
+        actionLabel: '下载 x64 ZIP',
+        description: 'Intel 和 AMD 电脑选 x64，骁龙电脑选 ARM64。完整解压后运行 YunTodo.exe。独立版未签名，系统可能提示未知发布者。',
+      },
+      releasesDescription: '查看版本说明、SHA-256 校验值、Windows MSIX 和 Android APK。',
       githubReleasesUrl: 'https://github.com/YunLeFun/todo/releases',
     },
     fallbackRecord: {

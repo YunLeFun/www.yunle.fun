@@ -27,6 +27,7 @@ export interface AppClientDownloads {
   }
   windows?: {
     installerUrl?: string
+    arm64Url?: string
     minimumVersion?: string
     statusLabel?: string
     description?: string
