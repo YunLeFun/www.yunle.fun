@@ -9,6 +9,7 @@ import AppExplorerIcon from './AppExplorerIcon.vue'
 const props = withDefaults(defineProps<{
   app: ExplorerApp
   animateEntrance?: boolean
+  compact?: boolean
 }>(), {
   animateEntrance: true,
 })
@@ -25,7 +26,7 @@ function launch() {
 <template>
   <article
     class="app-discovery-card"
-    :class="{ 'app-discovery-card--static': !animateEntrance }"
+    :class="{ 'app-discovery-card--static': !animateEntrance, 'app-discovery-card--compact': compact }"
     :style="{ '--app-accent': app.accent }"
   >
     <div class="app-discovery-card__content">
@@ -37,7 +38,7 @@ function launch() {
             <span v-if="app.featured" class="app-discovery-card__featured" role="img" aria-label="精选应用" title="精选应用">
               <StarIcon aria-hidden="true" />
             </span>
-            <span v-if="ssoConnected" class="app-discovery-card__sso">
+            <span v-if="!compact && ssoConnected" class="app-discovery-card__sso">
               <Icon name="i-lucide-shield-check" aria-hidden="true" />
               统一账号
             </span>
@@ -54,7 +55,7 @@ function launch() {
         {{ app.description || '一朵等待你亲自探索的应用云。' }}
       </p>
 
-      <ul v-if="app.tags.length" class="app-discovery-card__tags" aria-label="应用标签">
+      <ul v-if="!compact && app.tags.length" class="app-discovery-card__tags" aria-label="应用标签">
         <li v-for="tag in app.tags.slice(0, 3)" :key="tag">
           {{ tag }}
         </li>
@@ -298,6 +299,38 @@ function launch() {
 
 .app-discovery-card__external-link {
   color: var(--ui-text-muted);
+}
+
+.app-discovery-card--compact {
+  min-height: 0;
+  border-radius: var(--ylf-radius);
+  background: var(--ylf-surface);
+  box-shadow: none;
+}
+
+.app-discovery-card--compact .app-discovery-card__content {
+  min-height: 100%;
+  gap: 0.75rem;
+  padding: 1.125rem;
+}
+
+.app-discovery-card--compact .app-discovery-card__title {
+  font-size: 1rem;
+}
+
+.app-discovery-card--compact .app-discovery-card__description {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  -webkit-line-clamp: 2;
+}
+
+.app-discovery-card--compact .app-discovery-card__actions {
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--ui-border-muted);
+}
+
+.app-discovery-card--compact .app-discovery-card__detail-link {
+  color: var(--ui-text-highlighted);
 }
 
 @media (max-width: 639px) {

@@ -770,10 +770,16 @@ async function handleDelete() {
           </aside>
         </div>
 
+        <AppReviews
+          v-if="appData.isPublic && detailMeta.isPublicListing"
+          :key="`${appData._id}-${user?.id}`"
+          :app-key="appData.marketShortName || appData._id"
+          class="mt-10 sm:mt-12"
+        />
+
         <!-- 底部推荐发现 -->
-        <section v-if="relatedApps.length" class="app-detail-related mt-16 pt-12 sm:mt-20 sm:pt-14" aria-labelledby="related-apps-title">
-          <div class="app-detail-divider app-detail-divider--compact" aria-hidden="true" />
-          <div class="mb-6 flex items-center justify-between gap-3">
+        <section v-if="relatedApps.length" class="app-detail-related mt-8 sm:mt-10" aria-labelledby="related-apps-title">
+          <div class="mb-4 flex items-center justify-between gap-3">
             <h2 id="related-apps-title" class="app-detail-label mb-0!">
               更多应用
             </h2>
@@ -786,17 +792,16 @@ async function handleDelete() {
             </NuxtLink>
           </div>
 
-          <div class="grid gap-5 md:grid-cols-3">
+          <div class="grid gap-4 md:grid-cols-3">
             <AppDiscoveryCard
               v-for="item in relatedApps"
               :key="item._id"
               :app="item"
+              compact
               :animate-entrance="false"
             />
           </div>
         </section>
-
-        <AppReviews v-if="appData.isPublic && detailMeta.isPublicListing" :key="`${appData._id}-${user?.id}`" :app-key="appData.marketShortName || appData._id" />
 
         <!-- 删除确认弹窗 -->
         <AppModal v-model:open="showDeleteConfirm" title="确认下架应用">
@@ -874,27 +879,20 @@ async function handleDelete() {
   background: linear-gradient(90deg, transparent, var(--ui-border), transparent);
 }
 
-.app-detail-divider--compact {
-  margin-bottom: 2.5rem;
-}
-
 @media (min-width: 640px) {
   .app-detail-divider {
     margin-bottom: 3.5rem;
-  }
-
-  .app-detail-divider--compact {
-    margin-bottom: 2.5rem;
   }
 }
 
 .app-detail-label,
 :deep(.app-detail-label) {
   margin-bottom: 0.9rem;
-  color: var(--ui-text-dimmed);
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.02em;
+  color: var(--ui-text-highlighted);
+  font-family: var(--ylf-font-heading);
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.5;
 }
 
 .app-detail-links {
@@ -962,7 +960,7 @@ async function handleDelete() {
 
 .app-detail-related {
   content-visibility: auto;
-  contain-intrinsic-size: auto 320px;
+  contain-intrinsic-size: auto 260px;
 }
 
 @media (prefers-reduced-motion: reduce) {
