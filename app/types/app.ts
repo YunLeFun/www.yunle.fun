@@ -19,6 +19,7 @@ export interface AppClientDownloads {
     description?: string
   }
   macos?: {
+    appStoreUrl?: string
     dmgUrl?: string
     minimumVersion?: string
     statusLabel?: string
@@ -26,6 +27,7 @@ export interface AppClientDownloads {
     actionLabel?: string
   }
   windows?: {
+    storeUrl?: string
     installerUrl?: string
     arm64Url?: string
     minimumVersion?: string

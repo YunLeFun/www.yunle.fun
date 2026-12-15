@@ -186,7 +186,7 @@ describe('app-detail utilities', () => {
       expect(meta.clients.hasIosClient).toBe(false)
       expect(meta.clients.hasAndroidClient).toBe(false)
       expect(meta.clients.macosDmgUrl).toBe('https://github.com/YunYouJun/saier/releases/latest/download/Saier-Studio.dmg')
-      expect(meta.clients.macosStatusLabel).toBe('桌面预览版 · 支持本地打包 DMG')
+      expect(meta.clients.macosStatusLabel).toBeNull()
       expect(meta.clients.windowsInstallerUrl).toBe('https://github.com/YunYouJun/saier/releases/latest/download/Saier-Studio-windows-x86_64-setup.exe')
       expect(meta.clients.windowsStatusLabel).toBeNull()
       const override = 'https://dl.yunle.fun/saier/custom.exe'
@@ -201,7 +201,7 @@ describe('app-detail utilities', () => {
           web: false,
           ios: {
             minimumVersion: 'iOS 17+',
-            statusLabel: '即将上线',
+            appStoreUrl: 'https://apps.apple.com/app/id123',
           },
         },
       })
@@ -212,7 +212,7 @@ describe('app-detail utilities', () => {
       expect(meta.clients.hasWebClient).toBe(false)
       expect(meta.clients.hasNativeClients).toBe(true)
       expect(meta.clients.hasIosClient).toBe(true)
-      expect(meta.clients.iosStatusLabel).toBe('即将上线')
+      expect(meta.clients.iosAppStoreUrl).toBe('https://apps.apple.com/app/id123')
     })
 
     it('resolves cook and life curated landings cleanly', () => {
@@ -237,7 +237,7 @@ describe('app-detail utilities', () => {
       expect(lifeMeta.clients.hasWebClient).toBe(false)
       expect(lifeMeta.clients.hasNativeClients).toBe(true)
       expect(lifeMeta.clients.iosTestFlightUrl).toBe('https://testflight.apple.com/join/uDjccAxy')
-      expect(lifeMeta.clients.hasAndroidClient).toBe(true)
+      expect(lifeMeta.clients.hasAndroidClient).toBe(false)
       expect(lifeMeta.clients.androidStatusLabel).toBe('离线指南预览开发中')
       expect(lifeMeta.iconCandidates).toContain(appIcons.life)
     })
@@ -259,9 +259,11 @@ describe('app-detail utilities', () => {
             apkUrl: 'http://yunle.fun/app.apk',
           },
           macos: {
+            appStoreUrl: 'https://evil.example.com/mac',
             dmgUrl: 'https://github.com/evil/repo/releases/download/v1/Todo.dmg',
           },
           windows: {
+            storeUrl: 'https://apps.microsoft.com.example.com/detail/fake',
             installerUrl: 'https://other.myqcloud.com/Todo.exe',
             arm64Url: 'https://github.com/evil/repo/releases/download/v1/Todo.zip',
           },
@@ -275,7 +277,9 @@ describe('app-detail utilities', () => {
       expect(meta.clients.iosAppStoreUrl).toBeNull()
       expect(meta.clients.iosTestFlightUrl).toBe('https://testflight.apple.com/join/5hP2TQn8')
       expect(meta.clients.androidApkUrl).toBe('https://github.com/YunLeFun/todo/releases/latest/download/yunle-todo.apk')
-      expect(meta.clients.macosDmgUrl).toBeNull()
+      expect(meta.clients.macosAppStoreUrl).toBeNull()
+      expect(meta.clients.windowsStoreUrl).toBeNull()
+      expect(meta.clients.macosDmgUrl).toBe('https://github.com/YunLeFun/todo/releases/download/macos-v0.1.0/YunTodo-macOS-universal.dmg')
       expect(meta.clients.windowsInstallerUrl).toMatch(/^https:\/\/github\.com\/YunLeFun\/todo\/releases\/download\/windows-v.+\/yuntodo-windows-x64\.zip$/)
       expect(meta.clients.windowsArm64Url).toBe(meta.clients.windowsInstallerUrl?.replace('x64.zip', 'arm64.zip'))
       expect(meta.clients.linuxPackageUrl).toBeNull()
@@ -320,6 +324,23 @@ describe('app-detail utilities', () => {
   })
 
   describe('resolveLandingClientOverrides', () => {
+    it('accepts a standalone Windows Store URL and combines desktop stores with installers', () => {
+      const windowsStoreUrl = 'https://apps.microsoft.com/detail/TEST'
+      expect(resolveLandingClientOverrides('todo', { todoWindowsStoreUrl: windowsStoreUrl }))
+        .toEqual({ windows: { storeUrl: windowsStoreUrl } })
+      const clientOverrides = resolveLandingClientOverrides('todo', {
+        todoWindowsStoreUrl: windowsStoreUrl,
+        todoWindowsInstallerUrl: 'https://yunle.fun/todo.msixbundle',
+        todoMacosAppStoreUrl: 'https://apps.apple.com/app/id123',
+        todoMacosDmgUrl: 'https://yunle.fun/todo.dmg',
+      })
+      const { clients } = resolveAppDetailMeta(makeApp('todo', { marketShortName: 'todo' }), { clientOverrides })
+      expect(clients.windowsStoreUrl).toBe(windowsStoreUrl)
+      expect(clients.windowsInstallerUrl).toBe('https://yunle.fun/todo.msixbundle')
+      expect(clients.macosAppStoreUrl).toBe('https://apps.apple.com/app/id123')
+      expect(clients.macosDmgUrl).toBe('https://yunle.fun/todo.dmg')
+    })
+
     it('maps publicConfig keys for todo, saier, cook, and life and returns undefined when empty or unknown', () => {
       expect(resolveLandingClientOverrides('todo', {
         todoIosAppStoreUrl: ' https://apps.apple.com/app/id1 ',

@@ -241,7 +241,9 @@ describe('appDetailPage', () => {
     expect(wrapper.find('[data-platform="web"]').exists()).toBe(true)
     expect(wrapper.find('[data-platform="ios"]').exists()).toBe(true)
     expect(wrapper.find('[data-platform="android"]').exists()).toBe(true)
-    const windows = wrapper.get('[data-platform="windows"]')
+    expect(wrapper.get('#downloads [data-platform="macos"] a').attributes('href'))
+      .toBe('https://github.com/YunLeFun/todo/releases/download/macos-v0.1.0/YunTodo-macOS-universal.dmg')
+    const windows = wrapper.get('#downloads [data-platform="windows"]')
     expect(windows.get('a[href$="/yuntodo-windows-x64.zip"]').text()).toContain('x64')
     expect(windows.get('a[href$="/yuntodo-windows-arm64.zip"]').text()).toContain('ARM64')
     expect(wrapper.get('[data-platform="android"] a[href$="/yunle-todo.apk"]').text()).toContain('APK')
@@ -287,12 +289,12 @@ describe('appDetailPage', () => {
 
     expect(wrapper.get('h1').text()).toBe('云绘 Saier')
     expect(wrapper.text()).toContain('客户端下载')
-    expect(wrapper.find('[data-platform="web"]').exists()).toBe(true)
-    expect(wrapper.find('[data-platform="macos"]').exists()).toBe(true)
-    expect(wrapper.find('[data-platform="windows"]').exists()).toBe(true)
-    expect(wrapper.find('[data-platform="ios"]').exists()).toBe(false)
-    expect(wrapper.find('[data-platform="android"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('桌面预览版 · 支持本地打包 DMG')
+    expect(wrapper.find('#downloads [data-platform="web"]').exists()).toBe(true)
+    expect(wrapper.find('#downloads [data-platform="macos"]').exists()).toBe(true)
+    expect(wrapper.find('#downloads [data-platform="windows"]').exists()).toBe(true)
+    expect(wrapper.find('#downloads [data-platform="ios"]').exists()).toBe(false)
+    expect(wrapper.find('#downloads [data-platform="android"]').exists()).toBe(false)
+    expect(wrapper.get('[data-platform="macos"] a').attributes('href')).toContain('Saier-Studio-macos-arm64.dmg')
     expect(wrapper.text()).toContain('创作体验预览')
     expect(wrapper.text()).toContain('使用说明')
     expect(wrapper.text()).not.toContain('AI 协同')
@@ -342,6 +344,24 @@ describe('appDetailPage', () => {
     expect(panels[2]!.text()).toContain('© @画师小云')
   })
 
+  it('hides the download section and CTA for metadata-only platforms', async () => {
+    h.getAppBySlug.mockResolvedValue({
+      ...aiSfcApp,
+      clients: {
+        macos: { minimumVersion: '15+', dmgUrl: 'https://invalid.example.com/a.dmg' },
+        windows: { description: '预览' },
+        android: { statusLabel: '即将上线' },
+        linux: { minimumVersion: 'Ubuntu' },
+        ios: { statusLabel: '开发中' },
+        githubReleasesUrl: 'https://github.com/YunLeFun/todo/releases',
+      },
+    })
+    const wrapper = await mountDetailPage()
+    await flushPromises()
+    expect(wrapper.find('#downloads').exists()).toBe(false)
+    expect(wrapper.find('a[href="#downloads"]').exists()).toBe(false)
+  })
+
   it('promotes download CTA to primary and omits web card for native-only apps', async () => {
     const nativeOnlyApp: AppRecord = {
       ...aiSfcApp,
@@ -354,7 +374,7 @@ describe('appDetailPage', () => {
         web: false,
         ios: {
           minimumVersion: 'iOS 17+',
-          statusLabel: '即将上线',
+          appStoreUrl: 'https://apps.apple.com/app/id123',
         },
       },
     }
@@ -369,9 +389,9 @@ describe('appDetailPage', () => {
     expect(primaryCta.attributes('href')).toBe('#downloads')
     expect(primaryCta.text()).toContain('下载客户端')
     expect(wrapper.findAll('a[href="#downloads"]')).toHaveLength(1)
-    expect(wrapper.find('[data-platform="web"]').exists()).toBe(false)
-    expect(wrapper.find('[data-platform="ios"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('即将上线')
+    expect(wrapper.find('#downloads [data-platform="web"]').exists()).toBe(false)
+    expect(wrapper.find('#downloads [data-platform="ios"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('App Store')
   })
 
   it('renders the curated official cook landing fallback with App Store link and interactive ingredient matcher', async () => {
@@ -383,13 +403,10 @@ describe('appDetailPage', () => {
     await flushPromises()
 
     expect(wrapper.get('h1').text()).toBe('云食册')
-    expect(wrapper.find('[data-platform="web"]').exists()).toBe(true)
-    expect(wrapper.find('[data-platform="ios"]').exists()).toBe(true)
-    expect(wrapper.find('[data-platform="android"]').exists()).toBe(true)
+    expect(wrapper.find('#downloads [data-platform="web"]').exists()).toBe(true)
+    expect(wrapper.find('#downloads [data-platform="ios"]').exists()).toBe(true)
+    expect(wrapper.find('#downloads [data-platform="android"]').exists()).toBe(false)
     expect(wrapper.find('a[href="https://apps.apple.com/cn/app/id6824589542"]').exists()).toBe(true)
-    const androidCard = wrapper.get('[data-platform="android"]')
-    expect(androidCard.text()).toContain('原生预览开发中')
-    expect(androidCard.find('a[href="https://github.com/YunYouJun/cook/releases"]').exists()).toBe(false)
     expect(wrapper.find('a[href="https://cook.yunle.fun/"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('全端厨房体验')
 
@@ -413,11 +430,10 @@ describe('appDetailPage', () => {
     const primaryCta = wrapper.get('.app-detail-hero__cta')
     expect(primaryCta.attributes('href')).toBe('#downloads')
     expect(primaryCta.text()).toContain('下载客户端')
-    expect(wrapper.find('[data-platform="web"]').exists()).toBe(false)
-    expect(wrapper.find('[data-platform="ios"]').exists()).toBe(true)
-    expect(wrapper.find('[data-platform="android"]').exists()).toBe(true)
+    expect(wrapper.find('#downloads [data-platform="web"]').exists()).toBe(false)
+    expect(wrapper.find('#downloads [data-platform="ios"]').exists()).toBe(true)
+    expect(wrapper.find('#downloads [data-platform="android"]').exists()).toBe(false)
     expect(wrapper.find('a[href="https://testflight.apple.com/join/uDjccAxy"]').exists()).toBe(true)
-    expect(wrapper.get('[data-platform="android"]').text()).toContain('离线指南预览开发中')
     expect(wrapper.text()).toContain('收藏你的闪光时刻')
 
     const badges = wrapper.findAll('[data-testid="life-badge-btn"]')
@@ -460,7 +476,7 @@ describe('appDetailPage', () => {
         web: false,
         ios: {
           minimumVersion: 'iOS 17+',
-          statusLabel: '即将上线',
+          appStoreUrl: 'https://apps.apple.com/app/id123',
         },
       },
     }
@@ -473,7 +489,7 @@ describe('appDetailPage', () => {
 
     const primaryCta = wrapper.get('.app-detail-hero__cta')
     expect(primaryCta.attributes('href')).toBe('#downloads')
-    expect(wrapper.find('[data-platform="web"]').exists()).toBe(false)
+    expect(wrapper.find('#downloads [data-platform="web"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('官方网站')
     expect(wrapper.find('a[href="https://native-info.example.com/"]').exists()).toBe(true)
   })
@@ -525,7 +541,7 @@ describe('appDetailPage', () => {
 
     expect(wrapper.get('h1').text()).toBe('别人的食谱')
     expect(wrapper.text()).not.toContain('全端厨房体验')
-    expect(wrapper.find('[data-platform="ios"]').exists()).toBe(false)
+    expect(wrapper.find('#downloads [data-platform="ios"]').exists()).toBe(false)
   })
 
   it('preserves Saier mini-canvas strokes across fractional DPR pointerdown events', async () => {

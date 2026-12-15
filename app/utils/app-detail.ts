@@ -24,11 +24,13 @@ export interface ResolvedAppClients {
   androidMinimumVersion: string | null
   androidStatusLabel: string | null
   androidDescription: string | null
+  macosAppStoreUrl: string | null
   macosDmgUrl: string | null
   macosMinimumVersion: string | null
   macosStatusLabel: string | null
   macosDescription: string | null
   macosActionLabel: string | null
+  windowsStoreUrl: string | null
   windowsInstallerUrl: string | null
   windowsArm64Url: string | null
   windowsMinimumVersion: string | null
@@ -89,6 +91,7 @@ export function buildAppHeroEyebrow(meta: Pick<AppDetailMeta, 'categoryLabel' | 
 }
 
 const STORE_APP_STORE_HOSTS = ['apps.apple.com'] as const
+const WINDOWS_STORE_HOSTS = ['apps.microsoft.com'] as const
 const STORE_TESTFLIGHT_HOSTS = ['testflight.apple.com'] as const
 const GITHUB_RELEASES_HOSTS = ['github.com'] as const
 const FIRST_PARTY_DOWNLOAD_HOSTS = [
@@ -367,6 +370,10 @@ export function resolveAppDetailMeta(
       || landing?.clients?.android?.description?.trim()
       || null
 
+  const macosAppStoreUrl
+    = resolveVerifiedDownloadUrl(app.clients?.macos?.appStoreUrl, STORE_APP_STORE_HOSTS)
+      ?? resolveVerifiedDownloadUrl(overrides?.macos?.appStoreUrl, STORE_APP_STORE_HOSTS)
+      ?? resolveVerifiedDownloadUrl(landing?.clients?.macos?.appStoreUrl, STORE_APP_STORE_HOSTS)
   const macosDmgUrl
     = resolveVerifiedDownloadUrl(app.clients?.macos?.dmgUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
       ?? resolveVerifiedDownloadUrl(overrides?.macos?.dmgUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
@@ -392,6 +399,10 @@ export function resolveAppDetailMeta(
       || landing?.clients?.macos?.actionLabel?.trim()
       || null
 
+  const windowsStoreUrl
+    = resolveVerifiedDownloadUrl(app.clients?.windows?.storeUrl, WINDOWS_STORE_HOSTS)
+      ?? resolveVerifiedDownloadUrl(overrides?.windows?.storeUrl, WINDOWS_STORE_HOSTS)
+      ?? resolveVerifiedDownloadUrl(landing?.clients?.windows?.storeUrl, WINDOWS_STORE_HOSTS)
   const windowsInstallerUrl
     = resolveVerifiedDownloadUrl(app.clients?.windows?.installerUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
       ?? resolveVerifiedDownloadUrl(overrides?.windows?.installerUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
@@ -457,38 +468,12 @@ export function resolveAppDetailMeta(
       || landing?.clients?.releasesDescription?.trim()
       || null
 
-  const hasIosClient = Boolean(
-    iosAppStoreUrl
-    || iosTestFlightUrl
-    || iosMinimumVersion
-    || iosStatusLabel
-    || iosDescription,
-  )
-  const hasAndroidClient = Boolean(
-    androidApkUrl
-    || androidMinimumVersion
-    || androidStatusLabel
-    || androidDescription,
-  )
-  const hasMacosClient = Boolean(
-    macosDmgUrl
-    || macosMinimumVersion
-    || macosStatusLabel
-    || macosDescription,
-  )
-  const hasWindowsClient = Boolean(
-    windowsInstallerUrl
-    || windowsArm64Url
-    || windowsMinimumVersion
-    || windowsStatusLabel
-    || windowsDescription,
-  )
-  const hasLinuxClient = Boolean(
-    linuxPackageUrl
-    || linuxMinimumVersion
-    || linuxStatusLabel
-    || linuxDescription,
-  )
+  // A description, preview label or repository alone does not provide a download.
+  const hasIosClient = Boolean(iosAppStoreUrl || iosTestFlightUrl)
+  const hasAndroidClient = Boolean(androidApkUrl)
+  const hasMacosClient = Boolean(macosAppStoreUrl || macosDmgUrl)
+  const hasWindowsClient = Boolean(windowsStoreUrl || windowsInstallerUrl || windowsArm64Url)
+  const hasLinuxClient = Boolean(linuxPackageUrl)
   const rawPrimaryUrl = websiteUrl ?? backupUrl
   const primaryUrl = webDisabled ? null : rawPrimaryUrl
   const infoWebsiteUrl = webDisabled ? rawPrimaryUrl : null
@@ -500,16 +485,7 @@ export function resolveAppDetailMeta(
     || hasWindowsClient
     || hasLinuxClient,
   )
-  const hasAnyDownloadLink = Boolean(
-    iosAppStoreUrl
-    || iosTestFlightUrl
-    || androidApkUrl
-    || macosDmgUrl
-    || windowsInstallerUrl
-    || windowsArm64Url
-    || linuxPackageUrl
-    || githubReleasesUrl,
-  )
+  const hasAnyDownloadLink = Boolean(hasNativeClients || githubReleasesUrl)
 
   const visibility = resolveVisibility(app)
   const isPublicListing = Boolean(app.isPublic && (!app.audience || app.audience === 'public'))
@@ -544,11 +520,13 @@ export function resolveAppDetailMeta(
       androidMinimumVersion,
       androidStatusLabel,
       androidDescription,
+      macosAppStoreUrl,
       macosDmgUrl,
       macosMinimumVersion,
       macosStatusLabel,
       macosDescription,
       macosActionLabel,
+      windowsStoreUrl,
       windowsInstallerUrl,
       windowsArm64Url,
       windowsMinimumVersion,

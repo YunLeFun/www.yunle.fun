@@ -16,7 +16,7 @@ interface PlatformAction {
   icon: string
   trailing?: boolean
   color?: 'primary' | 'neutral'
-  variant?: 'solid' | 'outline'
+  variant?: 'outline'
 }
 
 interface PlatformDownloadCard {
@@ -25,13 +25,8 @@ interface PlatformDownloadCard {
   tag?: string
   icon: string
   topMeta?: string | null
-  showLiveDot?: boolean
   description: string
   actions: PlatformAction[]
-  status?: {
-    text: string
-    amber?: boolean
-  }
 }
 
 const clients = computed(() => props.meta.clients)
@@ -49,7 +44,6 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
       title: 'Web 网页版',
       tag: c.webBadgeLabel || 'PWA',
       icon: 'i-lucide-globe',
-      showLiveDot: true,
       description: c.webDescription || '无需安装打开即用，支持桌面 PWA 窗口化与离线存储',
       actions: [
         {
@@ -76,8 +70,8 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
         href: c.iosTestFlightUrl,
         label: 'TestFlight 内测',
         icon: 'i-lucide-flask-conical',
-        color: c.iosAppStoreUrl ? 'neutral' : 'primary',
-        variant: c.iosAppStoreUrl ? 'outline' : 'solid',
+        color: c.iosAppStoreUrl ? 'neutral' : undefined,
+        variant: c.iosAppStoreUrl ? 'outline' : undefined,
       })
     }
     cards.push({
@@ -87,34 +81,17 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
       topMeta: c.iosMinimumVersion,
       description: c.iosDescription || `${props.appName} 原生 SwiftUI，支持桌面/锁屏小组件与快捷指令`,
       actions,
-      status: actions.length === 0
-        ? {
-            text: c.iosStatusLabel || '即将上线',
-            amber: Boolean(c.iosStatusLabel),
-          }
-        : undefined,
     })
   }
 
-  if (c.hasAndroidClient) {
-    const actions: PlatformAction[] = c.androidApkUrl
-      ? [{ href: c.androidApkUrl, label: '下载最新 APK', icon: 'i-lucide-download' }]
-      : !c.androidStatusLabel && c.githubReleasesUrl
-          ? [{ href: c.githubReleasesUrl, label: '前往 Releases 获取', icon: 'i-lucide-package', color: 'neutral', variant: 'outline' }]
-          : []
+  if (c.androidApkUrl) {
     cards.push({
       id: 'android',
       title: 'Android',
       icon: 'i-ri-android-fill',
       topMeta: c.androidMinimumVersion,
       description: c.androidDescription || '原生 Jetpack Compose，支持 3 款 Glance 小组件与本地提醒',
-      actions,
-      status: actions.length === 0
-        ? {
-            text: c.androidStatusLabel || '即将上线',
-            amber: Boolean(c.androidStatusLabel),
-          }
-        : undefined,
+      actions: [{ href: c.androidApkUrl, label: '下载 APK', icon: 'i-lucide-download' }],
     })
   }
 
@@ -123,10 +100,10 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
     id: 'macos' | 'windows' | 'linux'
     title: string
     icon: string
+    storeUrl?: string | null
     url: string | null
     defaultActionLabel: string
     minVersion: string | null
-    statusLabel: string | null
     description: string | null
     defaultDescription: string
   }> = [
@@ -134,11 +111,11 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
       enabled: c.hasMacosClient,
       id: 'macos',
       title: 'macOS',
-      icon: 'i-ri-apple-fill',
+      icon: 'i-ri-finder-fill',
+      storeUrl: c.macosAppStoreUrl,
       url: c.macosDmgUrl,
       defaultActionLabel: c.macosActionLabel || '下载 macOS DMG',
       minVersion: c.macosMinimumVersion,
-      statusLabel: c.macosStatusLabel,
       description: c.macosDescription,
       defaultDescription: '原生桌面客户端，支持系统级压感与本地高性能渲染',
     },
@@ -147,10 +124,10 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
       id: 'windows',
       title: 'Windows',
       icon: 'i-ri-windows-fill',
+      storeUrl: c.windowsStoreUrl,
       url: saierWindows.value?.installer ?? c.windowsInstallerUrl,
       defaultActionLabel: c.windowsActionLabel || '下载 Windows 安装包',
       minVersion: c.windowsMinimumVersion,
-      statusLabel: c.windowsStatusLabel,
       description: c.windowsDescription,
       defaultDescription: '原生桌面客户端，支持高帧率绘制与本地工程存盘',
     },
@@ -162,7 +139,6 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
       url: c.linuxPackageUrl,
       defaultActionLabel: c.linuxActionLabel || '下载 Linux 安装包',
       minVersion: c.linuxMinimumVersion,
-      statusLabel: c.linuxStatusLabel,
       description: c.linuxDescription,
       defaultDescription: '原生桌面客户端，支持开源桌面发行版打包',
     },
@@ -171,11 +147,23 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
   for (const spec of desktopSpecs) {
     if (!spec.enabled)
       continue
-    const actions: PlatformAction[] = spec.url
-      ? [{ href: spec.url, label: spec.defaultActionLabel, icon: 'i-lucide-download' }]
-      : !spec.statusLabel && c.githubReleasesUrl
-          ? [{ href: c.githubReleasesUrl, label: '前往 Releases 获取', icon: 'i-lucide-package', color: 'neutral', variant: 'outline' }]
-          : []
+    const actions: PlatformAction[] = []
+    if (spec.storeUrl) {
+      actions.push({
+        href: spec.storeUrl,
+        label: spec.id === 'macos' ? 'Mac App Store' : 'Microsoft Store',
+        icon: 'i-lucide-arrow-up-right',
+        trailing: true,
+      })
+    }
+    if (spec.url) {
+      actions.push({
+        href: spec.url,
+        label: spec.defaultActionLabel,
+        icon: 'i-lucide-download',
+        variant: spec.storeUrl ? 'outline' : undefined,
+      })
+    }
     if (spec.id === 'windows' && c.windowsArm64Url) {
       actions.push({
         href: c.windowsArm64Url,
@@ -197,31 +185,18 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
     cards.push({
       id: spec.id,
       title: spec.title,
-      tag: '桌面端',
       icon: spec.icon,
       topMeta: spec.minVersion,
       description: spec.description || spec.defaultDescription,
       actions,
-      status: actions.length === 0
-        ? {
-            text: spec.statusLabel || '即将上线',
-            amber: Boolean(spec.statusLabel),
-          }
-        : undefined,
     })
   }
 
+  for (const card of cards) {
+    if (card.topMeta?.startsWith(`${card.title} `))
+      card.topMeta = card.topMeta.slice(card.title.length + 1)
+  }
   return cards
-})
-
-const gridColumnsClass = computed(() => {
-  if (platformCards.value.length <= 1)
-    return 'max-w-md sm:grid-cols-1'
-  if (platformCards.value.length === 2)
-    return 'sm:grid-cols-2'
-  if (platformCards.value.length === 4)
-    return 'sm:grid-cols-2'
-  return 'sm:grid-cols-3'
 })
 
 const detectedPlatform = shallowRef<PlatformId | null>(null)
@@ -245,15 +220,7 @@ function detectVisitorOs(): PlatformId {
 }
 
 onMounted(() => {
-  const available = new Set(platformCards.value.map(card => card.id))
-  const visitorOs = detectVisitorOs()
-
-  if (available.has(visitorOs))
-    detectedPlatform.value = visitorOs
-  else if (available.has('web'))
-    detectedPlatform.value = 'web'
-  else
-    detectedPlatform.value = null
+  detectedPlatform.value = detectVisitorOs()
 })
 </script>
 
@@ -268,87 +235,50 @@ onMounted(() => {
       </span>
     </div>
 
-    <div class="grid grid-cols-1 gap-3" :class="gridColumnsClass">
+    <div class="download-list overflow-hidden rounded-[var(--ylf-radius)] border border-default">
       <article
         v-for="card in platformCards"
         :key="card.id"
         :data-platform="card.id"
-        class="download-card min-w-0 flex flex-col justify-between gap-4 rounded-[var(--ylf-radius)] border p-4"
-        :class="detectedPlatform === card.id ? 'is-recommended' : 'border-[var(--ui-border-muted)] bg-[var(--ui-bg-elevated)]/45'"
+        class="download-row min-w-0"
+        :class="{ 'is-current': detectedPlatform === card.id }"
       >
-        <div class="space-y-2.5">
-          <div class="flex items-start justify-between gap-2">
-            <span
-              class="download-card__icon"
-              :class="`download-card__icon--${card.id}`"
-              aria-hidden="true"
-            >
-              <Icon :name="card.icon" class="size-4.5" />
-            </span>
-            <div class="flex flex-wrap items-center justify-end gap-1.5">
-              <span v-if="card.topMeta" class="text-[11px] text-dimmed">
-                {{ card.topMeta }}
-              </span>
-              <span
-                v-if="detectedPlatform === card.id"
-                class="download-card__current rounded-full px-2 py-0.5 text-[11px] font-medium"
-              >
-                当前设备
-              </span>
-              <span
-                v-else-if="card.showLiveDot"
-                class="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
-              >
-                <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
-                立即可用
-              </span>
-            </div>
-          </div>
-
-          <div>
-            <div v-if="card.tag" class="flex flex-wrap items-center gap-1.5">
-              <h3 class="text-sm font-semibold text-highlighted">
-                {{ card.title }}
-              </h3>
-              <span class="text-[11px] text-dimmed">{{ card.tag }}</span>
-            </div>
-            <h3 v-else class="text-sm font-semibold text-highlighted">
+        <span class="platform-icon" aria-hidden="true">
+          <Icon :name="card.icon" class="size-6" />
+        </span>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 class="text-[15px] font-semibold text-highlighted">
               {{ card.title }}
             </h3>
-            <p class="mt-1 text-xs leading-relaxed text-muted">
-              {{ card.description }}
-            </p>
+            <span v-if="card.topMeta || card.tag" class="text-xs text-muted">
+              {{ card.topMeta || card.tag }}
+            </span>
+            <span v-if="detectedPlatform === card.id" class="inline-flex items-center gap-1 text-xs font-medium text-primary">
+              <Icon name="i-lucide-circle-check" class="size-3.5" aria-hidden="true" />
+              当前设备
+            </span>
           </div>
+          <p class="mt-1 text-xs leading-relaxed text-muted">
+            {{ card.description }}
+          </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 pt-1">
-          <template v-if="card.actions.length">
-            <AppButton
-              v-for="action in card.actions"
-              :key="action.href + action.label"
-              :href="action.href"
-              target="_blank"
-              rel="noopener noreferrer"
-              size="sm"
-              block
-              :color="action.color"
-              :variant="action.variant"
-              :icon="action.icon"
-              :trailing="action.trailing"
-              :label="action.label"
-            />
-          </template>
-          <div
-            v-else-if="card.status"
-            class="download-card__status"
-          >
-            <span
-              class="size-1.5 shrink-0 rounded-full"
-              :class="card.status.amber ? 'bg-amber-500 dark:bg-amber-400' : 'bg-[var(--ui-text-dimmed)]'"
-              aria-hidden="true"
-            />
-            <span>{{ card.status.text }}</span>
-          </div>
+        <div class="download-actions flex flex-col gap-2">
+          <AppButton
+            v-for="action in card.actions"
+            :key="action.href + action.label"
+            :href="action.href"
+            target="_blank"
+            rel="noopener noreferrer"
+            size="sm"
+            class="min-h-10 sm:min-h-9"
+            :color="action.color || (detectedPlatform === card.id ? 'primary' : 'neutral')"
+            :variant="action.variant || (detectedPlatform === card.id ? 'solid' : 'outline')"
+            :icon="action.icon"
+            :trailing="action.trailing"
+            :label="action.label"
+          />
         </div>
       </article>
     </div>
@@ -384,115 +314,69 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.download-card {
-  --platform-android: #15803d;
-  transition:
-    border-color var(--ylf-duration-fast) var(--ylf-ease-standard),
-    box-shadow var(--ylf-duration-fast) var(--ylf-ease-standard),
-    transform var(--ylf-duration-fast) var(--ylf-ease-standard);
+.download-list {
+  container-type: inline-size;
 }
 
-.dark .download-card {
-  --platform-android: #34d399;
-}
-
-.download-card__icon {
-  display: flex;
-  width: 2.25rem;
-  height: 2.25rem;
-  flex-shrink: 0;
+.download-row {
+  --logo: var(--ui-text-highlighted);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(10.75rem, auto);
   align-items: center;
-  justify-content: center;
-  border-radius: var(--ylf-radius-sm);
-  border: 1px solid var(--ui-border-muted);
-  background: var(--ui-bg-elevated);
-  color: var(--ui-text-highlighted);
+  gap: 0.875rem;
+  padding: 1.125rem;
 }
 
-.download-card__icon--web {
-  border-color: color-mix(in srgb, var(--app-accent, var(--ui-primary)) 24%, var(--ui-border-muted));
-  background: color-mix(in srgb, var(--app-accent, var(--ui-primary)) 12%, var(--ui-bg-elevated));
-  color: var(--app-accent, var(--ui-primary));
+.download-row + .download-row {
+  border-top: 1px solid var(--ui-border-muted);
 }
 
-.download-card__icon--ios,
-.download-card__icon--macos {
-  border-color: color-mix(in srgb, var(--ui-text-highlighted) 16%, var(--ui-border-muted));
-  background: color-mix(in srgb, var(--ui-text-highlighted) 7%, var(--ui-bg-elevated));
-  color: var(--ui-text-highlighted);
+.download-row[data-platform='web'] {
+  --logo: var(--ui-primary);
 }
 
-.download-card__icon--windows {
-  border-color: color-mix(in srgb, #0284c7 24%, var(--ui-border-muted));
-  background: color-mix(in srgb, #0284c7 12%, var(--ui-bg-elevated));
-  color: #0284c7;
+.download-row[data-platform='macos'] {
+  --logo: light-dark(#1267cf, #78beff);
 }
 
-.dark .download-card__icon--windows {
-  color: #38bdf8;
+.download-row[data-platform='windows'] {
+  --logo: light-dark(#0078c8, #38bdf8);
 }
 
-.download-card__icon--linux {
-  border-color: color-mix(in srgb, #d97706 24%, var(--ui-border-muted));
-  background: color-mix(in srgb, #d97706 12%, var(--ui-bg-elevated));
-  color: #d97706;
+.download-row[data-platform='android'] {
+  --logo: light-dark(#15803d, #34d399);
 }
 
-.dark .download-card__icon--linux {
-  color: #fbbf24;
+.platform-icon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  color: var(--logo);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  border-radius: 30%;
 }
 
-.download-card__icon--android {
-  border-color: color-mix(in srgb, var(--platform-android) 24%, var(--ui-border-muted));
-  background: color-mix(in srgb, var(--platform-android) 12%, var(--ui-bg-elevated));
-  color: var(--platform-android);
+.download-row:focus-within,
+.download-row:hover {
+  background: var(--ui-bg-muted);
 }
 
-.download-card__status {
-  display: flex;
-  width: 100%;
-  min-height: 2rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  border-radius: var(--ylf-radius-sm);
-  border: 1px dashed var(--ui-border);
-  background: color-mix(in srgb, var(--ui-bg-elevated) 60%, transparent);
-  padding: 0.375rem 0.75rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--ui-text-muted);
+.download-row.is-current {
+  background: color-mix(in srgb, var(--app-accent) 7%, transparent);
+  box-shadow: inset 3px 0 var(--app-accent);
 }
 
-.download-card.is-recommended {
-  border-color: color-mix(in srgb, var(--app-accent, var(--ui-primary)) 45%, var(--ui-border));
-  background: linear-gradient(
-    160deg,
-    color-mix(in srgb, var(--app-accent, var(--ui-primary)) 7%, var(--ui-bg-elevated)),
-    var(--ui-bg-elevated)
-  );
-  box-shadow: 0 12px 28px -20px color-mix(in srgb, var(--app-accent, var(--ui-primary)) 45%, transparent);
-}
-
-.download-card__current {
-  background: color-mix(in srgb, var(--app-accent, var(--ui-primary)) 12%, transparent);
-  color: var(--app-accent, var(--ui-primary));
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .download-card:hover {
-    transform: translateY(-2px);
-    border-color: color-mix(in srgb, var(--app-accent, var(--ui-primary)) 32%, var(--ui-border));
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .download-card {
-    transition: none;
+@container (max-width: 32rem) {
+  .download-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    padding: 1rem;
+    gap: 0.75rem;
   }
 
-  .download-card:hover {
-    transform: none;
+  .download-actions {
+    grid-column: 1 / -1;
   }
 }
 </style>

@@ -7,7 +7,9 @@ export interface AppClientRuntimeConfigKeys {
   iosAppStoreUrl?: string
   iosTestFlightUrl?: string
   androidApkUrl?: string
+  macosAppStoreUrl?: string
   macosDmgUrl?: string
+  windowsStoreUrl?: string
   windowsInstallerUrl?: string
   linuxPackageUrl?: string
 }
@@ -78,17 +80,30 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
       iosAppStoreUrl: 'todoIosAppStoreUrl',
       iosTestFlightUrl: 'todoIosTestFlightUrl',
       androidApkUrl: 'todoAndroidApkUrl',
+      macosAppStoreUrl: 'todoMacosAppStoreUrl',
+      macosDmgUrl: 'todoMacosDmgUrl',
+      windowsStoreUrl: 'todoWindowsStoreUrl',
+      windowsInstallerUrl: 'todoWindowsInstallerUrl',
     },
+    clientsSubtitle: '登录云乐坊账号，在不同设备间同步清单',
     clients: {
+      macos: {
+        minimumVersion: 'macOS 15+',
+        dmgUrl: 'https://github.com/YunLeFun/todo/releases/download/macos-v0.1.0/YunTodo-macOS-universal.dmg',
+        actionLabel: '下载通用版 DMG',
+        description: '三栏视图，支持快捷键和本地提醒。',
+      },
       ios: {
-        minimumVersion: 'iOS 17 / iPadOS 17+',
+        minimumVersion: '17+',
+        description: '用锁屏小组件和 Siri 快捷指令管理待办。',
         testFlightUrl: 'https://testflight.apple.com/join/5hP2TQn8',
       },
       web: {
-        description: '打开即用，支持离线存储。macOS 和 Linux 用户可通过浏览器安装 PWA。',
+        description: '打开即用，支持离线存储。也可通过浏览器安装 PWA。',
       },
       android: {
         minimumVersion: 'Android 8.0+',
+        description: '桌面查看清单，在通知中完成任务。',
         apkUrl: 'https://github.com/YunLeFun/todo/releases/latest/download/yunle-todo.apk',
       },
       windows: {
@@ -238,7 +253,8 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
       },
       macos: {
         minimumVersion: 'macOS 13+',
-        statusLabel: '桌面预览版 · 支持本地打包 DMG',
+        dmgUrl: 'https://github.com/YunYouJun/saier/releases/latest/download/Saier-Studio-macos-arm64.dmg',
+        actionLabel: '下载 Apple 芯片版',
         description: '原生数位板低延迟压感与 SAI2 风格抖动修正，支持 30 秒纯净延时导出、多图层 PSD 与 3D 构图参考。',
       },
       windows: {
@@ -588,12 +604,14 @@ export function resolveLandingClientOverrides(
 
   const iosAppStoreUrl = read(keys.iosAppStoreUrl)
   const iosTestFlightUrl = read(keys.iosTestFlightUrl)
+  const macosAppStoreUrl = read(keys.macosAppStoreUrl)
+  const windowsStoreUrl = read(keys.windowsStoreUrl)
   const androidApkUrl = read(keys.androidApkUrl)
   const macosDmgUrl = read(keys.macosDmgUrl)
   const windowsInstallerUrl = read(keys.windowsInstallerUrl)
   const linuxPackageUrl = read(keys.linuxPackageUrl)
 
-  if (!iosAppStoreUrl && !iosTestFlightUrl && !androidApkUrl && !macosDmgUrl && !windowsInstallerUrl && !linuxPackageUrl)
+  if (![iosAppStoreUrl, iosTestFlightUrl, androidApkUrl, macosAppStoreUrl, macosDmgUrl, windowsStoreUrl, windowsInstallerUrl, linuxPackageUrl].some(Boolean))
     return undefined
 
   return {
@@ -606,8 +624,22 @@ export function resolveLandingClientOverrides(
         }
       : {}),
     ...(androidApkUrl ? { android: { apkUrl: androidApkUrl } } : {}),
-    ...(macosDmgUrl ? { macos: { dmgUrl: macosDmgUrl } } : {}),
-    ...(windowsInstallerUrl ? { windows: { installerUrl: windowsInstallerUrl } } : {}),
+    ...((macosAppStoreUrl || macosDmgUrl)
+      ? {
+          macos: {
+            ...(macosAppStoreUrl ? { appStoreUrl: macosAppStoreUrl } : {}),
+            ...(macosDmgUrl ? { dmgUrl: macosDmgUrl } : {}),
+          },
+        }
+      : {}),
+    ...((windowsStoreUrl || windowsInstallerUrl)
+      ? {
+          windows: {
+            ...(windowsStoreUrl ? { storeUrl: windowsStoreUrl } : {}),
+            ...(windowsInstallerUrl ? { installerUrl: windowsInstallerUrl } : {}),
+          },
+        }
+      : {}),
     ...(linuxPackageUrl ? { linux: { packageUrl: linuxPackageUrl } } : {}),
   }
 }
