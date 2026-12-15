@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import MarketDialog from '~/components/MarketDialog.vue'
-
 import { reportReasons } from '~/utils/marketReports'
+
+import MarketFeedback from './MarketFeedback.vue'
 
 interface Review { _id: string, rating: number, content: string, authorName: string, status?: string }
 interface Reviews { reviews: Review[], myReview: Review | null }
@@ -14,9 +15,17 @@ const dialog = ref<InstanceType<typeof MarketDialog>>()
 const reviews = ref<Reviews>()
 const rating = ref(5)
 const content = ref('')
-const target = ref('')
 const reason = ref('other')
 const detail = ref('')
+const target = ref('')
+const reportTitle = computed(() => target.value === props.appKey ? '举报应用' : '举报评价')
+function setTarget(id: string) {
+  if (busy.value)
+    return
+  error.value = notice.value = detail.value = ''
+  reason.value = 'other'
+  target.value = id
+}
 async function load() {
   const { data } = await api<{ data: Reviews }>(`reviews?appKey=${encodeURIComponent(props.appKey)}`, { anonymous: !user.value })
   reviews.value = data
@@ -49,57 +58,62 @@ function report() {
 </script>
 
 <template>
-  <section class="ylf-card space-y-4 rounded-3xl p-5 sm:p-7">
-    <div class="flex items-center justify-between">
+  <section class="ylf-card space-y-5 rounded-3xl p-5 sm:p-7">
+    <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="text-xl font-semibold">
         应用评价
       </h2>
-      <button v-if="user" class="text-sm text-muted" @click="target = appKey">
-        举报应用
-      </button>
-      <NuxtLink v-else :to="{ path: '/login', query: { redirect: route.path } }" class="text-primary">登录后评价</NuxtLink>
+      <AppButton v-if="user" color="neutral" variant="ghost" size="sm" icon="i-lucide-flag" label="举报应用" :disabled="busy" @click="setTarget(appKey)" />
+      <AppButton v-else :to="{ path: '/login', query: { redirect: route.path } }" variant="soft" icon="i-lucide-log-in" label="登录后评价" />
     </div>
-    <p v-if="error" role="alert">
-      {{ error }}
-    </p>
-    <p v-if="notice" role="status">
-      {{ notice }}
-    </p>
-    <form v-if="target" class="space-y-3 rounded-2xl bg-elevated p-4" @submit.prevent="report">
-      <label>举报{{ target === appKey ? '应用' : '评价' }}
-        <select v-model="reason" class="ml-2 rounded-lg bg-default p-2"><option v-for="(label, key) in reportReasons" :key="key" :value="key">{{ label }}</option></select>
-      </label>
-      <textarea v-model.trim="detail" class="w-full rounded-xl bg-default p-3" placeholder="补充说明（选填）" aria-label="举报说明" maxlength="500" />
-      <button class="mr-4 text-primary" :disabled="busy">
-        提交举报
-      </button><button type="button" @click="target = ''">
-        取消
-      </button>
-    </form>
-    <form v-else-if="user && reviews" class="space-y-3" @submit.prevent="save">
-      <label>评分<select v-model.number="rating" class="ml-2 rounded-lg bg-elevated p-2"><option v-for="n in 5" :key="n" :value="n">{{ n }} 星</option></select></label>
-      <textarea v-model.trim="content" required maxlength="1000" class="w-full rounded-xl bg-elevated p-3" aria-label="评价内容" placeholder="分享你的使用体验" />
-      <button class="mr-4 text-primary" :disabled="busy">
-        提交评价
-      </button>
-      <button v-if="reviews.myReview && reviews.myReview.status !== 'deleted'" type="button" :disabled="busy" @click="remove">
-        删除我的评价
-      </button>
+    <MarketFeedback v-if="!target" v-bind="{ error, notice }" />
+    <AppButton v-if="!reviews && error && !target" variant="soft" icon="i-lucide-refresh-cw" label="重新加载" @click="run(load)" />
+    <form v-if="user && reviews" class="space-y-3" @submit.prevent="save">
+      <fieldset class="flex flex-wrap items-center gap-2" :disabled="busy">
+        <legend class="sr-only">
+          评分
+        </legend>
+        <label v-for="n in 5" :key="n" class="relative grid size-10 cursor-pointer place-items-center rounded-xl hover:bg-elevated">
+          <input v-model="rating" class="peer sr-only" type="radio" name="rating" :value="n" :aria-label="`${n} 星`">
+          <Icon name="i-lucide-star" aria-hidden="true" class="size-6 rounded-sm peer-focus-visible:ring-2 peer-focus-visible:ring-primary" :class="n <= rating ? 'text-amber-500' : 'text-dimmed'" />
+        </label>
+        <span class="text-sm text-muted">{{ rating }} 星</span>
+      </fieldset>
+      <textarea v-model.trim="content" :disabled="busy" required maxlength="1000" class="w-full rounded-xl border border-default bg-default p-3 focus-visible:outline-primary" aria-label="评价内容" placeholder="分享你的使用体验" />
+      <div class="flex flex-wrap gap-2">
+        <AppButton type="submit" label="提交评价" icon="i-lucide-send" :disabled="busy || !content" />
+        <AppButton v-if="reviews.myReview && reviews.myReview.status !== 'deleted'" label="删除我的评价" icon="i-lucide-trash-2" color="error" variant="soft" :disabled="busy" @click="remove" />
+      </div>
     </form>
     <p v-if="reviews && !reviews.reviews.length" class="text-sm text-muted">
       还没有公开评价。
     </p>
     <article v-for="item in reviews?.reviews" :key="item._id" class="space-y-2 border-t border-default pt-4">
-      <div class="flex gap-3">
-        <strong>{{ item.authorName }}</strong><span class="text-amber-500">{{ '★'.repeat(item.rating) }}</span>
-        <button v-if="user && reviews?.myReview?._id !== item._id" class="ml-auto text-sm text-muted" @click="target = item._id">
-          举报评价
-        </button>
+      <div class="flex flex-wrap items-center gap-3">
+        <strong class="min-w-0 truncate">{{ item.authorName }}</strong>
+        <AppBadge icon="i-lucide-star" :label="`${item.rating} 星`" color="warning" />
+        <AppButton v-if="user && reviews?.myReview?._id !== item._id" class="ml-auto" color="neutral" variant="ghost" size="sm" icon="i-lucide-flag" label="举报" :aria-label="`举报 ${item.authorName} 的评价`" :disabled="busy" @click="setTarget(item._id)" />
       </div>
       <p class="whitespace-pre-wrap break-words">
         {{ item.content }}
       </p>
     </article>
+    <AppModal :open="!!target" :title="reportTitle" :dismissible="!busy" :close="!busy" @update:open="!$event && setTarget('')">
+      <form class="space-y-4 p-6" @submit.prevent="report">
+        <h2 class="text-lg font-semibold">
+          {{ reportTitle }}
+        </h2>
+        <MarketFeedback :error="error" />
+        <label class="grid gap-2 text-sm">举报原因
+          <select v-model="reason" :disabled="busy" class="rounded-xl border border-default bg-default p-3 text-base"><option v-for="(label, key) in reportReasons" :key="key" :value="key">{{ label }}</option></select>
+        </label>
+        <textarea v-model.trim="detail" :disabled="busy" class="w-full rounded-xl border border-default bg-default p-3" placeholder="补充说明（选填）" aria-label="举报说明" maxlength="500" />
+        <div class="flex flex-wrap justify-end gap-2">
+          <AppButton color="neutral" variant="outline" icon="i-lucide-x" label="取消" :disabled="busy" @click="setTarget('')" />
+          <AppButton type="submit" icon="i-lucide-flag" label="提交举报" :loading="busy" />
+        </div>
+      </form>
+    </AppModal>
     <MarketDialog ref="dialog" />
   </section>
 </template>

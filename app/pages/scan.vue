@@ -3,6 +3,8 @@ import MarketPanel from '~/components/apps/MarketPanel.vue'
 
 useSeoMeta({ title: '扫一扫' })
 const { busy, error, run } = useMarketAction()
+const camera = ref<HTMLInputElement>()
+const album = ref<HTMLInputElement>()
 const result = ref('')
 const link = computed(() => {
   try {
@@ -49,21 +51,29 @@ function scan(event: Event) {
 </script>
 
 <template>
-  <MarketPanel title="扫一扫" description="图片仅在本机识别，确认内容后再打开链接。" v-bind="{ error, busy }">
-    <section class="ylf-card panel space-y-5">
-      <div class="grid gap-4 sm:grid-cols-2">
-        <label>拍摄二维码<input type="file" capture="environment" accept="image/*" :disabled="busy" @change="scan"></label>
-        <label>从相册选择<input type="file" accept="image/*" :disabled="busy" @change="scan"></label>
+  <MarketPanel title="扫一扫" description="在本机识别二维码，图片不会上传。" v-bind="{ error, busy }">
+    <section class="ylf-card panel space-y-6 text-center">
+      <div class="mx-auto grid size-24 place-items-center rounded-3xl bg-primary/10 text-primary">
+        <Icon name="i-lucide-scan-qr-code" class="size-14" aria-hidden="true" />
       </div>
-      <p v-if="busy">
-        正在识别…
-      </p>
-      <div v-if="result" class="space-y-4">
-        <h2>识别结果</h2>
+      <div>
+        <h2>{{ busy ? '正在识别…' : '识别二维码' }}</h2>
+        <p class="mt-2 text-sm text-muted">
+          拍照或选择一张包含完整二维码的图片。
+        </p>
+      </div>
+      <input ref="camera" type="file" hidden aria-label="拍摄二维码" capture="environment" accept="image/*" @change="scan">
+      <input ref="album" type="file" hidden aria-label="从相册选择" accept="image/*" @change="scan">
+      <div class="mx-auto grid max-w-sm gap-3 sm:grid-cols-2">
+        <AppButton label="拍摄二维码" size="lg" icon="i-lucide-camera" :disabled="busy" @click="camera?.click()" />
+        <AppButton label="从相册选择" size="lg" color="neutral" variant="outline" icon="i-lucide-image" :disabled="busy" @click="album?.click()" />
+      </div>
+      <div v-if="result" class="space-y-4 border-t border-default pt-5 text-left" aria-live="polite">
+        <AppBadge label="识别成功" color="success" icon="i-lucide-circle-check" />
         <p class="break-all">
           {{ result }}
         </p>
-        <a v-if="link" :href="link" class="action primary inline-block" rel="noreferrer noopener">打开链接</a>
+        <AppButton v-if="link" :href="link" icon="i-lucide-link" label="打开链接" rel="noreferrer noopener" />
       </div>
     </section>
   </MarketPanel>

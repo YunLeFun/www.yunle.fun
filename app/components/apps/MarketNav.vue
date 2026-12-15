@@ -1,0 +1,87 @@
+<script setup lang="ts">
+const props = withDefaults(defineProps<{ section?: keyof typeof sets }>(), { section: 'apps' })
+const sets = {
+  apps: ['home', 'recent', 'weekly', 'apps', 'workshops', 'reports'],
+  profile: ['home', 'recent', 'accounts', 'scan', 'console', 'reports'],
+} as const
+const entries = {
+  home: ['/home', '云居', 'i-lucide-house'],
+  recent: ['/recent', '最近使用', 'i-lucide-history'],
+  weekly: ['/charts/weekly', '本周热门', 'i-lucide-trophy'],
+  apps: ['/apps', '我的应用', 'i-lucide-boxes'],
+  workshops: ['/workshops', '个人工坊', 'i-lucide-store'],
+  reports: ['/reports', '我的举报', 'i-lucide-flag'],
+  accounts: ['/accounts', '切换账号', 'i-lucide-users'],
+  scan: ['/scan', '扫一扫', 'i-lucide-scan-line'],
+  console: ['/developer/console', '网页诊断', 'i-lucide-activity'],
+} as const
+const route = useRoute()
+const links = computed(() => sets[props.section].map(key => entries[key]))
+function current(path: string) {
+  if (route.path === path)
+    return 'page'
+  if (route.path.startsWith(`${path}/`) || (path === '/apps' && route.path.endsWith('/edit')))
+    return 'location'
+}
+</script>
+
+<template>
+  <nav aria-label="应用服务" class="market-nav">
+    <NuxtLink v-for="[path, label, icon] in links" :key="path" :to="path" :aria-current="current(path)" :class="{ 'is-selected': current(path) }">
+      <Icon :name="icon" aria-hidden="true" class="size-4 shrink-0" />
+      {{ label }}
+    </NuxtLink>
+  </nav>
+</template>
+
+<style scoped>
+.market-nav {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid var(--ui-border);
+  background: color-mix(in srgb, var(--ui-primary) 4%, var(--ui-bg));
+  border-radius: 1.15rem;
+  container-type: inline-size;
+}
+.market-nav a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 44px;
+  border-radius: 0.85rem;
+  color: var(--ui-text-muted);
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+.market-nav a:hover {
+  background: var(--ui-bg);
+  color: var(--ui-text-highlighted);
+}
+.market-nav a:focus-visible {
+  outline: 2px solid var(--ui-primary);
+}
+.market-nav a.is-selected {
+  background: var(--ui-bg);
+  color: var(--ui-primary);
+  font-weight: 650;
+  box-shadow:
+    0 1px 4px #1937611c,
+    inset 0 0 0 1px color-mix(in srgb, var(--ui-primary) 25%, transparent);
+}
+@media (max-width: 740px) {
+  .market-nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (max-width: 290px) {
+  .market-nav a {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.8rem;
+    min-height: 54px;
+  }
+}
+</style>

@@ -27,13 +27,11 @@ onMounted(load)
   <MarketPanel title="本周热门" description="看看大家这周都在用什么。" v-bind="{ busy, error }">
     <section class="ylf-card panel space-y-3">
       <div v-if="busy" class="ylf-shimmer h-28 rounded-xl" />
-      <button v-else-if="error" class="action" @click="load">
-        重新加载
-      </button>
+      <AppButton v-else-if="error" icon="i-lucide-refresh-cw" variant="soft" label="重新加载" @click="load" />
       <div v-else-if="!items.length" class="space-y-4 py-10 text-center">
         <Icon name="i-lucide-trophy" class="mx-auto block size-10 text-amber-500" />
         <h2>本周榜单尚未发布</h2>
-        <NuxtLink class="inline-block text-primary" to="/explore">先去浏览全部应用 →</NuxtLink>
+        <AppButton to="/explore" icon="i-lucide-compass" variant="soft" label="浏览应用" />
       </div>
       <div v-for="item in items" :key="item.rank" class="flex items-center gap-4">
         <strong class="text-2xl text-primary">{{ item.rank }}</strong>

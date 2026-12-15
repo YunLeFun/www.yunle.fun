@@ -28,12 +28,8 @@ defineExpose({ ask })
       </h2>
       <input v-if="input !== undefined" v-model="input" aria-label="文件夹名称" class="w-full rounded-xl border border-default p-3" maxlength="40">
       <div class="flex justify-end gap-3">
-        <button type="button" class="rounded-full border border-default px-5 py-2" @click="close()">
-          取消
-        </button>
-        <button class="rounded-full bg-primary px-5 py-2 text-inverted">
-          确认
-        </button>
+        <AppButton color="neutral" variant="outline" icon="i-lucide-x" label="取消" @click="close()" />
+        <AppButton type="submit" icon="i-lucide-check" label="确认" />
       </div>
     </form>
   </AppModal>

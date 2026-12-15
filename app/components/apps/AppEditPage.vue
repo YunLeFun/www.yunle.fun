@@ -13,6 +13,7 @@ useSeoMeta({ title, robots: 'noindex' })
 useRequireAuth()
 const request = useMarket()
 const { busy, error, notice, run } = useMarketAction()
+const fileInput = ref<HTMLInputElement>()
 const dialog = ref<InstanceType<typeof MarketDialog>>()
 const form = reactive({
   slug: '',
@@ -150,11 +151,9 @@ async function publish() {
 </script>
 
 <template>
-  <MarketPanel :title="title" description="管理应用资料、访问方式与发布范围。" v-bind="{ busy, error, notice }">
+  <MarketPanel :title="title" description="管理应用资料和发布范围。" v-bind="{ busy, error, notice }">
     <div v-if="!access && !error" class="ylf-shimmer h-44 rounded-2xl" />
-    <button v-else-if="!access" class="action" @click="load">
-      重新加载
-    </button>
+    <AppButton v-else-if="!access" label="重新加载" variant="soft" icon="i-lucide-refresh-cw" @click="load" />
     <div v-else-if="!access.canSubmitFirstParty" class="ylf-card panel">
       请先在 <NuxtLink to="/settings" class="text-primary">账号设置</NuxtLink> 完成手机验证。
     </div>
@@ -173,15 +172,16 @@ async function publish() {
           <label>标签<input v-model="tags" placeholder="用逗号分隔，最多 10 个"></label>
         </div>
         <details class="space-y-3">
-          <summary class="cursor-pointer font-medium">
-            上传应用图标
+          <summary class="flex cursor-pointer list-none items-center gap-2 font-medium text-primary">
+            <Icon name="i-lucide-image-plus" aria-hidden="true" class="size-4" /> 上传应用图标 <Icon name="i-lucide-chevron-down" class="ml-auto size-4" aria-hidden="true" />
           </summary>
           <div class="grid grid-cols-2 gap-3">
             <label>图标用途<select v-model="assetRole"><option value="appIcon">完整图标</option><option value="mark">主体图案</option></select></label>
             <label>外观<select v-model="dark"><option :value="false">浅色</option><option :value="true">深色</option></select></label>
           </div>
-          <label>选择图片<input type="file" accept="image/png,image/jpeg,image/webp" @change="upload"></label>
-          <img v-if="icons[assetRole]?.src" :src="dark ? icons[assetRole]?.darkSrc : icons[assetRole]?.src" class="size-16 rounded-xl" alt="图标预览">
+          <input ref="fileInput" type="file" hidden aria-label="选择图片" accept="image/png,image/jpeg,image/webp" @change="upload">
+          <AppButton variant="soft" icon="i-lucide-image-up" label="选择图片" :disabled="busy" @click="fileInput?.click()" />
+          <img v-if="dark ? icons[assetRole]?.darkSrc : icons[assetRole]?.src" :src="dark ? icons[assetRole]?.darkSrc : icons[assetRole]?.src" class="size-16 rounded-xl" alt="图标预览">
         </details>
         <h2>链接与服务</h2>
         <label v-for="([key, label], i) in links" :key="key">{{ label }}{{ i > 2 ? '（选填）' : '' }}
@@ -192,7 +192,8 @@ async function publish() {
       </fieldset>
       <fieldset :disabled="busy" class="ylf-card panel min-w-0 space-y-4 md:sticky md:top-20">
         <div class="flex items-center gap-3">
-          <span class="grid size-12 shrink-0 place-items-center rounded-xl text-2xl" :style="{ backgroundColor: form.themeColor }">{{ form.emoji }}</span>
+          <img v-if="icons.appIcon?.src" :src="icons.appIcon.src" alt="" class="size-12 shrink-0 rounded-xl">
+          <span v-else class="grid size-12 shrink-0 place-items-center rounded-xl text-2xl" :style="{ backgroundColor: form.themeColor }">{{ form.emoji }}</span>
           <div class="min-w-0">
             <strong class="block truncate">{{ form.name || '应用预览' }}</strong><p class="truncate text-sm text-muted">
               {{ form.tagline || form.slug }}
@@ -207,19 +208,12 @@ async function publish() {
         <p v-if="form.audience === 'public' && form.kind === 'first_party'" class="text-sm text-muted">
           公开的第一方应用需使用 yunle.fun 域名。
         </p>
-        <button class="action primary w-full">
-          {{ busy ? '处理中…' : '保存应用' }}
-        </button>
-        <p v-if="error || notice" class="text-sm">
-          {{ error || notice }}
-        </p>
+        <AppButton block type="submit" icon="i-lucide-save" label="保存应用" :disabled="busy" />
       </fieldset>
     </form>
     <form v-if="owned?.audience === 'public' && access?.canSubmitFirstParty" class="ylf-card panel space-y-3" @submit.prevent="publish">
       <h2>公开市场</h2><label>市场短名<input v-model.trim="shortName" required maxlength="50"></label>
-      <button class="action" :disabled="busy">
-        投稿已保存版本
-      </button>
+      <AppButton type="submit" icon="i-lucide-send" variant="soft" label="投稿已保存版本" :disabled="busy" />
     </form>
     <MarketDialog ref="dialog" />
   </MarketPanel>

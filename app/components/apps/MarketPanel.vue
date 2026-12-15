@@ -1,32 +1,16 @@
 <script setup lang="ts">
-import { Boxes, Flag, History, House, Store, TrendingUp } from '@lucide/vue'
+import MarketFeedback from './MarketFeedback.vue'
+import MarketNav from './MarketNav.vue'
 
 defineProps<{ title: string, description: string, busy?: boolean, error?: string, notice?: string }>()
-const links = [
-  ['/home', '云居', House],
-  ['/recent', '最近使用', History],
-  ['/charts/weekly', '本周热门', TrendingUp],
-  ['/apps', '我的应用', Boxes],
-  ['/workshops', '个人工坊', Store],
-  ['/reports', '我的举报', Flag],
-] as const
 </script>
 
 <template>
   <AppContainer class="py-6 sm:py-10">
     <div class="market mx-auto max-w-4xl space-y-5">
       <SubpageHero :title="title" :description="description" />
-      <nav aria-label="应用服务" class="flex flex-wrap gap-2">
-        <NuxtLink v-for="[path, label, icon] in links" :key="path" :to="path" class="inline-flex items-center gap-1.5 rounded-full border border-default px-3 py-2 text-sm hover:bg-elevated" exact-active-class="bg-elevated text-primary">
-          <component :is="icon" class="size-4" />{{ label }}
-        </NuxtLink>
-      </nav>
-      <p v-if="error" role="alert" class="rounded-xl bg-red-500/10 p-4 text-sm text-red-600 dark:text-red-300">
-        {{ error }}
-      </p>
-      <p v-if="notice" role="status" class="rounded-xl bg-primary/10 p-4 text-primary">
-        {{ notice }}
-      </p>
+      <MarketNav />
+      <MarketFeedback :error="error" :notice="notice" />
       <div :aria-busy="busy" class="space-y-5">
         <slot />
       </div>
@@ -35,7 +19,16 @@ const links = [
 </template>
 
 <style>
+.market .ylf-sky-hero__content {
+  background: linear-gradient(100deg, rgb(12 35 75 / 48%) 0%, rgb(12 35 75 / 36%) 50%, transparent 80%);
+}
+.market .ylf-sky-hero__content p {
+  color: white;
+  text-wrap: balance;
+}
 .market .panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: clamp(1rem, 3vw, 1.65rem);
   border-radius: var(--ylf-radius-lg);
 }
@@ -71,22 +64,20 @@ const links = [
 .market .actions {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.5rem;
   flex-wrap: wrap;
 }
-.market .action {
-  border: 1px solid var(--ui-border);
-  padding: 0.55rem 1rem;
-  border-radius: 999px;
-  font-size: 0.9rem;
-  font-weight: 550;
+.market :is(button, a)[data-slot='button'] {
+  min-height: 2.5rem;
+}
+.market [data-slot='badge'] {
+  flex-shrink: 0;
+}
+.market :is(input, textarea):read-only {
+  background-color: var(--ui-bg-elevated);
+}
+.market input[type='color'] {
+  padding: 0.3rem;
   cursor: pointer;
-}
-.market .action:hover {
-  background: var(--ui-bg-elevated);
-}
-.market .action.primary {
-  background: var(--ui-primary);
-  color: var(--ui-bg);
 }
 </style>

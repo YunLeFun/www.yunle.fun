@@ -33,16 +33,13 @@ async function change(action: 'join' | 'leave') {
   <MarketPanel :title="view?.workshop.name || '工坊邀请'" :description="view?.workshop.description || '查看工坊成员专属的作品。'" v-bind="{ busy, error, notice }">
     <section v-if="view" class="ylf-card panel space-y-5">
       <div class="actions justify-between">
-        <h2>{{ view.workshop.ownerName }} · {{ id }}</h2>
-        <NuxtLink v-if="view.access === 'owner'" class="action" to="/workshops">管理工坊</NuxtLink>
-        <button v-else-if="view.access === 'active'" class="action" :disabled="busy" @click="change('leave')">
-          退出工坊
-        </button>
-        <span v-else-if="view.access === 'pending'">等待坊主审批</span>
-        <span v-else-if="view.access === 'blocked' || view.workshop.joinPolicy === 'closed' || view.workshop.status === 'disabled'">暂时无法加入</span>
-        <button v-else class="action primary" :disabled="busy" @click="change('join')">
-          {{ view.workshop.joinPolicy === 'open' ? '加入工坊' : '申请加入' }}
-        </button>
+        <h2>{{ view.workshop.ownerName }}</h2>
+        <AppBadge color="neutral" icon="i-lucide-hash" :label="id" />
+        <AppButton v-if="view.access === 'owner'" to="/workshops" icon="i-lucide-settings" variant="soft" label="管理工坊" />
+        <AppButton v-else-if="view.access === 'active'" icon="i-lucide-log-out" color="error" variant="soft" label="退出工坊" :disabled="busy" @click="change('leave')" />
+        <AppBadge v-else-if="view.access === 'pending'" icon="i-lucide-clock-3" color="warning" label="等待坊主审批" />
+        <AppBadge v-else-if="view.access === 'blocked' || view.workshop.joinPolicy === 'closed' || view.workshop.status === 'disabled'" color="neutral" icon="i-lucide-lock" label="暂时无法加入" />
+        <AppButton v-else icon="i-lucide-user-plus" :label="view.workshop.joinPolicy === 'open' ? '加入工坊' : '申请加入'" :loading="busy" @click="change('join')" />
       </div>
       <AppSurfaceList v-if="view.apps.length" :apps="view.apps" />
       <p v-else class="text-muted">

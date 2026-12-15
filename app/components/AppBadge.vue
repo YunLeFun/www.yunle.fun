@@ -38,7 +38,7 @@ const designAppearance = computed<YlfColorAppearance>(() =>
     :appearance="designAppearance"
     :data-ylf-tone="!status ? tone || 'blue' : undefined"
     :data-ylf-status="status"
-    :class="{ 'app-badge--neutral-outline': badgeVariant === 'neutral' && variant === 'outline' }"
+    :class="{ 'app-badge--custom-icon': !!icon, 'app-badge--neutral-outline': badgeVariant === 'neutral' && variant === 'outline' }"
   >
     <Icon v-if="icon" :name="icon" class="size-3" aria-hidden="true" data-icon="inline-start" />
     <slot>{{ label }}</slot>
@@ -46,6 +46,11 @@ const designAppearance = computed<YlfColorAppearance>(() =>
 </template>
 
 <style scoped>
+/* A custom symbol replaces the status glyph supplied by YlfBadge. */
+.app-badge--custom-icon :deep(.ylf-badge__status-icon) {
+  display: none;
+}
+
 .app-badge--neutral-outline {
   background: transparent;
   border-color: var(--ylf-c-border-strong);

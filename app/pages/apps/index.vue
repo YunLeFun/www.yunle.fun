@@ -17,7 +17,10 @@ const apps = ref<AppRecord[]>([])
 const loading = ref(true)
 
 // 会话就绪后再拉「我的应用」（公开路由不经中间件恢复登录态，需自行等待）
-onUserSession(async () => {
+onUserSession(load)
+async function load() {
+  loading.value = true
+  failed.value = false
   try {
     apps.value = await getMyApps()
   }
@@ -28,7 +31,7 @@ onUserSession(async () => {
   finally {
     loading.value = false
   }
-})
+}
 
 function formatDate(ts: number) {
   return new Date(ts).toLocaleDateString('zh-CN', {
@@ -41,7 +44,7 @@ function formatDate(ts: number) {
 function audienceLabel(item: AppRecord) {
   if (item.audience === 'workshop')
     return '坊客专属'
-  if (item.audience === 'owner')
+  if (item.audience === 'owner' || (!item.audience && !item.isPublic))
     return '仅自己'
   return '主页公开'
 }
@@ -68,12 +71,14 @@ function appManagementHref(item: AppRecord) {
     </div>
 
     <div v-else class="mx-auto max-w-4xl space-y-5">
-      <div class="actions justify-end">
+      <div v-if="apps.length" class="actions justify-between">
+        <h2>我的应用 <AppBadge color="neutral" :label="String(apps.length)" /></h2>
         <AppButton to="/apps/new" label="创建应用" icon="i-lucide-plus" />
       </div>
-      <p v-if="failed" role="alert">
-        应用加载失败，请刷新重试。
-      </p>
+      <div v-if="failed" role="alert" class="ylf-card panel actions justify-between">
+        应用加载失败
+        <AppButton variant="soft" label="重新加载" icon="i-lucide-refresh-cw" @click="load" />
+      </div>
       <div v-else-if="apps.length === 0" class="ylf-empty-state ylf-rise rounded-[var(--ylf-radius-lg)] px-4 py-16 text-center" style="--i: 1">
         <span class="ylf-empty-cloud ylf-bob size-14!" aria-hidden="true">
           <Icon name="i-lucide-package" class="size-7" />
@@ -87,10 +92,9 @@ function appManagementHref(item: AppRecord) {
         </p>
         <AppButton
           to="/apps/new"
-          label="创建第一个应用"
+          label="创建应用"
           icon="i-lucide-plus"
           color="primary"
-          variant="soft"
         />
       </div>
 
@@ -121,6 +125,7 @@ function appManagementHref(item: AppRecord) {
               </span>
               <AppBadge
                 :label="audienceLabel(item)"
+                :icon="item.audience === 'workshop' ? 'i-lucide-store' : item.audience === 'owner' || (!item.audience && !item.isPublic) ? 'i-lucide-lock' : 'i-lucide-globe-2'"
                 :color="item.audience === 'public' || (!item.audience && item.isPublic) ? 'success' : 'neutral'"
                 variant="subtle"
                 size="xs"

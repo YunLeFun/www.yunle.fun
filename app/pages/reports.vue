@@ -2,6 +2,11 @@
 import MarketPanel from '~/components/apps/MarketPanel.vue'
 import { reportReasons } from '~/utils/marketReports'
 
+const states = {
+  open: { color: 'warning', icon: 'i-lucide-clock-3' },
+  resolved: { color: 'success', icon: 'i-lucide-circle-check' },
+  dismissed: { color: 'neutral', icon: 'i-lucide-circle-minus' },
+} as const
 const labels = { open: '处理中', dismissed: '未采纳', resolved: '已处理' }
 interface Report {
   _id: string
@@ -27,18 +32,20 @@ onUserSession(load)
 </script>
 
 <template>
-  <MarketPanel title="我的举报" description="查看最近 50 条应用和评价举报的处理进度。" v-bind="{ busy, error }">
+  <MarketPanel title="我的举报" description="查看最近 50 条举报的处理进度。" v-bind="{ busy, error }">
     <div v-if="busy" class="ylf-shimmer h-32 rounded-xl" />
-    <button v-else-if="error" class="action" @click="load">
-      重新加载
-    </button>
-    <p v-else-if="!reports.length" class="ylf-card panel text-muted">
-      暂无举报记录
-    </p>
+    <AppButton v-else-if="error" icon="i-lucide-refresh-cw" variant="soft" label="重新加载" @click="load" />
+    <div v-else-if="!reports.length" class="ylf-card panel text-center">
+      <Icon name="i-lucide-flag" class="mx-auto mb-3 size-8 text-muted" aria-hidden="true" />
+      <h2>暂无举报记录</h2>
+      <p class="mt-2 text-sm text-muted">
+        你可以在应用详情页举报应用或评价。
+      </p>
+    </div>
     <article v-for="item in reports" :key="item._id" class="ylf-card panel space-y-3">
       <div class="actions justify-between">
-        <h2>{{ item.appName }} · {{ item.targetType === 'app' ? '应用' : '评价' }}</h2>
-        <span class="rounded-full bg-primary/10 px-3 py-1 text-sm text-primary">{{ labels[item.status] }}</span>
+        <h2>{{ item.appName || '未知应用' }} · {{ item.targetType === 'app' ? '应用' : '评价' }}</h2>
+        <AppBadge v-bind="states[item.status]" :label="labels[item.status]" />
       </div>
       <p class="break-words">
         {{ reportReasons[item.reason] }} {{ item.detail }}

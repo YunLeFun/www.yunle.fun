@@ -47,23 +47,22 @@ function copy() {
 </script>
 
 <template>
-  <MarketPanel title="网页诊断" description="最近 100 条本页事件，仅保存在当前页面。请求只显示主机名与耗时。" v-bind="{ notice, error }">
+  <MarketPanel title="网页诊断" description="仅在本页保留最近 100 条事件。" v-bind="{ notice, error }">
     <section class="ylf-card panel space-y-4">
-      <div class="actions">
+      <div class="actions items-end">
         <label>事件<select v-model="filter"><option value="">全部</option><option>网络</option><option>请求</option><option>错误</option></select></label>
-        <button class="action" @click="paused = !paused">
-          {{ paused ? '继续' : '暂停' }}
-        </button>
-        <button class="action" @click="copy">
-          复制
-        </button>
-        <button class="action" @click="events = []">
-          清空
-        </button>
+        <AppButton :label="paused ? '继续' : '暂停'" :icon="paused ? 'i-lucide-play' : 'i-lucide-pause'" variant="soft" @click="paused = !paused" />
+        <AppButton label="复制" color="neutral" variant="outline" icon="i-lucide-copy" :disabled="!visible.length" @click="copy" />
+        <AppButton label="清空" color="error" variant="soft" icon="i-lucide-trash-2" :disabled="!events.length" @click="events = []" />
       </div>
-      <p v-for="(row, index) in visible" :key="index" class="break-all font-mono text-sm">
-        {{ row.time }} · {{ row.level }} · {{ row.name }}
+      <p v-if="!visible.length" class="text-muted">
+        暂无匹配事件
       </p>
+      <div v-for="(row, index) in visible" :key="index" class="flex flex-wrap items-center gap-3 border-t border-default pt-3 text-sm">
+        <time class="tabular-nums text-muted">{{ row.time }}</time>
+        <AppBadge :label="row.level" :color="row.level === '错误' ? 'error' : row.level === '请求' ? 'info' : 'neutral'" />
+        <span class="break-all font-mono">{{ row.name }}</span>
+      </div>
     </section>
   </MarketPanel>
 </template>

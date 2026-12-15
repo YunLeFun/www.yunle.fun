@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch
 import AppDiscoveryGrid from '~/components/apps/AppDiscoveryGrid.vue'
 import AppDiscoveryToolbar from '~/components/apps/AppDiscoveryToolbar.vue'
 import AppExplorerHero from '~/components/apps/AppExplorerHero.vue'
+import MarketNav from '~/components/apps/MarketNav.vue'
 import { useAppExplorer } from '~/composables/useAppExplorer'
 import { usePublicApps } from '~/composables/usePublicApps'
 import { seedOfficialAppsCache } from '~/utils/public-apps-client'
@@ -144,12 +145,7 @@ onBeforeUnmount(() => {
           <span v-if="!loading && !error">{{ normalizedApps.length }} 个应用</span>
         </header>
 
-        <nav class="mb-4 flex flex-wrap gap-2" aria-label="应用快捷入口">
-          <AppButton to="/home" label="云居" icon="i-lucide-house" variant="soft" />
-          <AppButton to="/charts/weekly" label="本周热门" icon="i-lucide-trophy" variant="soft" />
-          <AppButton to="/recent" label="最近使用" icon="i-lucide-history" variant="soft" />
-          <AppButton to="/apps" label="我的应用" icon="i-lucide-boxes" variant="soft" />
-        </nav>
+        <MarketNav class="mb-4" />
         <AppDiscoveryToolbar
           v-model:query="query"
           :selected-category="selectedCategory"

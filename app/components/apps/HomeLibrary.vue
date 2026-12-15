@@ -4,6 +4,7 @@ import type { HomeLayout } from '~/composables/useCloudHome'
 import type { AppRecord } from '~/types/app'
 import MarketPanel from '~/components/apps/MarketPanel.vue'
 import MarketDialog from '~/components/MarketDialog.vue'
+import { resolveAppIconSrc } from '~/config/app-icons'
 import { isSafeHttpUrl } from '~/utils/app-detail'
 import { getAppDetailPath } from '~/utils/appRoutes'
 
@@ -45,7 +46,16 @@ function change(fn: (draft: HomeLayout) => void) {
     selected.value = ''
   }, '已同步到云居')
 }
+function folderName(id: string) {
+  return layout.value?.folders.find(folder => folder.appIds.includes(id))?.name
+}
+function appIcon(id: string) {
+  const app = byId.value.get(id)
+  return app && resolveAppIconSrc(app)
+}
 async function remove(id: string) {
+  if (!recent && !await dialog.value?.ask(`从云居移除「${byId.value.get(id)?.name || id}」？此操作会同步到其他设备。`))
+    return
   change((draft) => {
     if (recent) {
       draft.recentApps = draft.recentApps.filter(item => item.appId !== id)
@@ -99,46 +109,54 @@ async function clearRecent() {
 </script>
 
 <template>
-  <MarketPanel :title="title" description="在网页与客户端之间同步你的应用和使用记录。" v-bind="{ busy, error, notice }">
-    <button v-if="error" class="action" @click="load">
-      重新加载云居
-    </button>
+  <MarketPanel :title="title" description="跨设备同步应用和记录。" v-bind="{ busy, error, notice }">
+    <AppButton v-if="error" label="重新加载云居" variant="soft" icon="i-lucide-refresh-cw" @click="load" />
     <div v-if="!layout && !error" class="ylf-shimmer h-40 rounded-2xl" />
     <template v-if="layout">
       <form v-if="!recent" class="ylf-card panel grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]" @submit.prevent="change(draft => draft.installedApps.push({ appId: selected }))">
         <label>查找应用<input v-model.trim="query" placeholder="输入名称" @input="selected = ''"></label>
         <label>添加到云居<select v-model="selected" required><option value="">选择应用</option><option v-for="app in available" :key="app._id" :value="app._id">{{ app.name }}</option></select></label>
-        <button class="action primary" :disabled="busy || !selected">
-          添加应用
-        </button>
+        <AppButton type="submit" icon="i-lucide-plus" label="添加应用" :disabled="busy || !selected" />
+        <p v-if="!available.length" class="text-sm text-muted sm:col-span-3">
+          {{ query ? '没有匹配的应用，试试其他名称。' : '暂无可添加的应用。' }}
+        </p>
       </form>
       <section class="ylf-card panel space-y-4">
         <div class="actions justify-between">
-          <h2>{{ recent ? '使用记录' : '我的云居' }} · {{ rows.length }}</h2>
-          <button v-if="recent && rows.length" class="action" :disabled="busy" @click="clearRecent">
-            清空记录
-          </button>
-          <NuxtLink to="/explore" class="text-primary">浏览应用 →</NuxtLink>
+          <h2 class="flex items-center gap-2">
+            {{ recent ? '使用记录' : '我的云居' }}<AppBadge color="neutral" :label="String(rows.length)" />
+          </h2>
+          <AppButton v-if="recent && rows.length" icon="i-lucide-trash-2" label="清空记录" size="sm" color="error" variant="soft" :disabled="busy" @click="clearRecent" />
+          <AppButton v-else to="/explore" variant="soft" icon="i-lucide-compass" label="浏览应用" />
         </div>
         <p v-if="!rows.length" class="py-8 text-center text-muted">
           {{ recent ? '打开过的应用会显示在这里。' : '选择喜欢的应用，添加到你的云居。' }}
         </p>
-        <div v-for="row in rows" :key="row.appId" class="actions justify-between border-t border-default pt-4">
-          <a :href="launchUrl(byId.get(row.appId))" target="_blank" rel="noopener noreferrer" class="break-all font-medium" @click="launch(row.appId)">
-            {{ byId.get(row.appId)?.emoji || '☁️' }} {{ byId.get(row.appId)?.name || row.appId }}
-          </a>
+        <div v-for="row in rows" :key="row.appId" class="flex flex-wrap items-center justify-between gap-3 border-t border-default pt-4">
+          <div class="flex min-w-0 flex-1 basis-44 items-center gap-3">
+            <span class="ylf-icon-tile grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl">
+              <img v-if="appIcon(row.appId)" :src="appIcon(row.appId)" alt="" class="size-full object-cover">
+              <Icon v-else name="i-lucide-box" class="size-5 text-muted" aria-hidden="true" />
+            </span>
+            <div class="min-w-0">
+              <a v-if="byId.has(row.appId)" :href="launchUrl(byId.get(row.appId))" target="_blank" rel="noopener noreferrer" class="block truncate font-medium hover:text-primary" @click="launch(row.appId)">
+                {{ byId.get(row.appId)?.name }}
+              </a>
+              <AppBadge v-else label="应用暂不可用" color="neutral" icon="i-lucide-cloud-off" />
+              <p v-if="!recent && folderName(row.appId)" class="truncate text-sm text-muted">
+                {{ folderName(row.appId) }}
+              </p>
+              <p v-if="'usedAt' in row && typeof row.usedAt === 'number' && row.usedAt" class="text-xs text-muted">
+                {{ new Date(row.usedAt).toLocaleString('zh-CN') }}
+              </p>
+            </div>
+          </div>
           <div class="actions">
             <template v-if="!recent">
-              <button class="action" :disabled="busy" @click="group(row.appId)">
-                {{ layout.folders.find(f => f.appIds.includes(row.appId))?.name || '整理' }}
-              </button>
-              <button class="action" :disabled="busy" @click="toggle(row.appId)">
-                {{ pinned(row.appId) ? '取消常用' : '设为常用' }}
-              </button>
+              <AppButton size="sm" icon="i-lucide-folder" label="整理" color="neutral" variant="outline" :disabled="busy" @click="group(row.appId)" />
+              <AppButton size="sm" :icon="pinned(row.appId) ? 'i-lucide-pin-off' : 'i-lucide-pin'" :label="pinned(row.appId) ? '取消常用' : '设为常用'" :aria-pressed="pinned(row.appId)" variant="soft" :disabled="busy" @click="toggle(row.appId)" />
             </template>
-            <button class="action" :disabled="busy" @click="remove(row.appId)">
-              移除
-            </button>
+            <AppButton size="sm" icon="i-lucide-trash-2" color="error" variant="soft" label="移除" :disabled="busy" @click="remove(row.appId)" />
           </div>
         </div>
       </section>

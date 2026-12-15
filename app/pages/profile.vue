@@ -3,6 +3,7 @@ import type { AppRecord, MyWorkshopOverview, WorkshopSurface } from '~/types/app
 import type { UserProfile } from '~/types/social'
 import type { SkyGreeting } from '~/utils/skyGreeting'
 import AppSurfaceList from '~/components/apps/AppSurfaceList.vue'
+import MarketNav from '~/components/apps/MarketNav.vue'
 import { getPublicProfilePath } from '~/utils/publicProfilePath'
 import { isTemporaryUsername } from '~/utils/username'
 
@@ -349,7 +350,7 @@ function workshopInitial(name?: string) {
           <AppButton
             to="/apps"
             label="管理应用"
-            icon="i-lucide-external-link"
+            icon="i-lucide-boxes"
             color="neutral"
             variant="ghost"
             size="xs"
@@ -398,14 +399,7 @@ function workshopInitial(name?: string) {
         </template>
       </AppSection>
 
-      <nav class="flex flex-wrap gap-2" aria-label="应用服务">
-        <AppButton to="/home" label="云居" icon="i-lucide-house" variant="soft" />
-        <AppButton to="/recent" label="最近使用" icon="i-lucide-history" variant="soft" />
-        <AppButton to="/accounts" label="切换账号" icon="i-lucide-users" variant="soft" />
-        <AppButton to="/scan" label="扫一扫" icon="i-lucide-scan" variant="soft" />
-        <AppButton to="/developer/console" label="网页诊断" icon="i-lucide-activity" variant="soft" />
-        <AppButton to="/reports" label="我的举报" icon="i-lucide-flag" variant="soft" />
-      </nav>
+      <MarketNav section="profile" />
       <!-- 私人工坊 -->
       <AppSection
         title="私人工坊"
@@ -415,8 +409,8 @@ function workshopInitial(name?: string) {
         <template #actions>
           <AppButton
             to="/workshops"
-            :label="myWorkshops.owned ? '管理' : '开启'"
-            icon="i-lucide-external-link"
+            :label="myWorkshops.owned ? '管理工坊' : '开启工坊'"
+            icon="i-lucide-store"
             color="neutral"
             variant="ghost"
             size="xs"
