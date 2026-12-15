@@ -1,7 +1,4 @@
-interface AvatarUploadResult {
-  fileID: string
-  cloudPath: string
-}
+import { isManagedAvatarUrl } from '~/utils/avatar'
 
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -16,18 +13,10 @@ function readFileAsDataUrl(file: File): Promise<string> {
   })
 }
 
-function isAvatarUploadResult(value: unknown): value is AvatarUploadResult {
-  if (!value || typeof value !== 'object')
-    return false
-  const item = value as Record<string, unknown>
-  return typeof item.fileID === 'string'
-    && typeof item.cloudPath === 'string'
-}
-
 export function useAvatarUpload() {
   const callRest = useYunleRest()
 
-  async function uploadAvatar(file: File): Promise<AvatarUploadResult> {
+  async function uploadAvatar(file: File): Promise<string> {
     if (import.meta.server)
       throw new Error('头像上传服务不可用')
 
@@ -43,9 +32,10 @@ export function useAvatarUpload() {
         requiresAuth: true,
       },
     )
-    if (!isAvatarUploadResult(result))
+    const url = result && typeof result === 'object' && 'fileID' in result ? result.fileID : null
+    if (!isManagedAvatarUrl(url))
       throw new Error('头像上传失败')
-    return result
+    return url
   }
 
   return { uploadAvatar }

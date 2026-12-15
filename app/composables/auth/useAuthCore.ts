@@ -136,7 +136,7 @@ export function useTcbAuthCore() {
         email: oidcEmail,
         phone: oidcPhone,
         nickname: (!looksLikePhone(infoName) ? infoName : '') || undefined,
-        avatar: normalizeAvatarSource(info.picture || null, String(config.public.cloudbaseEnvId || '')),
+        avatar: normalizeAvatarSource(info.picture),
         description: '',
         gender: '',
         role: 'USER',
@@ -168,10 +168,7 @@ export function useTcbAuthCore() {
       if (!profileLookup.failed && !hasProfileNickname && (!infoName || looksLikePhone(infoName)))
         needsOnboarding.value = true
 
-      const resolvedAvatar = normalizeAvatarSource(
-        existingProfile?.avatar || info.picture || null,
-        String(config.public.cloudbaseEnvId || ''),
-      )
+      const resolvedAvatar = normalizeAvatarSource(existingProfile?.avatar) ?? normalizeAvatarSource(info.picture)
       const resolvedDescription = existingProfile?.description || ''
 
       user.value = {

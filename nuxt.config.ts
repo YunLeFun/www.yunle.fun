@@ -3,8 +3,6 @@ import process from 'node:process'
 import yaml from '@rollup/plugin-yaml'
 import { CURATED_APP_LANDING_SLUGS } from './app/config/app-landings'
 
-const DEFAULT_CLOUDBASE_ENV_ID = 'yunlefun-8g7ybcxc7345c490'
-const CLOUDBASE_ENV_ID = process.env.NUXT_PUBLIC_CLOUDBASE_ENV_ID || DEFAULT_CLOUDBASE_ENV_ID
 const DEFAULT_APPS_PLATFORM_API_URL = 'https://api.yunle.fun'
 const DEFAULT_AUTH_ORIGIN = 'https://auth.yunle.fun'
 const PRECONNECT_API_ORIGIN = (process.env.NUXT_PUBLIC_FINANCE_ORIGIN || DEFAULT_APPS_PLATFORM_API_URL).trim().replace(/\/+$/, '')
@@ -15,8 +13,6 @@ const STATIC_PRECONNECT_LINKS = [
 ]
 const COOKIE_SESSION_ENABLED = process.env.NUXT_PUBLIC_COOKIE_SESSION !== 'false'
 const PROTECTED_BOOTSTRAP_SCRIPT = `(()=>{try{var p=location.pathname.replace(/\\/+$/,'')||'/';if(['/wallet','/profile','/clouds','/settings','/account-status','/feed','/apps','/apps/new'].some(function(r){return p===r||(r!=='/apps'&&p.indexOf(r+'/')===0)})){window.__YLF_BOOTSTRAP_PROMISE__=fetch('/api/session/bootstrap',{method:'POST',credentials:'same-origin'}).then(function(r){return r.status===200?r.json():null}).catch(function(){return null})}}catch(e){}})()`
-const DEFAULT_CLOUDBASE_STORAGE_PUBLIC_ORIGIN
-  = 'https://7975-yunlefun-8g7ybcxc7345c490-1325586649.tcb.qcloud.la'
 const EDGEONE_ACCOUNT_CLIENT_SHELL_ROUTES = [
   '/profile',
   '/clouds',
@@ -136,9 +132,6 @@ export default defineNuxtConfig({
       authClientId: process.env.NUXT_PUBLIC_AUTH_CLIENT_ID || 'www-web',
       financeOrigin: process.env.NUXT_PUBLIC_FINANCE_ORIGIN || 'https://api.yunle.fun',
       githubClientId: process.env.NUXT_PUBLIC_GITHUB_CLIENT_ID || '',
-      cloudbaseEnvId: CLOUDBASE_ENV_ID,
-      cloudbaseStoragePublicOrigin: process.env.NUXT_PUBLIC_CLOUDBASE_STORAGE_PUBLIC_ORIGIN
-        || DEFAULT_CLOUDBASE_STORAGE_PUBLIC_ORIGIN,
       // Cookie 会话总开关：默认 true，将刷新令牌封进 httpOnly cookie（SSR/重刷恢复会话）。
       cookieSession: COOKIE_SESSION_ENABLED,
       enableWechatCheckoutRouting: process.env.NUXT_PUBLIC_ENABLE_WECHAT_CHECKOUT_ROUTING === 'true',

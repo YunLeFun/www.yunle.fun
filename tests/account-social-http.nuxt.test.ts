@@ -10,7 +10,6 @@ import { useFeed } from '../app/composables/useFeed'
 import { useFollow } from '../app/composables/useFollow'
 import { useNotifications } from '../app/composables/useNotifications'
 import { useUserProfile } from '../app/composables/useUserProfile'
-import { toPublicAvatarUrl } from '../app/utils/avatar'
 import { clearPublicProfileClientCache } from '../app/utils/public-profile-client'
 
 const h = vi.hoisted(() => ({
@@ -51,7 +50,6 @@ describe('account social & inbox HTTP transport path', () => {
     clearPublicProfileClientCache()
     const pub = useRuntimeConfig().public
     pub.financeOrigin = 'https://api.yunle.fun'
-    pub.cloudbaseEnvId = 'test-tenant-env'
     user.value = { id: 'user-1' }
     useState<{ id: string } | null>('auth_user').value = { id: 'user-1' }
     h.getSession.mockReset()
@@ -278,7 +276,7 @@ describe('account social & inbox HTTP transport path', () => {
         ok: true,
         status: 200,
         _data: {
-          fileID: 'https://api.yunle.fun/v1/avatars/0123456789abcdef_1790000000000_12345678.png',
+          fileID: 'https://assets.yunle.fun/avatars/0123456789abcdef_1790000000000_12345678.png',
           cloudPath: 'avatars/0123456789abcdef_1790000000000_12345678.png',
         },
       })
@@ -290,7 +288,7 @@ describe('account social & inbox HTTP transport path', () => {
 
     const file = new File([new Uint8Array([0x89, 0x50, 0x4E, 0x47])], 'avatar.png', { type: 'image/png' })
     const uploaded = await avatarFlow.uploadAvatar(file)
-    expect(uploaded.fileID).toBe('https://api.yunle.fun/v1/avatars/0123456789abcdef_1790000000000_12345678.png')
+    expect(uploaded).toBe('https://assets.yunle.fun/avatars/0123456789abcdef_1790000000000_12345678.png')
     expect(h.rawFetch).toHaveBeenNthCalledWith(1, 'https://api.yunle.fun/v1/avatars', expect.objectContaining({
       method: 'POST',
       headers: { 'content-type': 'application/json', 'authorization': 'Bearer user-jwt' },
@@ -307,10 +305,8 @@ describe('account social & inbox HTTP transport path', () => {
       body: {},
     }))
 
-    expect(toPublicAvatarUrl(uploaded.fileID, 'yunlefun-8g7ybcxc7345c490', 'https://7975-yunlefun-8g7ybcxc7345c490-1325586649.tcb.qcloud.la'))
-      .toBe(uploaded.fileID)
-    expect(toPublicAvatarUrl('cloud://yunlefun-8g7ybcxc7345c490.7975-yunlefun-8g7ybcxc7345c490-1325586649/avatars/old.png', 'yunlefun-8g7ybcxc7345c490', 'https://7975-yunlefun-8g7ybcxc7345c490-1325586649.tcb.qcloud.la'))
-      .toBe('https://7975-yunlefun-8g7ybcxc7345c490-1325586649.tcb.qcloud.la/avatars/old.png')
+    h.rawFetch.mockResolvedValueOnce({ ok: true, status: 200, _data: { fileID: 'https://other.example/avatars/test.png' } })
+    await expect(avatarFlow.uploadAvatar(file)).rejects.toThrow('头像上传失败')
     harness.unmount()
   })
 

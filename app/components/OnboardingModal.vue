@@ -98,8 +98,8 @@ function handleAvatarChange(e: Event) {
 async function handleCropConfirm(croppedFile: File) {
   try {
     uploading.value = true
-    const { fileID } = await uploadAvatar(croppedFile)
-    form.avatar = fileID
+    const avatarUrl = await uploadAvatar(croppedFile)
+    form.avatar = avatarUrl
   }
   catch (err: unknown) {
     toast.add({

@@ -388,8 +388,6 @@ export async function fetchOidcUserInfo(params: {
       fetch: params.fetchFn as AuthFetch | undefined,
       allowLocalhostHttp: isLocalhostUrl(params.authOrigin),
     })
-    const rawPicture = typeof verified.raw?.picture === 'string' ? verified.raw.picture.trim() : ''
-    const picture = verified.picture ?? (rawPicture.startsWith('cloud://') ? rawPicture : null)
     return {
       sub: verified.userId,
       name: verified.name ?? verified.nickname ?? null,
@@ -397,7 +395,7 @@ export async function fetchOidcUserInfo(params: {
       email_verified: verified.emailVerified,
       phone_number: verified.phoneNumber ?? null,
       phone_number_verified: verified.phoneNumberVerified,
-      picture,
+      picture: verified.picture ?? null,
     }
   }
   catch (err) {

@@ -240,11 +240,7 @@ describe('settings profile editing entry', () => {
     const fetchUser = h.s.fetchUser as ReturnType<typeof vi.fn>
     const toastAdd = h.s.toastAdd as ReturnType<typeof vi.fn>
 
-    uploadAvatar.mockResolvedValue({
-      fileID: 'https://api.yunle.fun/v1/avatars/u1.jpg',
-      cloudPath: 'avatars/u1.jpg',
-      url: 'https://api.yunle.fun/v1/avatars/u1.jpg',
-    })
+    uploadAvatar.mockResolvedValue('https://assets.yunle.fun/avatars/u1.jpg')
     upsertMyProfile.mockResolvedValue(null)
 
     const wrapper = await mountSuspended(ProfileTab, {
@@ -262,7 +258,7 @@ describe('settings profile editing entry', () => {
     await flushPromises()
 
     expect(upsertMyProfile).toHaveBeenCalledWith({
-      avatar: 'https://api.yunle.fun/v1/avatars/u1.jpg',
+      avatar: 'https://assets.yunle.fun/avatars/u1.jpg',
     })
     expect(fetchUser).not.toHaveBeenCalled()
     expect(wrapper.emitted('editFinished')).toBeUndefined()
@@ -279,10 +275,7 @@ describe('settings profile editing entry', () => {
     const fetchUser = h.s.fetchUser as ReturnType<typeof vi.fn>
     const toastAdd = h.s.toastAdd as ReturnType<typeof vi.fn>
 
-    uploadAvatar.mockResolvedValue({
-      fileID: 'https://api.yunle.fun/v1/avatars/u1.jpg',
-      cloudPath: 'avatars/u1.jpg',
-    })
+    uploadAvatar.mockResolvedValue('https://assets.yunle.fun/avatars/u1.jpg')
 
     const wrapper = await mountSuspended(ProfileTab, {
       props: { startEditing: true },
@@ -299,7 +292,7 @@ describe('settings profile editing entry', () => {
     await flushPromises()
 
     expect(upsertMyProfile).toHaveBeenCalledWith({
-      avatar: 'https://api.yunle.fun/v1/avatars/u1.jpg',
+      avatar: 'https://assets.yunle.fun/avatars/u1.jpg',
       description: 'Updated profile',
     })
     expect(fetchUser).toHaveBeenCalledOnce()

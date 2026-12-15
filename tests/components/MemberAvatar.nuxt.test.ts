@@ -4,9 +4,6 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { describe, expect, it } from 'vitest'
 import MemberAvatar from '../../app/components/MemberAvatar.vue'
 
-const envId = 'yunlefun-8g7ybcxc7345c490'
-const bucket = `7975-${envId}-1325586649`
-
 describe('memberAvatar', () => {
   it('shows the supplied owner cosmetic alongside membership and removes it reactively', async () => {
     const cloud: CloudAchievement = { id: 'rainbow-cloud', name: '彩虹云', description: '', effect: 'rainbow', condition: '', goal: 50, progress: 50, unlockedAt: 100 }
@@ -21,32 +18,25 @@ describe('memberAvatar', () => {
     wrapper.unmount()
   })
 
-  it('renders a persistent CloudBase avatar reference as a public URL', async () => {
-    const fileID = `cloud://${envId}.${bucket}/avatars/user-1.jpg`
+  it('renders a formal assets CDN avatar URL', async () => {
+    const url = 'https://assets.yunle.fun/avatars/user-1.webp'
     const wrapper = await mountSuspended(MemberAvatar, {
-      props: { src: fileID, alt: 'User' },
+      props: { src: url, alt: 'Assets User' },
     })
 
-    expect(wrapper.get('img[role="img"]').attributes('src')).toBe(
-      `https://${bucket}.tcb.qcloud.la/avatars/user-1.jpg`,
-    )
+    expect(wrapper.get('img[role="img"]').attributes('src')).toBe(url)
   })
 
-  it('removes the signature from a legacy public CloudBase avatar URL', async () => {
-    const legacyUrl = `https://${bucket}.tcb.qcloud.la/avatars/user-2.jpg?sign=expired&t=1#avatar`
+  it.each([
+    'cloud://old.bucket/avatars/user.jpg',
+    'https://old.tcb.qcloud.la/avatars/user.jpg?sign=expired',
+    'https://assets.yunle.fun/avatars/user.jpg?sign=expired',
+    'https://assets.yunle.fun/avatars/../private.jpg',
+    'https://assets.yunle.fun.example/avatars/user.jpg',
+    'javascript:alert(1)',
+  ])('falls back to initials for unsupported sources (%s)', async (src) => {
     const wrapper = await mountSuspended(MemberAvatar, {
-      props: { src: legacyUrl, alt: 'Legacy User' },
-    })
-
-    expect(wrapper.get('img[role="img"]').attributes('src')).toBe(
-      `https://${bucket}.tcb.qcloud.la/avatars/user-2.jpg`,
-    )
-  })
-
-  it('does not render an untrusted CloudBase file reference', async () => {
-    const fileID = 'cloud://another-env.bucket/avatars/user-3.jpg'
-    const wrapper = await mountSuspended(MemberAvatar, {
-      props: { src: fileID, alt: '风信子' },
+      props: { src, alt: '风信子' },
     })
 
     expect(wrapper.find('img[role="img"]').exists()).toBe(false)
