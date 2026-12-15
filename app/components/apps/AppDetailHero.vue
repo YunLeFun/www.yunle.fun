@@ -100,7 +100,9 @@ async function copyShareUrl() {
   }
 }
 
+const { recordLaunch } = useCloudHome()
 function handleLaunchClick() {
+  void recordLaunch(props.app._id)
   trackCloudAchievement({ kind: 'explore', appId: props.app._id })
 }
 </script>

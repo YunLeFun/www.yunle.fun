@@ -1,20 +1,18 @@
 <script setup lang="ts">
 import type { AppRecord } from '~/types/app'
-import { isOfficialUser } from '~/config'
+import MarketPanel from '~/components/apps/MarketPanel.vue'
 import { resolveAppIconSrc } from '~/config/app-icons'
 
 definePageMeta({ layout: 'default' })
 useSeoMeta({ title: '我的应用', description: '管理您发布的应用' })
 
-const { user, loading: authLoading } = useTcbAuth()
+const { loading: authLoading } = useTcbAuth()
 const { getMyApps } = useApps()
 
 // 登录守卫：会话就绪后仍未登录才跳登录（双层会话 cookie 恢复窗口内不误跳）
 useRequireAuth('/apps')
 
-// 开发者平台未上线，仅官方账号可自助发布应用
-const canCreate = computed(() => isOfficialUser(user.value))
-
+const failed = ref(false)
 const apps = ref<AppRecord[]>([])
 const loading = ref(true)
 
@@ -24,6 +22,7 @@ onUserSession(async () => {
     apps.value = await getMyApps()
   }
   catch (err) {
+    failed.value = true
     console.error('加载应用列表失败:', err)
   }
   finally {
@@ -48,12 +47,12 @@ function audienceLabel(item: AppRecord) {
 }
 
 function appManagementHref(item: AppRecord) {
-  return `https://apps.yunle.fun/workshop/${encodeURIComponent(item.slug)}`
+  return `/apps/${encodeURIComponent(item.slug)}/edit`
 }
 </script>
 
 <template>
-  <AppContainer class="py-8 sm:py-10">
+  <MarketPanel title="我的应用" description="管理应用资料、访问范围与市场投稿。">
     <!-- 骨架屏 -->
     <div v-if="authLoading || loading" class="mx-auto max-w-4xl space-y-5" aria-busy="true" aria-label="正在加载我的应用">
       <div class="ylf-shimmer h-24 rounded-[var(--ylf-radius-xl)]" />
@@ -69,46 +68,30 @@ function appManagementHref(item: AppRecord) {
     </div>
 
     <div v-else class="mx-auto max-w-4xl space-y-5">
-      <SubpageHero title="我的应用" description="管理发布到云乐坊的应用入口与链接">
-        <template v-if="canCreate" #trailing>
-          <AppButton
-            to="https://apps.yunle.fun/workshop/new"
-            label="创建应用"
-            icon="i-lucide-plus"
-            size="lg"
-            class="ylf-glass-btn rounded-full"
-          />
-        </template>
-      </SubpageHero>
-
-      <!-- 空状态 -->
-      <div v-if="apps.length === 0" class="ylf-empty-state ylf-rise rounded-[var(--ylf-radius-lg)] px-4 py-16 text-center" style="--i: 1">
+      <div class="actions justify-end">
+        <AppButton to="/apps/new" label="创建应用" icon="i-lucide-plus" />
+      </div>
+      <p v-if="failed" role="alert">
+        应用加载失败，请刷新重试。
+      </p>
+      <div v-else-if="apps.length === 0" class="ylf-empty-state ylf-rise rounded-[var(--ylf-radius-lg)] px-4 py-16 text-center" style="--i: 1">
         <span class="ylf-empty-cloud ylf-bob size-14!" aria-hidden="true">
           <Icon name="i-lucide-package" class="size-7" />
         </span>
-        <template v-if="canCreate">
-          <p class="mb-2 text-lg font-medium text-highlighted">
-            还没有发布任何应用
-          </p>
-          <p class="mb-6 text-sm text-muted">
-            创建你的第一个应用，像管理 GitHub 仓库一样管理它们
-          </p>
-          <AppButton
-            to="https://apps.yunle.fun/workshop/new"
-            label="创建第一个应用"
-            icon="i-lucide-plus"
-            color="primary"
-            variant="soft"
-          />
-        </template>
-        <template v-else>
-          <p class="mb-2 text-lg font-medium text-highlighted">
-            开发者发布功能即将开放
-          </p>
-          <p class="text-sm text-muted">
-            目前仅上架官方开发的应用，自助发布敬请期待
-          </p>
-        </template>
+
+        <p class="mb-2 text-lg font-medium text-highlighted">
+          还没有发布任何应用
+        </p>
+        <p class="mb-6 text-sm text-muted">
+          创建应用后，可以选择仅自己使用、分享给工坊或公开展示。
+        </p>
+        <AppButton
+          to="/apps/new"
+          label="创建第一个应用"
+          icon="i-lucide-plus"
+          color="primary"
+          variant="soft"
+        />
       </div>
 
       <!-- 应用列表 -->
@@ -164,7 +147,7 @@ function appManagementHref(item: AppRecord) {
         </NuxtLink>
       </div>
     </div>
-  </AppContainer>
+  </MarketPanel>
 </template>
 
 <style scoped>

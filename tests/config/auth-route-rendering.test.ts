@@ -17,6 +17,11 @@ describe('edgeOne client route rendering', () => {
       '/feed',
       '/apps',
       '/apps/new',
+      '/home',
+      '/recent',
+      '/workshops',
+      '/accounts',
+      '/reports',
     ]
 
     for (const route of expectedRoutes)

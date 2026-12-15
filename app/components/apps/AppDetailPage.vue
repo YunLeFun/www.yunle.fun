@@ -22,6 +22,7 @@ import { getAppDetailPath } from '~/utils/appRoutes'
 import { seedPublicAppCache } from '~/utils/public-apps-client'
 import { getCachedPublicProfileDirect } from '~/utils/public-profile-client'
 import { resolveFinanceOrigin } from '~/utils/yunle-finance-http'
+import AppReviews from './AppReviews.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -794,6 +795,8 @@ async function handleDelete() {
             />
           </div>
         </section>
+
+        <AppReviews v-if="appData.isPublic && detailMeta.isPublicListing" :key="`${appData._id}-${user?.id}`" :app-key="appData.marketShortName || appData._id" />
 
         <!-- 删除确认弹窗 -->
         <AppModal v-model:open="showDeleteConfirm" title="确认下架应用">

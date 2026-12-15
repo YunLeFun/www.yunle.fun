@@ -3,7 +3,6 @@ import type { AppRecord, MyWorkshopOverview, WorkshopSurface } from '~/types/app
 import type { UserProfile } from '~/types/social'
 import type { SkyGreeting } from '~/utils/skyGreeting'
 import AppSurfaceList from '~/components/apps/AppSurfaceList.vue'
-import { isOfficialUser } from '~/config'
 import { getPublicProfilePath } from '~/utils/publicProfilePath'
 import { isTemporaryUsername } from '~/utils/username'
 
@@ -66,9 +65,6 @@ function pokeAvatar() {
   })
 }
 
-// 开发者平台未上线，仅官方账号可自助发布应用
-const canCreate = computed(() => isOfficialUser(user.value))
-
 // 我的应用
 const myApps = ref<AppRecord[]>([])
 const myWorkshops = ref<MyWorkshopOverview>({ owned: null, joined: [] })
@@ -81,12 +77,6 @@ const workshopSurfaces = computed<WorkshopSurface[]>(() => [
   ...(myWorkshops.value.owned ? [myWorkshops.value.owned] : []),
   ...myWorkshops.value.joined,
 ])
-const appsProfileUrl = computed(() =>
-  user.value?.login
-    ? `https://apps.yunle.fun/developer/${encodeURIComponent(user.value.login)}`
-    : 'https://apps.yunle.fun/tabs/apps',
-)
-
 // 我的公开资料（取关注 / 粉丝数）
 const myProfile = ref<UserProfile | null>(null)
 const publicProfilePath = computed(() => getPublicProfilePath(user.value, myProfile.value))
@@ -102,7 +92,7 @@ function openList(type: 'following' | 'followers') {
 // 顶部数据条（点击直达 / 打开列表）
 const stats = computed<Array<{ label: string, value: number, to?: string, onClick?: () => void }>>(() => [
   { label: '云币', value: coinBalance.value, to: '/wallet' },
-  { label: '主页应用', value: homeApps.value.length, to: appsProfileUrl.value },
+  { label: '主页应用', value: homeApps.value.length, to: '/apps' },
   { label: '关注', value: myProfile.value?.followingCount ?? 0, onClick: () => openList('following') },
   { label: '粉丝', value: myProfile.value?.followersCount ?? 0, onClick: () => openList('followers') },
 ])
@@ -167,7 +157,7 @@ onUserSession(async () => {
 })
 
 function workshopHref(surface: WorkshopSurface) {
-  return `https://apps.yunle.fun/w/${encodeURIComponent(surface.workshop._id)}`
+  return `/workshops/${encodeURIComponent(surface.workshop._id)}`
 }
 
 /** 工坊首字：按码点取，避免把 emoji 等代理对切成半个字符。 */
@@ -357,8 +347,8 @@ function workshopInitial(name?: string) {
       <AppSection title="主页应用" description="已发布并展示在你的云乐坊个人主页" :rise="3">
         <template #actions>
           <AppButton
-            :to="appsProfileUrl"
-            label="打开主页"
+            to="/apps"
+            label="管理应用"
             icon="i-lucide-external-link"
             color="neutral"
             variant="ghost"
@@ -384,23 +374,19 @@ function workshopInitial(name?: string) {
             还没有在主页展示应用
           </p>
           <AppButton
-            v-if="canCreate"
-            to="https://apps.yunle.fun/workshop/new"
-            label="前往云乐坊发布"
+            to="/apps/new"
+            label="创建应用"
             icon="i-lucide-plus"
             color="primary"
             variant="subtle"
             size="xs"
           />
-          <p v-else class="text-xs text-muted">
-            自助发布敬请期待 🚧
-          </p>
         </div>
         <template v-else>
           <AppSurfaceList :apps="homeApps.slice(0, 6)" class="-mx-2.5" />
           <AppButton
             v-if="homeApps.length > 6"
-            :to="appsProfileUrl"
+            to="/apps"
             :label="`还有 ${homeApps.length - 6} 个应用`"
             icon="i-lucide-arrow-right"
             color="neutral"
@@ -412,6 +398,14 @@ function workshopInitial(name?: string) {
         </template>
       </AppSection>
 
+      <nav class="flex flex-wrap gap-2" aria-label="应用服务">
+        <AppButton to="/home" label="云居" icon="i-lucide-house" variant="soft" />
+        <AppButton to="/recent" label="最近使用" icon="i-lucide-history" variant="soft" />
+        <AppButton to="/accounts" label="切换账号" icon="i-lucide-users" variant="soft" />
+        <AppButton to="/scan" label="扫一扫" icon="i-lucide-scan" variant="soft" />
+        <AppButton to="/developer/console" label="网页诊断" icon="i-lucide-activity" variant="soft" />
+        <AppButton to="/reports" label="我的举报" icon="i-lucide-flag" variant="soft" />
+      </nav>
       <!-- 私人工坊 -->
       <AppSection
         title="私人工坊"
@@ -420,7 +414,7 @@ function workshopInitial(name?: string) {
       >
         <template #actions>
           <AppButton
-            to="https://apps.yunle.fun/user/workshop"
+            to="/workshops"
             :label="myWorkshops.owned ? '管理' : '开启'"
             icon="i-lucide-external-link"
             color="neutral"
@@ -439,7 +433,7 @@ function workshopInitial(name?: string) {
             还没有开启或加入私人工坊
           </p>
           <AppButton
-            to="https://apps.yunle.fun/user/workshops"
+            to="/workshops"
             label="查看我的工坊"
             icon="i-lucide-arrow-right"
             color="neutral"

@@ -9,6 +9,8 @@ const PUBLIC_AUTH_ROUTE_EXACT = [
   '/auth/callback',
   '/pricing',
   '/explore',
+  '/charts/weekly',
+  '/scan',
   '/download',
 ]
 

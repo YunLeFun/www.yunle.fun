@@ -103,11 +103,6 @@ const profileClouds = computed(() => {
 })
 const equippedCloud = computed(() => getEquippedCloud(profileClouds.value))
 const displayName = computed(() => displayUserName(profile.value?.nickname, profile.value?.login || '云乐坊用户'))
-const developerProfileUrl = computed(() => {
-  const login = profile.value?.login
-  return login ? `https://apps.yunle.fun/developer/${encodeURIComponent(login)}` : undefined
-})
-
 useSeoMeta({
   title: computed(() => (profile.value ? displayName.value : '用户')),
   description: computed(() => profile.value?.description || '云乐坊用户主页'),
@@ -268,18 +263,6 @@ function openList(type: 'following' | 'followers') {
 
       <!-- ta 的主页应用 -->
       <AppSection :title="`${isSelf ? '我' : 'Ta'}的主页应用`" description="已发布到个人主页的公开作品" :rise="2">
-        <template #actions>
-          <AppButton
-            v-if="developerProfileUrl"
-            :to="developerProfileUrl"
-            label="云乐坊主页"
-            icon="i-lucide-external-link"
-            color="neutral"
-            variant="ghost"
-            size="xs"
-          />
-        </template>
-
         <div v-if="appsLoading" class="space-y-2.5" aria-busy="true" aria-label="正在加载主页应用">
           <div v-for="n in 2" :key="n" class="flex items-center gap-3">
             <div class="ylf-shimmer size-11 shrink-0 rounded-xl" />
@@ -297,20 +280,7 @@ function openList(type: 'following' | 'followers') {
             还没有在主页展示应用
           </p>
         </div>
-        <template v-else>
-          <AppSurfaceList :apps="userApps.slice(0, 6)" />
-          <AppButton
-            v-if="userApps.length > 6 && developerProfileUrl"
-            :to="developerProfileUrl"
-            :label="`还有 ${userApps.length - 6} 个应用`"
-            icon="i-lucide-arrow-right"
-            color="neutral"
-            variant="link"
-            size="xs"
-            trailing
-            class="mt-3"
-          />
-        </template>
+        <AppSurfaceList v-else :apps="userApps" />
       </AppSection>
 
       <FollowListModal v-if="profile" v-model:open="showList" :user-id="profile.userId" :type="listType" />

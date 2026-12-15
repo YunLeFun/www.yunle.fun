@@ -15,6 +15,11 @@ const props = withDefaults(defineProps<{
 
 const appUrl = computed(() => props.app.websiteUrl || props.app.backupUrl)
 const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
+const { recordLaunch } = useCloudHome()
+function launch() {
+  void recordLaunch(props.app._id)
+  trackCloudAchievement({ kind: 'explore', appId: props.app._id })
+}
 </script>
 
 <template>
@@ -66,7 +71,7 @@ const ssoConnected = computed(() => isSsoExplorerAppSlug(props.app.slug))
           target="_blank"
           rel="noopener noreferrer"
           class="app-discovery-card__external-link"
-          @click="trackCloudAchievement({ kind: 'explore', appId: app._id })"
+          @click="launch"
         >
           打开应用
           <Icon name="i-lucide-external-link" aria-hidden="true" />

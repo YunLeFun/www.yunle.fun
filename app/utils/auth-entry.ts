@@ -22,6 +22,12 @@ const PAGE_LABELS: ReadonlyArray<[prefix: string, label: string]> = [
   ['/claim', '领取奖励'],
   ['/developer', '开发者中心'],
   ['/app-edit', '应用编辑'],
+  ['/home', '云居'],
+  ['/recent', '最近使用'],
+  ['/workshops', '个人工坊'],
+  ['/reports', '我的举报'],
+  ['/accounts', '账号管理'],
+  ['/apps/new', '创建应用'],
   ['/apps', '应用'],
   ['/explore', '浏览应用'],
 ]

@@ -3,7 +3,7 @@
  *
  * App 端跳转 wallet / pricing 会携带 `?from=apps`，支付成功后展示
  * 「返回云乐坊」按钮：优先关闭当前窗口（App 内 window.open 的标签页 /
- * in-app browser），失败则跳 apps 钱包页（universal link 可拉起 App）。
+ * in-app browser），失败则返回官网钱包。
  */
 export function useAppsReturn() {
   const route = useRoute()
@@ -13,9 +13,9 @@ export function useAppsReturn() {
 
   function returnToApp() {
     window.close()
-    // window.close 仅对脚本打开的窗口生效；失败时退回 apps 钱包页
+    // window.close 仅对脚本打开的窗口生效；失败时退回官网钱包
     setTimeout(() => {
-      window.location.href = 'https://apps.yunle.fun/wallet'
+      window.location.replace('/wallet')
     }, 300)
   }
 

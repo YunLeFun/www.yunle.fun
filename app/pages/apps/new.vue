@@ -1,8 +1,7 @@
 <script setup lang="ts">
-definePageMeta({ layout: 'default' })
-await navigateTo('https://apps.yunle.fun/workshop/new', { external: true, replace: true })
+import AppEditPage from '~/components/apps/AppEditPage.vue'
 </script>
 
 <template>
-  <p>正在前往应用管理平台…</p>
+  <AppEditPage />
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { AppRecord } from '~/types/app'
 import { resolveAppIconSrc } from '~/config/app-icons'
+import { isSafeHttpUrl } from '~/utils/app-detail'
 import { getAppDetailPath } from '~/utils/appRoutes'
 
 withDefaults(defineProps<{
@@ -15,7 +16,7 @@ withDefaults(defineProps<{
 function appHref(app: AppRecord) {
   return app.isPublic && (!app.audience || app.audience === 'public')
     ? getAppDetailPath(app)
-    : `https://apps.yunle.fun/app/${encodeURIComponent(app.slug)}`
+    : isSafeHttpUrl(app.websiteUrl) ? app.websiteUrl : getAppDetailPath(app)
 }
 
 function audienceLabel(app: AppRecord) {

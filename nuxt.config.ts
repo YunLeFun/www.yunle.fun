@@ -12,7 +12,7 @@ const STATIC_PRECONNECT_LINKS = [
   ...(PRECONNECT_AUTH_ORIGIN.startsWith('https://') ? [{ key: 'preconnect-auth', rel: 'preconnect' as const, href: PRECONNECT_AUTH_ORIGIN, crossorigin: '' as const }] : []),
 ]
 const COOKIE_SESSION_ENABLED = process.env.NUXT_PUBLIC_COOKIE_SESSION !== 'false'
-const PROTECTED_BOOTSTRAP_SCRIPT = `(()=>{try{var p=location.pathname.replace(/\\/+$/,'')||'/';if(['/wallet','/profile','/clouds','/settings','/account-status','/feed','/apps','/apps/new'].some(function(r){return p===r||(r!=='/apps'&&p.indexOf(r+'/')===0)})){window.__YLF_BOOTSTRAP_PROMISE__=fetch('/api/session/bootstrap',{method:'POST',credentials:'same-origin'}).then(function(r){return r.status===200?r.json():null}).catch(function(){return null})}}catch(e){}})()`
+const PROTECTED_BOOTSTRAP_SCRIPT = `(()=>{try{var p=location.pathname.replace(/\\/+$/,'')||'/';if(['/wallet','/profile','/clouds','/settings','/account-status','/feed','/apps','/apps/new','/home','/recent','/reports','/workshops','/accounts'].some(function(r){return p===r||(r!=='/apps'&&p.indexOf(r+'/')===0)})){window.__YLF_BOOTSTRAP_PROMISE__=fetch('/api/session/bootstrap',{method:'POST',credentials:'same-origin'}).then(function(r){return r.status===200?r.json():null}).catch(function(){return null})}}catch(e){}})()`
 const EDGEONE_ACCOUNT_CLIENT_SHELL_ROUTES = [
   '/profile',
   '/clouds',
@@ -21,6 +21,11 @@ const EDGEONE_ACCOUNT_CLIENT_SHELL_ROUTES = [
   '/feed',
   '/apps',
   '/apps/new',
+  '/home',
+  '/recent',
+  '/accounts',
+  '/workshops',
+  '/reports',
 ] as const
 const EDGEONE_ACCOUNT_CLIENT_SHELL_RULES = Object.fromEntries(
   EDGEONE_ACCOUNT_CLIENT_SHELL_ROUTES.map(route => [
@@ -106,7 +111,7 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     publicContentApiUrl: process.env.NUXT_PUBLIC_CONTENT_API_URL || 'https://admin.yunle.fun/api/public-content',
-    // apps.yunle.fun 的受控目录 API；官网不再直读已设为 ADMINONLY 的应用/工坊集合。
+    // 主 API 的应用目录；官网不再直读已设为 ADMINONLY 的应用/工坊集合。
     appsPlatformApiUrl: process.env.NUXT_APPS_PLATFORM_API_URL || DEFAULT_APPS_PLATFORM_API_URL,
     // 领取页服务端只用它把可信来源 IP 签成短时匿名凭证；必须与 account-api 配置一致。
     rewardClaimRateTicketSecret: process.env.NUXT_REWARD_CLAIM_RATE_TICKET_SECRET || '',
@@ -215,6 +220,7 @@ export default defineNuxtConfig({
       },
     },
     // 公开用户主页：SSR（SEO / 分享 OG），数据经 server route 代理 getProfile；关系 / 应用等客户端补
+    '/workshops/**': { ssr: false, headers: { 'cache-control': 'private, no-store' } },
     '/u/**': { ssr: true },
     '/test/**': { ssr: false },
 

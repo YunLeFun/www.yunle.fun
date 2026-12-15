@@ -82,6 +82,7 @@ catalog:
   h3: ^1.15.11
   happy-dom: ^21.0.4
   jose: 6.3.0
+  jsqr: 1.4.0
   nuxt: ^4.7.1
   nuxt-auth-utils: ^0.6.2
   oxc-parser: 0.161.0

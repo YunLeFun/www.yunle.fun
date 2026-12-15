@@ -144,6 +144,12 @@ onBeforeUnmount(() => {
           <span v-if="!loading && !error">{{ normalizedApps.length }} 个应用</span>
         </header>
 
+        <nav class="mb-4 flex flex-wrap gap-2" aria-label="应用快捷入口">
+          <AppButton to="/home" label="云居" icon="i-lucide-house" variant="soft" />
+          <AppButton to="/charts/weekly" label="本周热门" icon="i-lucide-trophy" variant="soft" />
+          <AppButton to="/recent" label="最近使用" icon="i-lucide-history" variant="soft" />
+          <AppButton to="/apps" label="我的应用" icon="i-lucide-boxes" variant="soft" />
+        </nav>
         <AppDiscoveryToolbar
           v-model:query="query"
           :selected-category="selectedCategory"
