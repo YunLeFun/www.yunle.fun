@@ -1,5 +1,6 @@
 import type { AppRecord, MyWorkshopOverview, WorkshopAccess, WorkshopPublicInfo, WorkshopSurface } from '~/types/app'
 import { matchesAppOwner } from '~/utils/appRoutes'
+import { withPublicDescription } from '~/utils/public-app-description'
 import {
   clearPublicAppsClientCache,
   getCachedPublicApp,
@@ -145,7 +146,7 @@ export function useApps() {
           : await requestFetch<{ app: AppRecord }>(
               `/api/apps-platform/public/${encodeURIComponent(slug)}`,
             )
-        return response.app
+        return withPublicDescription(response.app)
       }
       catch (error) {
         if (errorStatus(error) === 404) {

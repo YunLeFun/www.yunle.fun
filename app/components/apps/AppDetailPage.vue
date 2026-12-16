@@ -6,6 +6,7 @@ import type { UserProfile } from '~/types/social'
 import AppDetailHero from '~/components/apps/AppDetailHero.vue'
 import AppDiscoveryCard from '~/components/apps/AppDiscoveryCard.vue'
 import { isOfficialOwner } from '~/config'
+import { getAppGuide } from '~/config/app-guides'
 import {
   getAppLandingFallbackRecord,
   isFallbackAppRecord,
@@ -289,11 +290,60 @@ const serviceLinks = computed(() => {
   return links
 })
 
+const guide = computed(() => {
+  const app = appData.value
+  if (!app || isNew.value || ownerParam.value || app.marketShortName !== slug.value)
+    return null
+  return getAppGuide(app)
+})
+const pageTitle = computed(() => {
+  const name = appData.value?.name || '应用详情'
+  return guide.value ? `${name}｜${guide.value.focus}` : name
+})
+const summary = computed(() => guide.value?.summary || appData.value?.description || '探索云乐坊的精选云端应用。')
+
 useSeoMeta({
-  title: computed(() => appData.value ? appData.value.name : '应用详情'),
-  description: computed(() => appData.value?.description || '探索云乐坊的精选云端应用。'),
-  ogTitle: computed(() => appData.value ? `${appData.value.name} · 云乐坊` : '应用详情 · 云乐坊'),
-  ogDescription: computed(() => appData.value?.description || '探索云乐坊的精选云端应用。'),
+  title: pageTitle,
+  description: summary,
+  ogTitle: () => `${pageTitle.value} - 云乐坊`,
+  ogDescription: summary,
+  twitterTitle: pageTitle,
+  twitterDescription: summary,
+})
+
+useHead(() => {
+  const app = appData.value
+  if (!app || !guide.value)
+    return {}
+  const site = config.public.siteUrl.replace(/\/+$/, '')
+  const url = site + getAppDetailPath(app)
+  const data = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'SoftwareApplication',
+        'name': app.name,
+        'url': url,
+        'description': summary.value,
+        'inLanguage': 'zh-CN',
+      },
+      {
+        '@type': 'BreadcrumbList',
+        'itemListElement': [
+          { '@type': 'ListItem', 'position': 1, 'name': '云乐坊', 'item': `${site}/` },
+          { '@type': 'ListItem', 'position': 2, 'name': '浏览应用', 'item': `${site}/explore` },
+          { '@type': 'ListItem', 'position': 3, 'name': app.name, 'item': url },
+        ],
+      },
+    ],
+  }
+  return {
+    script: [{
+      key: 'app-detail-schema',
+      type: 'application/ld+json',
+      textContent: JSON.stringify(data).replace(/</g, '\\u003c'),
+    }],
+  }
 })
 
 let loadSequence = 0
@@ -565,6 +615,7 @@ async function handleDelete() {
         <!-- 无框产品发布主舞台 -->
         <AppDetailHero
           :app="appData"
+          :summary="guide?.summary"
           :meta="detailMeta"
           :is-owner="isOwner"
           :show-support="!isFallbackRecord"
@@ -584,6 +635,22 @@ async function handleDelete() {
               :meta="detailMeta"
               :app-name="appData.name"
             />
+
+            <section v-if="guide" aria-labelledby="usage-question">
+              <h2 id="usage-question" class="text-lg font-semibold text-highlighted">
+                {{ guide.question }}
+              </h2>
+              <p class="mt-2 leading-7 text-muted">
+                {{ guide.answer }}
+              </p>
+              <NuxtLink
+                :to="`/apps/${guide.related[0]}`"
+                class="mt-3 inline-flex items-center gap-1 text-sm font-medium underline underline-offset-4 hover:text-highlighted"
+              >
+                {{ guide.related[1] }}
+                <Icon name="i-lucide-arrow-right" class="size-4 shrink-0" aria-hidden="true" />
+              </NuxtLink>
+            </section>
 
             <AppLandingShowcase
               v-if="detailMeta.landing"

@@ -155,7 +155,9 @@ describe('appDetailPage', () => {
 
     expect(wrapper.get('h1').text()).toBe('AI 春联')
     expect(wrapper.text()).toContain('灵感智能 · 官方 · 精选')
-    expect(wrapper.text()).toContain('AI 春联生成器，让 AI 帮你写春联')
+    expect(wrapper.text()).toContain('生成上联、下联和横批')
+    expect(wrapper.get('#usage-question').text()).toContain('春联')
+    expect(wrapper.get('a[href="/apps/everything-generator"]').text()).toContain('万物生成器')
     expect(wrapper.text()).toContain('支持云乐坊统一账号，一次登录即可在各应用间通行')
     expect(wrapper.text()).toContain('@YunYouJun')
     expect(wrapper.text()).toContain('12 云币')

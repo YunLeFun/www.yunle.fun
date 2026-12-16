@@ -46,6 +46,15 @@ export const explorerCategories: ExplorerCategory[] = [
 ]
 
 export const appExplorerMeta: Record<string, AppExplorerMeta> = {
+  'everything-generator': { category: 'inspiration', tags: ['万物生成器', '创意', 'AI'] },
+  'yunjian': { category: 'developer', tags: ['Git', '博客', 'Valaxy', 'VitePress'] },
+  'wenta': { category: 'life', tags: ['问答', '破冰', '关系'] },
+  'play': { category: 'play', tags: ['联机', '同屏', '五子棋', '飞行棋'] },
+  'paper-star': { category: 'play', tags: ['纸飞机', '飞行', '练习'] },
+  'smap': { category: 'creative', tags: ['地图', '模拟导航', '星际'] },
+  'pachinko': { category: 'play', tags: ['弹珠机', '街机'] },
+  'dayun-kicker': { category: 'play', tags: ['电动车', '街机', '闪避'] },
+  'advjs-studio': { category: 'creative', tags: ['互动故事', '分支叙事', 'ADV.JS'] },
   'ai-sfc': { category: 'inspiration', tags: ['AI', 'Vue', '生成器'], featured: true },
   'saier': { category: 'creative', tags: ['绘画', '压感笔刷', '延时录像', '快速水印', '开源'], featured: true },
   'pixi-painter': { category: 'inspiration', tags: ['绘画', 'PixiJS'], featured: true },

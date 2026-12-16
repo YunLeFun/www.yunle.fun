@@ -6,6 +6,7 @@ import { buildAppHeroEyebrow, formatAppDate, formatDisplayUrl } from '~/utils/ap
 
 const props = withDefaults(defineProps<{
   app: AppRecord
+  summary?: string
   meta: AppDetailMeta
   isOwner: boolean
   showSupport?: boolean
@@ -150,7 +151,7 @@ function handleLaunchClick() {
     </h1>
 
     <p class="app-detail-hero__description" style="--i: 3">
-      {{ app.description || '一朵等待你亲自探索的云端应用。' }}
+      {{ summary || app.description || '一朵等待你亲自探索的云端应用。' }}
     </p>
 
     <div class="app-detail-hero__actions" style="--i: 4">
