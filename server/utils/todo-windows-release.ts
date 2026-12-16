@@ -9,7 +9,7 @@ const publicKey = createPublicKey({
   type: 'spki',
 })
 
-export function verifiedTodoWindowsVersion(value: unknown): string | null {
+export function verifiedTodoWindowsVersion(value: unknown, minimumVersion = todoWindowsFallbackVersion): string | null {
   if (!Array.isArray(value) || value.length !== 1)
     return null
   const release = value[0]
@@ -20,7 +20,7 @@ export function verifiedTodoWindowsVersion(value: unknown): string | null {
     return null
   const version = tag.slice('windows-v'.length)
   const parts = version.split('.').map(Number)
-  const floor = todoWindowsFallbackVersion.split('.').map(Number)
+  const floor = minimumVersion.split('.').map(Number)
   const different = parts.findIndex((part, i) => part !== (floor[i] ?? 0))
   if (parts.some(part => part > 65535) || (different !== -1 && parts[different]! < (floor[different] ?? 0)))
     return null

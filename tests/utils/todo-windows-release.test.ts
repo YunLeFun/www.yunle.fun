@@ -8,8 +8,9 @@ const [x64, arm64] = release.assets
 
 describe('todo Windows downloads', () => {
   it('accepts the official signed pair regardless of asset order', () => {
-    expect(verifiedTodoWindowsVersion(index)).toBe('0.3.1')
-    expect(verifiedTodoWindowsVersion([{ ...release, assets: [arm64, x64] }])).toBe('0.3.1')
+    expect(verifiedTodoWindowsVersion(index, '0.3.1')).toBe('0.3.1')
+    expect(verifiedTodoWindowsVersion(index)).toBeNull()
+    expect(verifiedTodoWindowsVersion([{ ...release, assets: [arm64, x64] }], '0.3.1')).toBe('0.3.1')
   })
 
   it.each([
@@ -24,6 +25,6 @@ describe('todo Windows downloads', () => {
     [{ ...release, assets: [x64, { ...arm64, digest: x64!.digest }] }],
     [{ ...release, assets: [arm64, { ...x64, signature: arm64!.signature }] }],
   ].map(value => ({ value })))('rejects invalid or incomplete metadata (%#)', ({ value }) => {
-    expect(verifiedTodoWindowsVersion(value)).toBeNull()
+    expect(verifiedTodoWindowsVersion(value, '0.3.1')).toBeNull()
   })
 })

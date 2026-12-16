@@ -279,7 +279,7 @@ describe('app-detail utilities', () => {
       expect(meta.clients.androidApkUrl).toBe('https://github.com/YunLeFun/todo/releases/latest/download/yunle-todo.apk')
       expect(meta.clients.macosAppStoreUrl).toBeNull()
       expect(meta.clients.windowsStoreUrl).toBeNull()
-      expect(meta.clients.macosDmgUrl).toBe('https://github.com/YunLeFun/todo/releases/download/macos-v0.1.0/YunTodo-macOS-universal.dmg')
+      expect(meta.clients.macosDmgUrl).toBe('https://github.com/YunLeFun/todo/releases/download/macos-v1.0.2/YunTodo-macOS-universal.dmg')
       expect(meta.clients.windowsInstallerUrl).toMatch(/^https:\/\/github\.com\/YunLeFun\/todo\/releases\/download\/windows-v.+\/yuntodo-windows-x64\.zip$/)
       expect(meta.clients.windowsArm64Url).toBe(meta.clients.windowsInstallerUrl?.replace('x64.zip', 'arm64.zip'))
       expect(meta.clients.linuxPackageUrl).toBeNull()

@@ -85,11 +85,11 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
       windowsStoreUrl: 'todoWindowsStoreUrl',
       windowsInstallerUrl: 'todoWindowsInstallerUrl',
     },
-    clientsSubtitle: '登录云乐坊账号，在不同设备间同步清单',
+    clientsSubtitle: '选择设备下载客户端，使用云乐坊账号或连接自己的同步服务',
     clients: {
       macos: {
         minimumVersion: 'macOS 15+',
-        dmgUrl: 'https://github.com/YunLeFun/todo/releases/download/macos-v0.1.0/YunTodo-macOS-universal.dmg',
+        dmgUrl: 'https://github.com/YunLeFun/todo/releases/download/macos-v1.0.2/YunTodo-macOS-universal.dmg',
         actionLabel: '下载通用版 DMG',
         description: '三栏视图，支持快捷键和本地提醒。',
       },
@@ -218,6 +218,15 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
           'Android 端可在应用内「云同步与账号」面板直接一键固定「我的一天 / 待办清单 / 快速添加」小组件。',
           '为避免国产系统省电策略延迟提醒，建议在系统应用设置中允许自启动并将省电策略设为「无限制」。',
           'iOS 端可在桌面或锁屏长按添加 WidgetKit 组件，或通过 Siri / 快捷指令快速录入。',
+        ],
+      },
+      {
+        title: '连接自建同步服务',
+        summary: '使用支持自建服务的客户端，无需重新编译。iOS 新版以 TestFlight 审核进度为准。',
+        steps: [
+          '浏览器直接打开自建实例，在账号菜单选择「复制同步服务地址」。请使用可信的 HTTPS 地址。',
+          'Android、iOS 和 macOS 打开账号设置中的「同步服务」，粘贴地址，检查并保存后完全退出再打开。Windows 在「设置与数据管理」中检查并切换。',
+          '确认当前服务后登录自建账号。各服务的数据独立保留，不会自动迁移。部署和连接排查请查看开发者文档。',
         ],
       },
       {
