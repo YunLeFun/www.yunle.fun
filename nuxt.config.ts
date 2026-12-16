@@ -1,6 +1,6 @@
 import type { Plugin } from 'vite'
+import { join } from 'node:path'
 import process from 'node:process'
-import { fileURLToPath } from 'node:url'
 import yaml from '@rollup/plugin-yaml'
 import { CURATED_APP_LANDING_SLUGS } from './app/config/app-landings'
 import { inlineHomeStyles } from './scripts/lib/inline-home-styles'
@@ -282,9 +282,9 @@ export default defineNuxtConfig({
 
   nitro: {
     hooks: {
-      'prerender:generate': async (route) => {
+      'prerender:generate': async (route, nitro) => {
         if (route.route === '/' && route.contents && !route.error)
-          route.contents = await inlineHomeStyles(route.contents, fileURLToPath(new URL('./.nuxt/dist/client/', import.meta.url)))
+          route.contents = await inlineHomeStyles(route.contents, join(nitro.options.buildDir, 'dist/client'))
       },
     },
     compressPublicAssets: {

@@ -39,6 +39,11 @@ if (!selectedOutputRoot)
   throw new Error(`No client shell output found in ${outputRoots.join(' or ')}`)
 
 const failures = []
+const home = await readFile(join(selectedOutputRoot, 'index.html'), 'utf8')
+for (const tag of home.match(/<link rel="stylesheet"[^>]*>/g) ?? []) {
+  if (/href="\/_nuxt\/(?:entry|yunlefun-kit)\./.test(tag) && !tag.includes(' disabled'))
+    failures.push(`/: blocking stylesheet in prerendered home: ${tag}`)
+}
 
 for (const route of verifiedRoutes) {
   const outputPath = join(selectedOutputRoot, route.slice(1), 'index.html')
