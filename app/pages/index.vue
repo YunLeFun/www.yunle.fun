@@ -2,8 +2,9 @@
 import { effectScope } from 'vue'
 import { homePage as page } from '~/config/home'
 
+const siteUrl = useRuntimeConfig().public.siteUrl.replace(/\/$/, '')
 const title = page.seo.title || page.title
-const description = page.seo.description || page.description
+const description = page.seo.description
 // 首页只消费页头恢复后的轻量共享状态，不直接导入完整认证实现。
 // 匿名访客因此无需为首屏下载认证逻辑；已有会话仍会由 HeaderAuthArea 恢复并更新这里。
 const authReady = useState<boolean>('auth_ready', () => false)
@@ -15,12 +16,25 @@ const authStatus = computed<'pending' | 'authenticated' | 'guest'>(() =>
 useSeoMeta({
   titleTemplate: '',
   title,
+  ogType: 'website',
   ogTitle: title,
   description,
   ogDescription: description,
 })
 
 useHead({
+  script: [{
+    type: 'application/ld+json',
+    textContent: JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      'name': '云乐坊',
+      'alternateName': 'YunLeFun',
+      'url': `${siteUrl}/`,
+      'description': description,
+      'inLanguage': 'zh-CN',
+    }),
+  }],
   link: [{ rel: 'preload', as: 'font', type: 'font/woff2', href: '/fonts/zcool-xiaowei-display.woff2', crossorigin: '' }],
 })
 
@@ -137,7 +151,9 @@ onBeforeUnmount(() => {
             <span>无限</span>
           </h1>
           <p class="ylf-hero-shadow mt-5 max-w-xl text-base/relaxed text-white/90 sm:text-lg/relaxed">
-            {{ page.description }}
+            <template v-for="example in page.hero.examples" :key="example.to">
+              {{ example.prefix }}<NuxtLink :to="example.to" class="pointer-events-auto underline decoration-white/50 underline-offset-4 hover:decoration-white">{{ example.name }}</NuxtLink>{{ example.suffix }}
+            </template>
           </p>
           <div class="home-hero__actions pointer-events-auto mt-7 flex flex-wrap items-center gap-2.5 sm:mt-8">
             <NuxtLink

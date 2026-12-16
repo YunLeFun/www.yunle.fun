@@ -1,12 +1,16 @@
 export const homePage = {
   title: '云之彼端，[乐趣]{class="ylf-gradient-text ylf-gradient-text--sun"}无限',
-  description: '从云乐坊正在维护的官方应用出发，发现实用、好玩，或有一点奇思妙想的云端体验。',
   headline: '云端应用集合',
   seo: {
-    title: '云乐坊',
-    description: '浏览云乐坊官方应用，发现实用、好玩或充满想象力的云端体验。',
+    title: '云乐坊 YunLeFun｜在线工具、创作应用与小游戏',
+    description: '在云乐坊发现在线工具、创作应用和小游戏。用云食册按食材查菜谱，用云待办管理跨端任务，或在云乐坊间和好友联机。无需注册即可浏览应用。',
   },
   hero: {
+    examples: [
+      { prefix: '用', name: '云食册', to: '/apps/cook', suffix: '按食材找菜谱，' },
+      { prefix: '用', name: '云待办', to: '/apps/todo', suffix: '安排今天的任务，' },
+      { prefix: '或去', name: '云乐坊间', to: '/apps/play', suffix: '和朋友玩一局小游戏。' },
+    ],
     links: [
       {
         label: '浏览应用',

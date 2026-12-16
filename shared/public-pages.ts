@@ -1,0 +1,17 @@
+export const publicPages = [
+  '/',
+  '/pricing',
+  '/blog',
+  '/blog/yunle-fun',
+  '/changelog',
+  '/developer',
+  '/explore',
+  '/download',
+  '/docs/getting-started',
+  '/docs/getting-started/account',
+  '/docs/getting-started/usage',
+  '/docs/privacy-policy',
+  '/docs/terms-of-service',
+  '/docs/contact',
+  '/docs/sitemap',
+] as const

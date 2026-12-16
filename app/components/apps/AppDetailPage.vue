@@ -122,6 +122,10 @@ const appData = ref<AppRecord | null>(
     ? null
     : (ssrApp.value ?? initialFallback),
 )
+// 保留客户端重试与新建流程，避免爬虫将缺失或暂时失败的详情页当作正常内容。
+if (import.meta.server && !ownerParam.value && !isNew.value && !appData.value)
+  setResponseStatus(ssrFailed.value ? 503 : 404)
+
 const hadLiveSsrApp = Boolean(!ownerParam.value && ssrApp.value && !isFallbackAppRecord(ssrApp.value))
 const loading = ref(!appData.value && !ssrFailed.value && !ssrRemovalReason.value)
 const loadError = ref(ssrFailed.value)

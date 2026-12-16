@@ -2,6 +2,7 @@ import type { Plugin } from 'vite'
 import process from 'node:process'
 import yaml from '@rollup/plugin-yaml'
 import { CURATED_APP_LANDING_SLUGS } from './app/config/app-landings'
+import { publicPages } from './shared/public-pages'
 
 const DEFAULT_APPS_PLATFORM_API_URL = 'https://api.yunle.fun'
 const DEFAULT_AUTH_ORIGIN = 'https://auth.yunle.fun'
@@ -285,7 +286,7 @@ export default defineNuxtConfig({
     prerender: {
       // 显式列出内容页 + 关 crawlLinks（不爬 /apps、/wallet 等重的账号页），配合 build 脚本调高的 Node 堆避免预渲染 OOM。
       crawlLinks: false,
-      routes: ['/', '/pricing', '/blog', '/blog/yunle-fun', '/changelog', '/developer', '/explore', '/download', '/docs/getting-started', '/docs/getting-started/account', '/docs/getting-started/usage', '/docs/privacy-policy', '/docs/terms-of-service', '/docs/contact', '/docs/sitemap', '/login', '/signup', '/link', '/claim', '/auth/github', '/auth/callback', '/wallet', ...EDGEONE_ACCOUNT_CLIENT_SHELL_ROUTES],
+      routes: [...publicPages, '/login', '/signup', '/link', '/claim', '/auth/github', '/auth/callback', '/wallet', ...EDGEONE_ACCOUNT_CLIENT_SHELL_ROUTES],
       failOnError: false,
     },
   },
