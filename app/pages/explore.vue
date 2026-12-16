@@ -74,11 +74,14 @@ watch([query, selectedCategory], () => {
   shouldAnimateCards.value = true
 })
 
+const title = '应用目录｜在线创作工具、生活应用与联机小游戏'
+const description = '按分类或关键词浏览云乐坊应用，查看功能介绍和使用入口。试试用云食册查菜谱、用云待办管理任务，或在云乐坊间和朋友联机玩游戏。'
+
 useSeoMeta({
-  title: '浏览应用',
-  description: '探索云乐坊的创作工具、小游戏和日常应用，按分类或关键词找到你想用的应用。',
-  ogTitle: '浏览应用 · 云乐坊',
-  ogDescription: '乘云海列车发现应用，或按分类和关键词浏览云乐坊的公开应用。',
+  title,
+  description,
+  ogTitle: `${title} · 云乐坊`,
+  ogDescription: description,
 })
 
 async function loadApps() {
