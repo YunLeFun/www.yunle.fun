@@ -1,7 +1,9 @@
 import type { Plugin } from 'vite'
 import process from 'node:process'
+import { fileURLToPath } from 'node:url'
 import yaml from '@rollup/plugin-yaml'
 import { CURATED_APP_LANDING_SLUGS } from './app/config/app-landings'
+import { inlineHomeStyles } from './scripts/lib/inline-home-styles'
 import { publicPages } from './shared/public-pages'
 
 const DEFAULT_APPS_PLATFORM_API_URL = 'https://api.yunle.fun'
@@ -279,6 +281,12 @@ export default defineNuxtConfig({
   compatibilityDate: 'latest',
 
   nitro: {
+    hooks: {
+      'prerender:generate': async (route) => {
+        if (route.route === '/' && route.contents && !route.error)
+          route.contents = await inlineHomeStyles(route.contents, fileURLToPath(new URL('./.nuxt/dist/client/', import.meta.url)))
+      },
+    },
     compressPublicAssets: {
       brotli: true,
       gzip: true,

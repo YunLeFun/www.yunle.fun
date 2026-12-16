@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { MenuIcon } from '@lucide/vue'
 import { defineAsyncComponent, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 
 const props = withDefaults(defineProps<{
@@ -194,7 +193,7 @@ const items = computed(() => [
           @focus="preloadDrawer"
           @click="openDrawer"
         >
-          <MenuIcon class="size-5" aria-hidden="true" />
+          <Icon name="i-lucide-menu" class="size-5" aria-hidden="true" />
         </button>
         <AppHeaderDrawer v-if="drawerRequested" v-model:open="mobileOpen" :items="items" @navigate="mobileOpen = false" />
       </div>
