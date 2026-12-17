@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AiPointExchangeResult } from '~/types/ai-points'
-import { formatAiPoints } from '~/utils/ai-points'
+import { formatAiPointBalance, formatAiPoints } from '~/utils/ai-points'
 
 const props = defineProps<{ availableMicroPoints: number }>()
 const emit = defineEmits<{ exchanged: [result: AiPointExchangeResult] }>()
@@ -176,7 +176,7 @@ onMounted(() => {
       </div>
       <div class="exchange-footer flex flex-wrap items-center justify-between gap-3 pt-4">
         <p class="text-xs text-muted tabular-nums">
-          {{ valid ? `兑换后可用 ${formatAiPoints(props.availableMicroPoints + previewPoints)} 点` : '按需兑换，让创作继续' }}
+          {{ valid ? `兑换后可用 ${formatAiPointBalance(props.availableMicroPoints + previewPoints)} 点` : '按需兑换，让创作继续' }}
         </p>
         <div class="flex flex-wrap items-center gap-2">
           <AppButton v-if="coin.account.value && coinAmount > coin.balance.value" to="/wallet" variant="outline" color="neutral" size="sm">

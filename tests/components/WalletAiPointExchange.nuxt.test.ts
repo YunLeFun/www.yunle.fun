@@ -11,7 +11,7 @@ mockNuxtImport('useAiPointExchange', () => () => h.state.exchange)
 
 async function mount() {
   return mountSuspended(WalletAiPointExchange, {
-    props: { availableMicroPoints: 88_000 },
+    props: { availableMicroPoints: 88_005 },
     global: { stubs: { AppModal: { props: ['open'], template: '<div v-if="open" role="dialog"><slot /></div>' } } },
   })
 }
@@ -35,7 +35,7 @@ describe('aI point exchange form', () => {
     const wrapper = await mount()
     await wrapper.findAll('button').find(button => button.text() === '50 云币')!.trigger('click')
     expect(wrapper.get('output').text()).toContain('500')
-    expect(wrapper.text()).toContain('兑换后可用 588 点')
+    expect(wrapper.text()).toContain('兑换后可用 588.01 点')
     await wrapper.get('form').trigger('submit')
     expect(h.state.exchange.exchange).not.toHaveBeenCalled()
     expect(wrapper.get('[role="dialog"]').text()).toContain('50 云币')

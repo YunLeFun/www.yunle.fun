@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AiPointExchangeResult } from '~/types/ai-points'
-import { formatAiPoints } from '~/utils/ai-points'
+import { formatAiPointBalance, formatAiPoints } from '~/utils/ai-points'
 
 defineProps<{ historyOnly?: boolean }>()
 const emit = defineEmits<{ exchanged: [] }>()
@@ -51,7 +51,7 @@ onMounted(() => points.refresh())
             </AppButton>
           </div>
           <p class="my-5 flex flex-wrap items-baseline gap-2">
-            <AppCountUp :value="points.account.value.availableMicroPoints" :format="formatAiPoints" class="balance-number font-semibold tracking-tight" />
+            <AppCountUp :value="points.account.value.availableMicroPoints" :format="formatAiPointBalance" class="balance-number font-semibold tracking-tight" />
             <span class="text-sm text-muted">点</span>
           </p>
           <p class="max-w-sm text-sm leading-relaxed text-muted">
@@ -74,14 +74,14 @@ onMounted(() => points.refresh())
               <dt class="text-xs text-muted">
                 累计获得
               </dt><dd class="mt-1 text-lg font-semibold tabular-nums">
-                <AppCountUp :value="points.account.value.lifetimeGrantedMicroPoints" :format="formatAiPoints" /> <span class="text-xs font-normal text-muted">点</span>
+                <AppCountUp :value="points.account.value.lifetimeGrantedMicroPoints" :format="formatAiPointBalance" /> <span class="text-xs font-normal text-muted">点</span>
               </dd>
             </div>
             <div>
               <dt class="text-xs text-muted">
                 累计使用
               </dt><dd class="mt-1 text-lg font-semibold tabular-nums">
-                <AppCountUp :value="points.account.value.lifetimeChargedMicroPoints" :format="formatAiPoints" /> <span class="text-xs font-normal text-muted">点</span>
+                <AppCountUp :value="points.account.value.lifetimeChargedMicroPoints" :format="formatAiPointBalance" /> <span class="text-xs font-normal text-muted">点</span>
               </dd>
             </div>
           </dl>

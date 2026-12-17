@@ -14,7 +14,7 @@ describe('wallet AI points panel', () => {
     h.state.composable = {
       account: readonly(ref({
         initialized: true,
-        availableMicroPoints: 88_000,
+        availableMicroPoints: 88_005,
         reservedMicroPoints: 12_000,
         activeReservationCount: 2,
         lifetimeGrantedMicroPoints: 100_000,
@@ -29,8 +29,8 @@ describe('wallet AI points panel', () => {
         taskId: 'task_1',
         availableDelta: 18_000,
         reservedDelta: -30_000,
-        chargedMicroPoints: 12_000,
-        availableAfter: 88_000,
+        chargedMicroPoints: 11_995,
+        availableAfter: 88_005,
         reservedAfter: 0,
         createdAt: Date.parse('2026-08-18T10:00:00+08:00'),
       }])),
@@ -47,7 +47,9 @@ describe('wallet AI points panel', () => {
     const wrapper = await mountSuspended(WalletAiPointsPanel, { global: { stubs: { WalletAiPointExchange: { template: '<section>云币兑换 AI 点数</section>' } } } })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('88')
+    expect(wrapper.get('.balance-number').text()).toContain('88.01')
+    expect(wrapper.text()).toContain('实扣 11.995')
+    expect(wrapper.text()).toContain('可用 88.005')
     expect(wrapper.text()).toContain('12')
     expect(wrapper.text()).toContain('累计使用')
     expect(wrapper.text()).toContain('任务结算')
