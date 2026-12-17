@@ -179,6 +179,17 @@ describe('wallet asset navigation', () => {
     wrapper.unmount()
   })
 
+  it('opens read-only history without checkout or reconciliation', async () => {
+    const wrapper = await mountSuspended(WalletPage, { route: '/wallet?view=history' })
+    await flushPromises()
+    expect(wrapper.text()).toContain('云币明细')
+    expect(wrapper.text()).not.toContain('云币充值')
+    expect(wrapper.text()).not.toContain('订单历史')
+    expect(h.reconcileOrders).not.toHaveBeenCalled()
+    expect(h.listTransactions).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('deep-links to AI points and preserves a compact route-backed asset switch', async () => {
     const wrapper = await mountSuspended(WalletPage, {
       route: '/wallet?asset=ai-points',

@@ -2,6 +2,7 @@
 import type { AiPointExchangeResult } from '~/types/ai-points'
 import { formatAiPoints } from '~/utils/ai-points'
 
+defineProps<{ historyOnly?: boolean }>()
 const emit = defineEmits<{ exchanged: [] }>()
 const points = useAiPoints()
 
@@ -38,7 +39,7 @@ onMounted(() => points.refresh())
     </div>
 
     <template v-else-if="points.account.value">
-      <div class="grid items-stretch gap-5 lg:grid-cols-5">
+      <div v-if="!historyOnly" class="grid items-stretch gap-5 lg:grid-cols-5">
         <section class="balance-panel ylf-rise flex min-w-0 flex-col lg:col-span-2" aria-labelledby="ai-points-heading">
           <div class="flex items-center gap-3">
             <span class="balance-icon flex size-10 items-center justify-center"><Icon name="i-lucide-sparkles" class="balance-sparkle size-5" /></span>

@@ -16,6 +16,7 @@ const { user } = useTcbAuth()
 const authReady = useState<boolean>('auth_ready', () => false)
 const isAuthPending = computed(() => !user.value && !authReady.value)
 const route = useRoute()
+const historyOnly = computed(() => route.query.view === 'history')
 const coin = useCoin()
 const recharge = useCoinRecharge()
 const {
@@ -205,10 +206,14 @@ onBeforeUnmount(() => {
 
 onMounted(() => {
   stopUserWatch = watch(
-    [() => user.value?.id, activeAsset],
+    [() => user.value?.id, activeAsset, historyOnly],
     ([uid, asset]) => {
       if (!uid || asset !== 'coin')
         return
+      if (historyOnly.value) {
+        void loadTransactions(true, uid)
+        return
+      }
       void loadInitialWallet(uid, {
         onPaidReconcile: (paid) => {
           if (isMounted && user.value?.id === uid)
@@ -219,6 +224,8 @@ onMounted(() => {
     { immediate: true },
   )
   // H5 跳转回来后恢复充值结果
+  if (historyOnly.value)
+    return
   const resumed = recharge.resumePending()
   if (resumed)
     showModal.value = true
@@ -228,6 +235,12 @@ onMounted(() => {
 <template>
   <AppContainer class="py-8 sm:py-10 space-y-8">
     <SubpageHero
+      v-if="historyOnly"
+      title="账户明细"
+      description="查看当前网页登录账号的 AI 点数与云币记录"
+    />
+    <SubpageHero
+      v-else
       title="我的钱包"
       :description="!isAuthPending && activeAsset === 'ai-points' ? '管理 AI 点数，用云币为创作补充能量' : '管理你的云币余额、充值与消费记录'"
     />
@@ -270,16 +283,16 @@ onMounted(() => {
         <Icon name="i-lucide-wallet" class="size-7" />
       </div>
       <p class="text-muted">
-        {{ activeAsset === 'ai-points' ? '登录后查看 AI 点数，并使用云币兑换' : '登录后查看云币余额与充值记录' }}
+        {{ historyOnly ? '登录后查看账户明细' : activeAsset === 'ai-points' ? '登录后查看 AI 点数，并使用云币兑换' : '登录后查看云币余额与充值记录' }}
       </p>
-      <AppButton :to="{ path: '/login', query: { redirect: activeAsset === 'ai-points' ? '/wallet?asset=ai-points' : '/wallet' } }" size="lg">
+      <AppButton :to="{ path: '/login', query: { redirect: historyOnly ? (activeAsset === 'ai-points' ? '/wallet?view=history&asset=ai-points' : '/wallet?view=history') : activeAsset === 'ai-points' ? '/wallet?asset=ai-points' : '/wallet' } }" size="lg">
         去登录
       </AppButton>
     </div>
 
     <template v-else-if="activeAsset === 'coin'">
       <!-- 余额 + 会员状态 -->
-      <div class="grid gap-4 sm:grid-cols-2">
+      <div v-if="!historyOnly" class="grid gap-4 sm:grid-cols-2">
         <!-- 余额：共享品牌色主卡 -->
         <div class="ylf-brand-bg ylf-shine ylf-rise relative overflow-hidden rounded-2xl p-6 shadow-lg shadow-primary/20" style="--i: 2">
           <Icon
@@ -363,10 +376,10 @@ onMounted(() => {
       </div>
 
       <!-- 每日登录奖励：连续签到日历（登录后自动领取，日历为状态展示 + 手动兜底） -->
-      <SignInCalendar class="ylf-rise" style="--i: 4" />
+      <SignInCalendar v-if="!historyOnly" class="ylf-rise" style="--i: 4" />
 
       <!-- 运营奖励来源 -->
-      <section v-if="rewards.length || rewardLoading || rewardRestricted || rewardError" class="ylf-rise space-y-4" style="--i: 5">
+      <section v-if="!historyOnly && (rewards.length || rewardLoading || rewardRestricted || rewardError)" class="ylf-rise space-y-4" style="--i: 5">
         <h2 class="text-lg font-semibold">
           奖励记录
         </h2>
@@ -421,7 +434,7 @@ onMounted(() => {
       </section>
 
       <!-- 充值 -->
-      <section class="ylf-rise space-y-4" style="--i: 6">
+      <section v-if="!historyOnly" class="ylf-rise space-y-4" style="--i: 6">
         <div class="flex items-center justify-between gap-2">
           <h2 class="text-lg font-semibold">
             云币充值
@@ -606,7 +619,7 @@ onMounted(() => {
       </section>
 
       <!-- 订单历史 -->
-      <section class="ylf-rise space-y-4" style="--i: 8">
+      <section v-if="!historyOnly" class="ylf-rise space-y-4" style="--i: 8">
         <h2 class="text-lg font-semibold">
           订单历史
         </h2>
@@ -666,11 +679,11 @@ onMounted(() => {
       </section>
     </template>
 
-    <LazyWalletAiPointsPanel v-else class="ylf-rise" style="--i: 2" @exchanged="loadTransactions(true)" />
+    <LazyWalletAiPointsPanel v-else :history-only="historyOnly" class="ylf-rise" style="--i: 2" @exchanged="loadTransactions(true)" />
 
     <!-- 充值弹窗 -->
     <LazyCoinRechargeModal
-      v-if="activeAsset === 'coin' && showModal"
+      v-if="!historyOnly && activeAsset === 'coin' && showModal"
       v-model:open="showModal"
       :coin="recharge.selectedCoin.value"
       :price="recharge.selectedPrice.value"
