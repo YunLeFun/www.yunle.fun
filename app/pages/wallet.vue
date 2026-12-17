@@ -7,16 +7,15 @@ import { COIN_TX_TYPE_NAMES } from '~/composables/useCoin'
 import { formatPrice } from '~/composables/usePaymentFlow'
 import { COIN_CUSTOM_MAX, COIN_CUSTOM_MIN, COIN_PACKS, COIN_RATE_FEN } from '~/types/payment'
 
-useSeoMeta({
-  title: '我的钱包',
-  description: '云币与 AI 点数余额、充值和消费记录',
-})
-
 const { user } = useTcbAuth()
 const authReady = useState<boolean>('auth_ready', () => false)
 const isAuthPending = computed(() => !user.value && !authReady.value)
 const route = useRoute()
 const historyOnly = computed(() => route.query.view === 'history')
+useSeoMeta({
+  title: () => historyOnly.value ? '账户明细' : '我的钱包',
+  description: '查看云币与 AI 点数的账户记录',
+})
 const coin = useCoin()
 const recharge = useCoinRecharge()
 const {
@@ -235,7 +234,12 @@ onMounted(() => {
 <template>
   <AppContainer class="py-8 sm:py-10 space-y-8">
     <SubpageHero
-      v-if="historyOnly"
+      v-if="isAuthPending"
+      title="账户明细"
+      description="查看云币与 AI 点数的账户记录"
+    />
+    <SubpageHero
+      v-else-if="historyOnly"
       title="账户明细"
       description="查看当前网页登录账号的 AI 点数与云币记录"
     />
