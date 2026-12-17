@@ -8,29 +8,11 @@ export interface AiPointAccount {
   updatedAt: number | null
 }
 
-export interface AiPointTransaction {
-  id: string
-  type: string
-  appId: string
-  scope: string
-  taskId: string | null
-  availableDelta: number
-  reservedDelta: number
-  chargedMicroPoints: number
-  availableAfter: number
-  reservedAfter: number
-  createdAt: number
-}
+export type { AiPointTransaction, AiPointTransactionPage } from '@yunlefun/auth/ledger'
 
 export interface AiPointAccountResponse {
   schemaVersion: 2
   account: AiPointAccount
-}
-
-export interface AiPointTransactionPage {
-  schemaVersion: 2
-  items: AiPointTransaction[]
-  nextCursor: string | null
 }
 
 export interface AiPointExchangePolicy {

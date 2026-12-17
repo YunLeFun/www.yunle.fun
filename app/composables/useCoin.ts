@@ -1,4 +1,5 @@
 import type { AccountSnapshot, CoinTransaction } from '~/types/payment'
+import { listCoinTransactions } from '@yunlefun/auth/ledger'
 import { isTestAccountFeatureRestriction } from '~/utils/account-feature-restriction'
 
 // 展示工具已收敛到 @yunlefun/types，re-export 保持原引用路径（wallet.vue 等）不变
@@ -172,10 +173,13 @@ export function useCoin() {
   }> {
     if (import.meta.server)
       return { items: [], nextSkip: null }
-    return callRest<{ items: CoinTransaction[], nextSkip: number | null }>(
-      '/v1/billing/transactions',
-      { method: 'GET', query: { skip: params.skip ?? 0, limit: params.limit ?? 20 }, requiresAuth: true },
-    )
+    const expectedUid = user.value?.id
+    if (!expectedUid)
+      return { items: [], nextSkip: null }
+    const page = await listCoinTransactions(callRest, { ...params, expectedUid })
+    if (user.value?.id !== expectedUid)
+      throw new Error('账号已切换，请重新加载流水')
+    return page
   }
 
   /** 订单历史分页（会员 / 云币充值订单，按时间倒序） */

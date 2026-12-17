@@ -3,8 +3,8 @@ import type {
   AiPointAccountResponse,
   AiPointExchangeResult,
   AiPointTransaction,
-  AiPointTransactionPage,
 } from '~/types/ai-points'
+import { listAiPointTransactions } from '@yunlefun/auth/ledger'
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : '获取 AI 点数失败'
@@ -47,7 +47,7 @@ export function useAiPoints() {
     try {
       const [accountResponse, transactionPage] = await Promise.all([
         callRest<AiPointAccountResponse>('/v1/billing/ai-points/account', { method: 'GET', requiresAuth: true }),
-        callRest<AiPointTransactionPage>('/v1/billing/ai-points/transactions', { method: 'GET', query: { limit: 20 }, requiresAuth: true }),
+        listAiPointTransactions(callRest),
       ])
       if (epoch !== requestEpoch || user.value?.id !== requestedUserId)
         return
@@ -74,10 +74,7 @@ export function useAiPoints() {
     loadingMore.value = true
     error.value = null
     try {
-      const page = await callRest<AiPointTransactionPage>(
-        '/v1/billing/ai-points/transactions',
-        { method: 'GET', query: { cursor, limit: 20 }, requiresAuth: true },
-      )
+      const page = await listAiPointTransactions(callRest, { cursor })
       if (epoch !== requestEpoch || user.value?.id !== requestedUserId)
         return
       transactions.value = [...transactions.value, ...page.items]

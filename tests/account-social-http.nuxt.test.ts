@@ -3,6 +3,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, shallowRef } from 'vue'
 import { clearNuxtState, useRuntimeConfig, useState } from '#imports'
+import { useAiPoints } from '../app/composables/useAiPoints'
 import { useAvatarUpload } from '../app/composables/useAvatarUpload'
 import { useCloudAchievements } from '../app/composables/useCloudAchievements'
 import { useCoin } from '../app/composables/useCoin'
@@ -307,6 +308,44 @@ describe('account social & inbox HTTP transport path', () => {
 
     h.rawFetch.mockResolvedValueOnce({ ok: true, status: 200, _data: { fileID: 'https://other.example/avatars/test.png' } })
     await expect(avatarFlow.uploadAvatar(file)).rejects.toThrow('头像上传失败')
+    harness.unmount()
+  })
+
+  it('uses the session transport for both ledgers and refuses another owner', async () => {
+    const harness = await mountSuspended(Harness)
+    h.getSession.mockResolvedValue({
+      data: { session: { access_token: 'user-jwt', user: { is_anonymous: false } } },
+    })
+    const tx = { _id: 'c', userId: 'user-1', type: 'gift', amount: 1, balanceAfter: 1, createdAt: 1 }
+    h.rawFetch.mockResolvedValueOnce({ ok: true, status: 200, _data: { items: [tx], nextSkip: 3 } })
+    await expect(coinFlow.listTransactions({ skip: 2, limit: 1 })).resolves.toMatchObject({ nextSkip: 3 })
+    expect(h.rawFetch).toHaveBeenLastCalledWith('https://api.yunle.fun/v1/billing/transactions', expect.objectContaining({
+      method: 'GET',
+      headers: { authorization: 'Bearer user-jwt' },
+      query: { skip: 2, limit: 1 },
+    }))
+    h.rawFetch.mockResolvedValueOnce({ ok: true, status: 200, _data: { items: [{ ...tx, userId: 'other' }], nextSkip: null } })
+    await expect(coinFlow.listTransactions()).rejects.toThrow()
+    let points!: ReturnType<typeof useAiPoints>
+    const panel = await mountSuspended(defineComponent({
+      setup() {
+        points = useAiPoints()
+        return () => null
+      },
+    }))
+    h.rawFetch.mockImplementation(async (url: string) => ({
+      ok: true,
+      status: 200,
+      _data: url.endsWith('/transactions') ? { schemaVersion: 2, items: [], nextCursor: null } : { account: { availableMicroPoints: 100 } },
+    }))
+    await points.refresh()
+    expect(points.error.value).toBeNull()
+    expect(h.rawFetch).toHaveBeenCalledWith('https://api.yunle.fun/v1/billing/ai-points/transactions', expect.objectContaining({
+      method: 'GET',
+      headers: { authorization: 'Bearer user-jwt' },
+      query: { limit: 20 },
+    }))
+    panel.unmount()
     harness.unmount()
   })
 
