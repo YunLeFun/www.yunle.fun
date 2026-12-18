@@ -120,7 +120,7 @@ const columns = [{
       <AppContainer class="flex flex-col gap-4 py-6 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex flex-col gap-1 text-sm text-muted-foreground">
           <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" class="w-fit hover:underline">苏ICP备2023020936号</a>
-          <p>© {{ new Date().getFullYear() }} 云乐坊信息技术工作室</p>
+          <p>© {{ new Date().getFullYear() }} 连云港云乐坊科技有限公司</p>
         </div>
 
         <YlfSocialIcons />
