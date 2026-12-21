@@ -356,6 +356,14 @@ describe('account social & inbox HTTP transport path', () => {
     })
     expect(points.account.value?.availableMicroPoints).toBe(100)
     await vi.waitFor(() => expect(points.loading.value).toBe(false))
+    h.rawFetch.mockImplementation(async (url: string) => {
+      if (url.endsWith('/transactions'))
+        throw new Error('offline')
+      return { ok: true, status: 200, _data: { account: { availableMicroPoints: 200 } } }
+    })
+    await points.refresh()
+    expect(points.account.value?.availableMicroPoints).toBe(200)
+    expect(points.error.value).toContain('AI 点数明细暂时无法加载')
     panel.unmount()
     harness.unmount()
   })

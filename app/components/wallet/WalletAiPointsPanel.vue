@@ -5,6 +5,8 @@ import { formatAiPointBalance, formatAiPoints } from '~/utils/ai-points'
 defineProps<{ historyOnly?: boolean }>()
 const emit = defineEmits<{ exchanged: [] }>()
 const points = useAiPoints()
+const exchangeAvailable = ref(false)
+const restricted = ref(false)
 
 function handleExchanged(result: AiPointExchangeResult) {
   points.applyExchange(result)
@@ -40,22 +42,17 @@ onMounted(() => points.refresh())
 
     <template v-else-if="points.account.value">
       <div v-if="!historyOnly" class="grid items-stretch gap-5 lg:grid-cols-5">
-        <section class="balance-panel ylf-rise flex min-w-0 flex-col lg:col-span-2" aria-labelledby="ai-points-heading">
-          <div class="flex items-center gap-3">
-            <span class="balance-icon flex size-10 items-center justify-center"><Icon name="i-lucide-sparkles" class="balance-sparkle size-5" /></span>
-            <h2 id="ai-points-heading" class="text-sm font-medium">
-              可用 AI 点数
-            </h2>
-            <AppButton href="#ai-point-exchange" variant="soft" size="sm" class="ml-auto lg:hidden">
+        <WalletBalanceCard
+          asset="points" label="可用 AI 点数" class="lg:col-span-2"
+          :value="points.account.value.availableMicroPoints" :format="formatAiPointBalance"
+        >
+          <template #action>
+            <AppButton v-if="exchangeAvailable" href="#ai-point-exchange" variant="soft" size="sm" class="ml-auto lg:hidden">
               兑换点数
             </AppButton>
-          </div>
-          <p class="my-5 flex flex-wrap items-baseline gap-2">
-            <AppCountUp :value="points.account.value.availableMicroPoints" :format="formatAiPointBalance" class="balance-number font-semibold tracking-tight" />
-            <span class="text-sm text-muted">点</span>
-          </p>
+          </template>
           <p class="max-w-sm text-sm leading-relaxed text-muted">
-            {{ points.account.value.initialized ? '让灵感成为作品。AI 任务按实际用量结算，未使用的预留点数会自动退回。' : '尚未获得 AI 点数？用云币兑换，开始你的第一次 AI 创作。' }}
+            {{ points.account.value.initialized || restricted ? '让灵感成为作品。AI 任务按实际用量结算，未使用的预留点数会自动退回。' : '尚未获得 AI 点数？用云币兑换，开始你的第一次 AI 创作。' }}
           </p>
 
           <div class="reserved-row mt-6 flex items-start gap-3 py-4">
@@ -85,9 +82,9 @@ onMounted(() => points.refresh())
               </dd>
             </div>
           </dl>
-        </section>
+        </WalletBalanceCard>
 
-        <WalletAiPointExchange id="ai-point-exchange" class="ylf-rise min-w-0 scroll-mt-24 lg:col-span-3" style="--i: 1" :available-micro-points="points.account.value.availableMicroPoints" @exchanged="handleExchanged" />
+        <WalletAiPointExchange id="ai-point-exchange" class="ylf-rise min-w-0 scroll-mt-24 lg:col-span-3" style="--i: 1" :available-micro-points="points.account.value.availableMicroPoints" @availability="(available, limited) => { exchangeAvailable = available; restricted = limited }" @exchanged="handleExchanged" />
       </div>
 
       <WalletAiPointTransactions
@@ -110,62 +107,12 @@ onMounted(() => points.refresh())
   font-family: var(--ylf-font-body);
   color: var(--ylf-c-text);
 }
-.balance-panel {
-  padding: var(--ylf-space-6);
-  border: 1px solid var(--ylf-c-border);
-  border-radius: var(--ylf-radius-lg);
-  background: var(--ylf-c-surface);
-}
-.balance-icon {
-  border-radius: var(--ylf-radius);
-  color: var(--ylf-accent-cyan-text);
-  background: var(--ylf-accent-cyan-soft);
-}
-.balance-number {
-  color: var(--ylf-c-brand);
-  font-size: var(--ylf-text-display);
-  line-height: 1.1;
-  overflow-wrap: anywhere;
-}
 .reserved-row {
   border-top: 1px solid var(--ylf-c-border);
   border-bottom: 1px solid var(--ylf-c-border);
 }
-.balance-number {
-  display: inline-block;
-}
 .ai-wallet-alert-cloud {
   color: var(--ui-error);
   background: color-mix(in srgb, var(--ui-error) 10%, var(--ylf-surface));
-}
-/* 星光图标：隔几秒闪一下，像灵感一闪 */
-.balance-sparkle {
-  animation: ai-wallet-twinkle 4.8s var(--ylf-ease-standard) 1s infinite;
-}
-@keyframes ai-wallet-twinkle {
-  0%,
-  78%,
-  100% {
-    scale: 1;
-    rotate: 0deg;
-  }
-  86% {
-    scale: 1.2;
-    rotate: 14deg;
-  }
-  93% {
-    scale: 0.95;
-    rotate: -4deg;
-  }
-}
-@media (max-width: 639px) {
-  .balance-panel {
-    padding: var(--ylf-space-4);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .balance-sparkle {
-    animation: none;
-  }
 }
 </style>

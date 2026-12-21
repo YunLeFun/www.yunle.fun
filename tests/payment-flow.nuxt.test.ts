@@ -72,6 +72,22 @@ describe('payment flow', () => {
     sessionStorage.clear()
   })
 
+  it.each(['reset', 'prepareConfirm'] as const)('ignores the result of an order queried before %s', async (action) => {
+    let finish!: () => void
+    h.app.callFunction.mockReturnValueOnce(new Promise((resolve) => {
+      finish = () => resolve({ result: { status: 'paid' } })
+    }))
+    const wrapper = await mountSuspended(Harness)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(h.app.callFunction).toHaveBeenCalledTimes(1)
+    wrapper.vm[action]()
+    finish()
+    await flushPromises()
+    expect(h.onPaid).not.toHaveBeenCalled()
+    expect(wrapper.vm.phase).toBe('confirm')
+    wrapper.unmount()
+  })
+
   it('does not report success until the refreshed entitlement is visible', async () => {
     let finishRefresh!: () => void
     h.onPaid.mockReturnValue(new Promise<void>((resolve) => {

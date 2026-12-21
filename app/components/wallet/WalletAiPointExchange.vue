@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import type { AiPointExchangeResult } from '~/types/ai-points'
+import { liquidCard } from '~/components/ui/surface'
 import { formatAiPointBalance, formatAiPoints } from '~/utils/ai-points'
 
 const props = defineProps<{ availableMicroPoints: number }>()
-const emit = defineEmits<{ exchanged: [result: AiPointExchangeResult] }>()
+const emit = defineEmits<{
+  exchanged: [result: AiPointExchangeResult]
+  availability: [available: boolean, restricted: boolean]
+}>()
 const coin = useCoin()
 const exchange = useAiPointExchange(coin)
 const amount = shallowRef<string | number>(10)
@@ -41,6 +45,11 @@ const disabledInput = exchange.submitting
 const phase = computed(() => exchange.submitting.value ? 'sending' : pending.value ? 'pending' : 'review')
 const dialogTitle = computed(() => phase.value === 'sending' ? '正在兑换' : phase.value === 'pending' ? '确认兑换结果' : '确认兑换 AI 点数')
 
+watchEffect(() => {
+  const limited = exchange.restricted.value
+  emit('availability', !limited && Boolean(policy.value?.enabled || pending.value), limited)
+})
+
 function review() {
   if (exchange.restricted.value)
     return
@@ -76,7 +85,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="exchange-panel" aria-labelledby="exchange-heading" :aria-busy="exchange.submitting.value">
+  <section :class="liquidCard" class="exchange-panel" aria-labelledby="exchange-heading" :aria-busy="exchange.submitting.value">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 id="exchange-heading" class="text-lg font-semibold">
@@ -203,7 +212,7 @@ onMounted(() => {
           {{ valid ? `兑换后可用 ${formatAiPointBalance(props.availableMicroPoints + previewPoints)} 点` : `当前可用 ${formatAiPointBalance(props.availableMicroPoints)} 点` }}
         </p>
         <div class="flex flex-wrap items-center gap-2">
-          <AppButton v-if="coin.account.value && coinAmount > coin.balance.value" to="/wallet" variant="outline" color="neutral" size="sm">
+          <AppButton v-if="coin.account.value && coinAmount > coin.balance.value" to="/wallet#coin-recharge" variant="outline" color="neutral" size="sm">
             充值云币
           </AppButton>
           <AppButton type="submit" :disabled="!valid" :loading="exchange.submitting.value" icon="i-lucide-arrow-right-left">
@@ -269,12 +278,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.exchange-panel {
-  padding: var(--ylf-space-6);
-  border: 1px solid var(--ylf-c-border);
-  border-radius: var(--ylf-radius-lg);
-  background: var(--ylf-c-surface);
-}
 .exchange-direction {
   display: flex;
   align-items: center;
@@ -374,9 +377,6 @@ onMounted(() => {
   }
 }
 @media (max-width: 639px) {
-  .exchange-panel {
-    padding: var(--ylf-space-4);
-  }
   .exchange-amounts {
     gap: var(--ylf-space-2);
   }

@@ -22,6 +22,7 @@ const recharge = useCoinRecharge()
 const {
   transactions,
   txLoading,
+  txError,
   hasMore,
   loadTransactions,
   rewards,
@@ -32,6 +33,7 @@ const {
   loadRewards,
   orders,
   orderLoading,
+  orderLoadFailed,
   orderHasMore,
   loadOrders,
   loadInitialWallet,
@@ -53,6 +55,25 @@ const activeAsset = computed<WalletAsset>({
 })
 
 const showModal = ref(false)
+const coinRows = computed(() => transactions.value.map(tx => ({
+  id: tx._id,
+  name: transactionTitle(tx),
+  appId: tx.appId,
+  createdAt: tx.createdAt,
+  incoming: tx.amount >= 0,
+  amount: `${tx.amount > 0 ? '+' : ''}${tx.amount.toLocaleString()}`,
+  balance: `余额 ${tx.balanceAfter.toLocaleString()}`,
+  exchange: tx.meta?.source === 'ai_point_exchange',
+})))
+
+const historyLink = computed(() => ({
+  path: '/wallet',
+  query: {
+    ...(route.query.from === 'apps' ? { from: 'apps' } : {}),
+    ...(activeAsset.value === 'ai-points' ? { asset: 'ai-points' } : {}),
+    ...(historyOnly.value ? {} : { view: 'history' }),
+  },
+}))
 
 // 充值包列表（来自共享类型，保证与服务端一致）
 const packs = computed(() =>
@@ -66,12 +87,12 @@ const packs = computed(() =>
 )
 
 // 自定义充值额度
-const customCoin = ref<number | null>(null)
-const quickAddOptions = [100, 500, 1000, 5000]
+const customCoin = ref<number | string | null>(null)
+const quickFillOptions = [100, 500, 1000, 5000]
 
 const customError = computed(() => {
-  const v = customCoin.value
-  if (v == null || Number.isNaN(v))
+  const v = Number(customCoin.value)
+  if (customCoin.value == null || customCoin.value === '')
     return ''
   if (!Number.isInteger(v))
     return '请输入整数云币'
@@ -82,10 +103,10 @@ const customError = computed(() => {
   return ''
 })
 const customValid = computed(() =>
-  customCoin.value != null && customCoin.value > 0 && !customError.value,
+  Number(customCoin.value) > 0 && !customError.value,
 )
 const customPrice = computed(() =>
-  customValid.value ? (customCoin.value as number) * COIN_RATE_FEN : 0,
+  customValid.value ? Number(customCoin.value) * COIN_RATE_FEN : 0,
 )
 
 function quickFill(v: number) {
@@ -99,7 +120,7 @@ function handleCustomRecharge() {
     navigateTo('/login?redirect=/wallet')
     return
   }
-  recharge.selectCustom(customCoin.value as number)
+  recharge.selectCustom(Number(customCoin.value))
   showModal.value = true
 }
 
@@ -154,8 +175,9 @@ function handleClose() {
   const wasSuccess = recharge.phase.value === 'success'
   recharge.reset()
   if (wasSuccess) {
-    coin.refresh()
-    loadTransactions(true)
+    void coin.refresh({ force: true })
+    void loadTransactions(true)
+    void loadOrders(true)
   }
 }
 
@@ -224,7 +246,7 @@ onMounted(() => {
     { immediate: true },
   )
   // H5 跳转回来后恢复充值结果
-  if (historyOnly.value)
+  if (historyOnly.value || activeAsset.value !== 'coin')
     return
   const resumed = recharge.resumePending()
   if (resumed)
@@ -235,38 +257,38 @@ onMounted(() => {
 <template>
   <AppContainer class="py-8 sm:py-10 space-y-8">
     <SubpageHero
-      v-if="isAuthPending"
+      v-if="historyOnly"
       title="账户明细"
-      description="查看云币与 AI 点数的账户记录"
-    />
-    <SubpageHero
-      v-else-if="historyOnly"
-      title="账户明细"
-      description="查看当前网页登录账号的 AI 点数与云币记录"
+      description="查看云币与点数记录"
     />
     <SubpageHero
       v-else
       title="我的钱包"
-      :description="!isAuthPending && activeAsset === 'ai-points' ? '管理 AI 点数，用云币为创作补充能量' : '管理你的云币余额、充值与消费记录'"
+      :description="activeAsset === 'ai-points' ? '管理与兑换 AI 点数' : '管理云币与充值'"
     />
 
-    <ToggleGroup
-      v-if="user"
-      v-model="activeAsset"
-      type="single"
-      class="ylf-soft-panel ylf-rise grid w-full max-w-sm grid-cols-2 rounded-xl p-1"
-      style="--i: 1"
-      aria-label="选择钱包资产"
-    >
-      <ToggleGroupItem value="coin" class="w-full rounded-lg" data-testid="wallet-asset-coin">
-        <Icon name="i-lucide-coins" class="size-4" />
-        云币
-      </ToggleGroupItem>
-      <ToggleGroupItem value="ai-points" class="w-full rounded-lg" data-testid="wallet-asset-ai-points">
-        <Icon name="i-lucide-sparkles" class="size-4" />
-        AI 点数
-      </ToggleGroupItem>
-    </ToggleGroup>
+    <div v-if="user" class="flex flex-wrap items-center justify-between gap-2">
+      <ToggleGroup
+        v-model="activeAsset"
+        type="single"
+        class="ylf-soft-panel ylf-rise grid min-w-0 max-w-sm flex-1 grid-cols-2 rounded-xl p-1"
+        style="--i: 1"
+        aria-label="选择钱包资产"
+      >
+        <ToggleGroupItem value="coin" class="w-full rounded-lg px-2" data-testid="wallet-asset-coin">
+          <Icon name="i-lucide-coins" class="size-4" />
+          云币
+        </ToggleGroupItem>
+        <ToggleGroupItem value="ai-points" class="w-full rounded-lg px-2" data-testid="wallet-asset-ai-points">
+          <Icon name="i-lucide-sparkles" class="size-4" />
+          AI 点数
+        </ToggleGroupItem>
+      </ToggleGroup>
+
+      <AppButton :to="historyLink" variant="ghost" color="neutral" size="sm" :icon="historyOnly ? 'i-lucide-wallet' : 'i-lucide-receipt-text'">
+        {{ historyOnly ? '钱包' : '明细' }}
+      </AppButton>
+    </div>
 
     <!-- 认证恢复中的骨架壳（与预渲染静态 HTML 对齐，零闪屏、零布局偏移） -->
     <div v-if="isAuthPending" class="space-y-8" aria-busy="true" aria-label="正在加载钱包" data-testid="wallet-auth-skeleton">
@@ -298,27 +320,29 @@ onMounted(() => {
     <template v-else-if="activeAsset === 'coin'">
       <!-- 余额 + 会员状态 -->
       <div v-if="!historyOnly" class="grid gap-4 sm:grid-cols-2">
-        <!-- 余额：共享品牌色主卡 -->
-        <div class="ylf-brand-bg ylf-shine ylf-rise relative overflow-hidden rounded-2xl p-6 shadow-lg shadow-primary/20" style="--i: 2">
-          <Icon
-            name="i-lucide-coins"
-            class="wallet-coin-float ylf-bob pointer-events-none absolute -right-4 -bottom-4 size-32 opacity-15"
-          />
-          <p class="text-sm/relaxed">
-            云币余额
-          </p>
-          <div class="mt-2 flex items-end gap-2">
-            <AppCountUp :value="coin.balance.value" class="text-5xl font-extrabold leading-none" />
-            <span class="pb-1">云币</span>
-          </div>
-          <p class="mt-3 text-xs">
+        <WalletBalanceCard asset="coin" label="云币余额" :value="coin.balance.value" :unavailable="!coin.account.value" style="--i: 2">
+          <template #action>
+            <AppButton href="#coin-recharge" variant="soft" size="sm" class="ml-auto">
+              充值云币
+            </AppButton>
+          </template>
+          <p v-if="coin.account.value" class="text-sm text-muted">
             ≈ <AppCountUp :value="coin.balance.value * COIN_RATE_FEN" :format="formatPrice" /> · 100 云币 = 10 元
           </p>
-        </div>
+          <p v-else-if="!txLoading" class="text-sm text-muted" role="alert">
+            余额暂不可用
+            <AppButton size="sm" variant="ghost" @click="coin.refresh({ force: true })">
+              刷新余额
+            </AppButton>
+          </p>
+          <p v-else class="text-sm text-muted">
+            正在更新余额…
+          </p>
+        </WalletBalanceCard>
 
         <!-- 会员状态：已开通是一小片晴空 + 剩余天数，未开通是被云遮住的邀请 -->
         <div
-          class="wallet-member ylf-rise relative flex flex-col justify-between overflow-hidden rounded-2xl p-6"
+          class="wallet-member ylf-rise relative flex min-w-0 flex-col justify-between overflow-hidden rounded-3xl p-4 sm:p-6"
           style="--i: 3"
           :class="coin.isMember.value ? 'wallet-member--active' : 'ylf-surface'"
         >
@@ -339,7 +363,7 @@ onMounted(() => {
                 <Icon name="i-lucide-cloud" class="size-5" />
               </span>
               <span class="text-lg font-semibold">
-                {{ coin.isMember.value ? '会员有效' : '未开通' }}
+                {{ !coin.account.value ? '—' : coin.isMember.value ? '会员有效' : '未开通' }}
               </span>
               <AppBadge
                 v-if="coin.isMember.value"
@@ -362,7 +386,7 @@ onMounted(() => {
             <p v-if="memberExpiringSoon" class="text-xs text-warning">
               会员即将到期，续费以免权益中断
             </p>
-            <p v-else-if="!coin.isMember.value" class="text-xs/relaxed text-muted">
+            <p v-else-if="coin.account.value && !coin.isMember.value" class="text-xs/relaxed text-muted">
               跨应用通用、数据同步，部分功能免扣云币
             </p>
           </div>
@@ -374,7 +398,7 @@ onMounted(() => {
               :color="coin.isMember.value && !memberExpiringSoon ? 'neutral' : 'primary'"
               :trailing-icon="coin.isMember.value && !memberExpiringSoon ? undefined : 'i-lucide-arrow-right'"
             >
-              {{ coin.isMember.value ? '续费会员' : '开通会员' }}
+              {{ !coin.account.value ? '查看会员' : coin.isMember.value ? '续费会员' : '开通会员' }}
             </AppButton>
           </div>
         </div>
@@ -440,12 +464,12 @@ onMounted(() => {
       </section>
 
       <!-- 充值 -->
-      <section v-if="!historyOnly" class="ylf-rise space-y-4" style="--i: 6">
+      <section v-if="!historyOnly" id="coin-recharge" :class="liquidCard" class="ylf-rise scroll-mt-24 space-y-5" style="--i: 6">
         <div class="flex items-center justify-between gap-2">
           <h2 class="text-lg font-semibold">
             云币充值
           </h2>
-          <YlfEyebrow label="💰 100 云币 = 10 元" />
+          <span class="text-xs text-muted">100 云币 = 10 元</span>
         </div>
 
         <!-- 预设充值包 -->
@@ -461,16 +485,16 @@ onMounted(() => {
           >
             <AppBadge
               v-if="pack.popular"
-              label="🔥 推荐"
+              label="推荐"
               color="primary"
               variant="solid"
               size="xs"
               class="wallet-pack__badge absolute -top-2 left-1/2 -translate-x-1/2"
             />
             <div class="space-y-1 py-2">
-              <Icon name="i-lucide-coins" class="wallet-pack__coin mx-auto size-7 text-primary" />
+              <Icon name="i-lucide-coins" class="wallet-pack__coin mx-auto size-7 text-[var(--ylf-accent-sun-text)]" />
               <div class="text-2xl font-extrabold tabular-nums">
-                {{ pack.coin }}
+                {{ pack.coin.toLocaleString() }}
               </div>
               <div class="text-xs text-muted">
                 云币
@@ -498,6 +522,10 @@ onMounted(() => {
                 v-model.number="customCoin"
                 name="customCoin"
                 type="number"
+                inputmode="numeric"
+                step="1"
+                :aria-invalid="Boolean(customError)"
+                aria-describedby="custom-coin-hint"
                 :min="COIN_CUSTOM_MIN"
                 :max="COIN_CUSTOM_MAX"
                 placeholder="输入云币数量"
@@ -513,21 +541,21 @@ onMounted(() => {
 
               <div class="flex flex-wrap gap-2">
                 <AppButton
-                  v-for="opt in quickAddOptions"
+                  v-for="opt in quickFillOptions"
                   :key="opt"
                   size="xs"
-                  variant="soft"
-                  color="neutral"
+                  :variant="customCoin === opt ? 'soft' : 'outline'"
+                  :aria-pressed="customCoin === opt"
                   @click="quickFill(opt)"
                 >
-                  +{{ opt }}
+                  {{ opt.toLocaleString() }} 云币
                 </AppButton>
               </div>
 
-              <p v-if="customError" class="text-xs text-error">
+              <p v-if="customError" id="custom-coin-hint" class="text-xs text-error" role="alert">
                 {{ customError }}
               </p>
-              <p v-else class="text-xs text-muted">
+              <p v-else id="custom-coin-hint" class="text-xs text-muted">
                 可充值 {{ COIN_CUSTOM_MIN }} ~ {{ COIN_CUSTOM_MAX.toLocaleString() }} 云币
               </p>
             </div>
@@ -556,90 +584,43 @@ onMounted(() => {
         </p>
       </section>
 
-      <!-- 流水 -->
-      <section class="ylf-rise space-y-4" style="--i: 7">
-        <h2 class="text-lg font-semibold">
-          云币明细
-        </h2>
-
-        <div v-if="transactions.length === 0 && !txLoading" class="ylf-empty-state rounded-2xl py-12 text-center text-muted">
-          <span class="ylf-empty-cloud ylf-bob" aria-hidden="true">
-            <Icon name="i-lucide-receipt-text" class="size-6" />
-          </span>
-          <p>暂无记录</p>
-        </div>
-
-        <WalletRowsSkeleton v-else-if="transactions.length === 0" label="正在加载云币明细" />
-
-        <div v-else class="ylf-surface divide-y divide-default overflow-hidden rounded-2xl">
-          <div
-            v-for="(tx, i) in transactions"
-            :key="tx._id"
-            class="ylf-rise flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-elevated/60"
-            :style="{ '--i': rowStagger(i) }"
-          >
-            <div class="flex min-w-0 items-center gap-3">
-              <span
-                class="flex size-9 shrink-0 items-center justify-center rounded-xl"
-                :class="tx.amount >= 0 ? 'bg-success/12 text-success' : 'bg-elevated text-dimmed'"
-              >
-                <Icon :name="tx.amount >= 0 ? 'i-lucide-arrow-down-left' : 'i-lucide-arrow-up-right'" class="size-4" />
-              </span>
-              <div class="min-w-0 space-y-0.5">
-                <div class="flex items-center gap-2">
-                  <span class="font-medium">{{ transactionTitle(tx) }}</span>
-                  <AppBadge v-if="tx.appId" color="neutral" variant="subtle" size="sm">
-                    {{ tx.appId }}
-                  </AppBadge>
-                </div>
-                <div class="text-xs text-muted">
-                  {{ formatDate(tx.createdAt) }}
-                </div>
-              </div>
-            </div>
-            <div class="text-right">
-              <div
-                class="font-semibold tabular-nums"
-                :class="tx.amount >= 0 ? 'text-success' : 'text-highlighted'"
-              >
-                {{ tx.amount >= 0 ? '+' : '' }}{{ tx.amount }}
-              </div>
-              <div class="text-xs text-muted">
-                余额 {{ tx.balanceAfter }}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div v-if="hasMore" class="text-center">
-          <AppButton
-            variant="outline"
-            color="neutral"
-            size="sm"
-            :loading="txLoading"
-            @click="loadTransactions()"
-          >
-            加载更多
-          </AppButton>
-        </div>
-      </section>
+      <WalletLedger
+        class="ylf-rise" style="--i: 7"
+        title="云币明细"
+        description="查看充值、奖励、兑换与消费记录。"
+        empty="暂无云币记录"
+        hint="获得或使用云币后，记录会显示在这里。"
+        :rows="coinRows"
+        :error="txError"
+        :loading="txLoading"
+        :has-more="hasMore"
+        @refresh="loadTransactions(true)"
+        @load-more="loadTransactions()"
+      />
 
       <!-- 订单历史 -->
       <section v-if="!historyOnly" class="ylf-rise space-y-4" style="--i: 8">
-        <h2 class="text-lg font-semibold">
-          订单历史
-        </h2>
-
-        <div v-if="orders.length === 0 && !orderLoading" class="ylf-empty-state rounded-2xl py-12 text-center text-muted">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-lg font-semibold">
+            订单历史
+          </h2>
+          <AppButton variant="ghost" color="neutral" size="sm" icon="i-lucide-refresh-cw" :loading="orderLoading" @click="loadOrders(true)">
+            刷新
+          </AppButton>
+        </div>
+        <p v-if="orderLoadFailed" class="rounded-xl border border-error/30 bg-error/8 px-4 py-3 text-sm text-error" role="alert">
+          订单暂时无法加载，请刷新重试。
+        </p>
+        <div v-if="orders.length === 0 && !orderLoading && !orderLoadFailed" class="ylf-empty-state rounded-2xl py-12 text-center text-muted">
           <span class="ylf-empty-cloud ylf-bob" aria-hidden="true">
             <Icon name="i-lucide-scroll-text" class="size-6" />
           </span>
           <p>暂无订单</p>
         </div>
 
-        <WalletRowsSkeleton v-else-if="orders.length === 0" :rows="2" label="正在加载订单历史" />
+        <WalletRowsSkeleton v-else-if="orders.length === 0 && orderLoading" :rows="2" label="正在加载订单历史" />
 
-        <div v-else class="ylf-surface divide-y divide-default overflow-hidden rounded-2xl">
+        <div v-else-if="orders.length" class="ylf-surface divide-y divide-default overflow-hidden rounded-2xl">
           <div
             v-for="(order, i) in orders"
             :key="order.id"
@@ -654,8 +635,8 @@ onMounted(() => {
                 <Icon :name="order.orderType === 'membership' ? 'i-lucide-crown' : 'i-lucide-coins'" class="size-4" />
               </span>
               <div class="min-w-0 space-y-0.5">
-                <div class="flex items-center gap-2">
-                  <span class="truncate font-medium">{{ orderTitle(order) }}</span>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-medium [overflow-wrap:anywhere]">{{ orderTitle(order) }}</span>
                   <AppBadge :color="orderStatusMeta(order.status).color" variant="subtle" size="sm" class="shrink-0">
                     {{ orderStatusMeta(order.status).label }}
                   </AppBadge>
@@ -671,7 +652,7 @@ onMounted(() => {
           </div>
         </div>
 
-        <div v-if="orderHasMore" class="text-center">
+        <div v-if="orderHasMore && orders.length" class="text-center">
           <AppButton
             variant="outline"
             color="neutral"
@@ -810,12 +791,6 @@ onMounted(() => {
   from {
     transform: scaleX(0);
   }
-}
-
-/* 余额卡底纹硬币：慢慢飘，略带倾斜 */
-.wallet-coin-float {
-  --rot: -12deg;
-  animation-duration: 7s;
 }
 
 @media (prefers-reduced-motion: reduce) {

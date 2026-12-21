@@ -71,7 +71,7 @@ describe('aI point exchange form', () => {
     expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
     await wrapper.get('input').setValue('300')
     expect(wrapper.text()).toContain('还差 50 云币')
-    expect(wrapper.get('a[href="/wallet"]').text()).toBe('充值云币')
+    expect(wrapper.get('a[href="/wallet#coin-recharge"]').text()).toBe('充值云币')
     await wrapper.get('form').trigger('submit')
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     await wrapper.findAll('button').find(button => button.text() === '全部可用')!.trigger('click')

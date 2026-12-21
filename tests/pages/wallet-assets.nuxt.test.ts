@@ -207,7 +207,7 @@ describe('wallet asset navigation', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="ai-points-panel"]').text()).toContain('AI 资产面板')
-    expect(wrapper.text()).toContain('管理 AI 点数，用云币为创作补充能量')
+    expect(wrapper.text()).toContain('管理与兑换 AI 点数')
     expect(wrapper.text()).not.toContain('云币充值')
 
     await wrapper.get('[data-testid="wallet-asset-coin"]').trigger('click')
@@ -315,6 +315,23 @@ describe('wallet asset navigation', () => {
     await flushPromises()
 
     expect(h.reconcileOrders).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('distinguishes failed requests from empty records and allows independent retries', async () => {
+    h.listOrders.mockRejectedValueOnce(new Error('offline'))
+    h.listTransactions.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = await mountSuspended(WalletPage, { route: '/wallet' })
+    await flushPromises()
+    expect(wrapper.text()).toContain('云币明细暂时无法加载')
+    expect(wrapper.text()).toContain('订单暂时无法加载')
+    expect(wrapper.text()).not.toContain('暂无订单')
+    expect(wrapper.text()).not.toContain('暂无云币记录')
+    for (const button of wrapper.findAll('button').filter(button => button.text() === '刷新'))
+      await button.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('暂无订单')
+    expect(wrapper.text()).toContain('暂无云币记录')
     wrapper.unmount()
   })
 

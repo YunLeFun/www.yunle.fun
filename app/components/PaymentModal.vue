@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { PaymentPhase } from '~/types/payment'
-import QRCode from 'qrcode'
 import { detectPayType, formatPrice } from '~/composables/usePaymentFlow'
 
 const props = defineProps<{
@@ -25,49 +24,15 @@ const emit = defineEmits<{
 // 当前是否为年付
 const isYearly = computed(() => props.billingCycle === 'year')
 
-const qrCanvas = ref<HTMLCanvasElement | null>(null)
 const payType = computed(() => detectPayType())
 
 const priceFormatted = computed(() => formatPrice(props.price))
 const cycleLabel = computed(() => props.billingCycle === 'year' ? '年付' : '月付')
 const { fromApps, returnToApp } = useAppsReturn()
 
-// 生成二维码的通用方法
-async function renderQRCode() {
-  if (!props.codeUrl)
-    return
-  // 等待 DOM 更新，确保 canvas 已挂载
-  await nextTick()
-  if (qrCanvas.value) {
-    await QRCode.toCanvas(qrCanvas.value, props.codeUrl, {
-      width: 240,
-      margin: 2,
-      color: {
-        dark: '#111827',
-        light: '#FFFFFF',
-      },
-    })
-  }
-}
-
-// 当 codeUrl 变化时生成二维码
-watch(() => props.codeUrl, renderQRCode)
-
-// 当 phase 变为 paying 时生成二维码（此时 canvas 才会渲染到 DOM）
-watch(() => props.phase, (newPhase) => {
-  if (newPhase === 'paying' && props.codeUrl) {
-    renderQRCode()
-  }
-})
-
-// 弹窗打开后生成二维码
-watch(() => props.open, (isOpen) => {
-  if (isOpen && props.codeUrl) {
-    renderQRCode()
-  }
-})
-
 function handleClose() {
+  if (props.loading)
+    return
   emit('update:open', false)
   emit('close')
 }
@@ -77,13 +42,15 @@ function handleClose() {
   <AppModal
     :open="open"
     title="支付"
-    @update:open="$emit('update:open', $event)"
+    :close="!loading"
+    :dismissible="!loading"
+    @update:open="!$event && handleClose()"
   >
     <template #content>
-      <div class="p-6 space-y-5">
+      <WalletPaymentStage :phase="phase">
         <!-- 确认阶段 -->
         <template v-if="phase === 'confirm'">
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-3 pr-9">
             <div class="flex items-center justify-center w-10 h-10 rounded-xl bg-primary/10">
               <Icon
                 name="i-lucide-credit-card"
@@ -103,21 +70,23 @@ function handleClose() {
             <div class="flex items-center justify-between">
               <span class="text-muted">计费方式</span>
               <div class="flex items-center gap-2">
-                <span
+                <button
+                  type="button" :disabled="loading"
                   class="font-medium cursor-pointer hover:text-primary transition-colors"
                   :class="{ 'text-primary': !isYearly }"
                   @click="!isYearly || emit('switchCycle', 'month')"
                 >
                   月付
-                </span>
+                </button>
                 <span class="text-muted">/</span>
-                <span
+                <button
+                  type="button" :disabled="loading"
                   class="font-medium cursor-pointer hover:text-primary transition-colors"
                   :class="{ 'text-primary': isYearly }"
                   @click="isYearly || emit('switchCycle', 'year')"
                 >
                   年付
-                </span>
+                </button>
               </div>
             </div>
             <div class="flex items-center justify-between">
@@ -139,11 +108,11 @@ function handleClose() {
             </div>
           </div>
 
-          <div class="flex gap-3 justify-end">
+          <div class="flex flex-wrap gap-3 justify-end">
             <AppButton
               color="neutral"
               variant="outline"
-              @click="handleClose"
+              :disabled="loading" @click="handleClose"
             >
               取消
             </AppButton>
@@ -159,7 +128,7 @@ function handleClose() {
         <!-- 支付中阶段 -->
         <template v-else-if="phase === 'paying'">
           <!-- Native 扫码 -->
-          <template v-if="payType === 'native'">
+          <template v-if="payType === 'native' && codeUrl">
             <div class="text-center space-y-4">
               <h3 class="text-lg font-semibold">
                 微信扫码支付
@@ -167,18 +136,11 @@ function handleClose() {
               <p class="text-sm text-muted">
                 请使用微信扫描下方二维码完成支付
               </p>
-              <div class="flex justify-center">
-                <div class="rounded-xl border border-default p-3 bg-white inline-block">
-                  <canvas
-                    ref="qrCanvas"
-                    class="block"
-                  />
-                </div>
-              </div>
+              <WalletPaymentQr :key="codeUrl" :url="codeUrl" />
               <div class="flex items-center justify-center gap-2 text-sm text-muted">
                 <Icon
                   name="i-lucide-loader-2"
-                  class="w-4 h-4 animate-spin"
+                  class="w-4 h-4 motion-safe:animate-spin"
                 />
                 <span>等待支付结果...</span>
               </div>
@@ -193,10 +155,10 @@ function handleClose() {
             <div class="text-center space-y-4 py-8">
               <Icon
                 name="i-lucide-loader-2"
-                class="w-12 h-12 mx-auto text-primary animate-spin"
+                class="w-12 h-12 mx-auto text-primary motion-safe:animate-spin"
               />
               <h3 class="text-lg font-semibold">
-                正在跳转微信支付...
+                {{ payType === 'native' ? '正在确认支付结果…' : '正在跳转微信支付…' }}
               </h3>
               <p class="text-sm text-muted">
                 请在微信中完成支付操作
@@ -209,7 +171,7 @@ function handleClose() {
               color="neutral"
               variant="ghost"
               size="sm"
-              @click="handleClose"
+              :disabled="loading" @click="handleClose"
             >
               取消支付
             </AppButton>
@@ -219,7 +181,7 @@ function handleClose() {
         <!-- 支付成功 -->
         <template v-else-if="phase === 'success'">
           <div class="text-center space-y-4 py-4">
-            <div class="flex items-center justify-center w-16 h-16 mx-auto rounded-full bg-success/10">
+            <div class="flex items-center justify-center w-16 h-16 mx-auto payment-icon rounded-full bg-success/10 text-success">
               <Icon
                 name="i-lucide-check"
                 class="w-8 h-8 text-success"
@@ -232,11 +194,11 @@ function handleClose() {
               {{ planName }} 套餐（{{ cycleLabel }}）已开通
             </p>
           </div>
-          <div class="flex gap-3 justify-center">
+          <div class="flex flex-wrap gap-3 justify-center">
             <AppButton v-if="fromApps" color="neutral" variant="outline" @click="returnToApp">
               返回云乐坊
             </AppButton>
-            <AppButton @click="handleClose">
+            <AppButton :disabled="loading" @click="handleClose">
               完成
             </AppButton>
           </div>
@@ -258,20 +220,20 @@ function handleClose() {
               {{ errorMessage || '支付过程中出现错误，请稍后重试' }}
             </p>
           </div>
-          <div class="flex gap-3 justify-center">
+          <div class="flex flex-wrap gap-3 justify-center">
             <AppButton
               color="neutral"
               variant="outline"
-              @click="handleClose"
+              :disabled="loading" @click="handleClose"
             >
               关闭
             </AppButton>
-            <AppButton @click="$emit('confirm')">
+            <AppButton :loading="loading" @click="$emit('confirm')">
               重新支付
             </AppButton>
           </div>
         </template>
-      </div>
+      </WalletPaymentStage>
     </template>
   </AppModal>
 </template>

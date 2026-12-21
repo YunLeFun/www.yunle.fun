@@ -48,6 +48,7 @@ export function useWalletData() {
   const prevAuthUid = useState<string | null>('wallet_prev_auth_uid', () => null)
   const transactions = useState<CoinTransaction[]>('wallet_transactions', () => [])
   const nextSkip = useState<number | null>('wallet_tx_next_skip', () => 0)
+  const txError = useState<string>('wallet_tx_error', () => '')
   const txLoading = useState<boolean>('wallet_tx_loading', () => false)
   const rewards = useState<RewardHistoryItem[]>('wallet_rewards', () => [])
   const rewardNextSkip = useState<number | null>('wallet_reward_next_skip', () => 0)
@@ -71,6 +72,7 @@ export function useWalletData() {
 
   function resetStateFor(uid: string | null) {
     ownerUid.value = uid
+    txError.value = ''
     transactions.value = []
     nextSkip.value = 0
     txLoading.value = false
@@ -184,6 +186,7 @@ export function useWalletData() {
     const requestSkip = reset ? 0 : nextSkip.value
     if (requestSkip === null)
       return
+    txError.value = ''
     txLoading.value = true
     try {
       const { items, nextSkip: ns } = await coin.listTransactions({ skip: requestSkip, limit: 20 })
@@ -195,8 +198,13 @@ export function useWalletData() {
         transactions.value = [...transactions.value, ...items]
       nextSkip.value = ns
     }
+    catch {
+      if (isActiveOwner(uid))
+        txError.value = '云币明细暂时无法加载，请刷新重试。'
+    }
     finally {
-      txLoading.value = false
+      if (isActiveOwner(uid))
+        txLoading.value = false
     }
   }
 
@@ -227,7 +235,8 @@ export function useWalletData() {
       }
     }
     finally {
-      rewardLoading.value = false
+      if (isActiveOwner(uid))
+        rewardLoading.value = false
     }
   }
 
@@ -252,13 +261,12 @@ export function useWalletData() {
     }
     catch (err) {
       console.warn('[wallet] listOrders failed:', err)
-      if (isActiveOwner(uid)) {
+      if (isActiveOwner(uid))
         orderLoadFailed.value = true
-        orderNextSkip.value = null
-      }
     }
     finally {
-      orderLoading.value = false
+      if (isActiveOwner(uid))
+        orderLoading.value = false
     }
   }
 
@@ -330,7 +338,7 @@ export function useWalletData() {
     const balanceChanged = currentAccount != null
       && loadedBalance.value !== null
       && currentAccount.coin !== loadedBalance.value
-    const force = Boolean(options?.force) || balanceChanged
+    const force = Boolean(options?.force || txError.value || orderLoadFailed.value) || balanceChanged
     if (!force && loadedForUid.value === uid && Date.now() - loadedAt.value < WALLET_FRESH_TTL_MS) {
       maybeRunReconcile(
         uid,
@@ -400,6 +408,7 @@ export function useWalletData() {
   return {
     transactions,
     txLoading,
+    txError,
     hasMore,
     loadTransactions,
     rewards,
@@ -410,6 +419,7 @@ export function useWalletData() {
     loadRewards,
     orders,
     orderLoading,
+    orderLoadFailed,
     orderHasMore,
     loadOrders,
     hydrateFromCache,

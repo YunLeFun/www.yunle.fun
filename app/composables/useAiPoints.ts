@@ -6,10 +6,6 @@ import type {
 } from '~/types/ai-points'
 import { listAiPointTransactions } from '@yunlefun/auth/ledger'
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : '获取 AI 点数失败'
-}
-
 export function useAiPoints() {
   const callRest = useYunleRest()
   const { user } = useTcbAuth()
@@ -45,19 +41,22 @@ export function useAiPoints() {
     loadingMore.value = false
     error.value = null
     try {
-      const [accountResponse, transactionPage] = await Promise.all([
+      const [accountResponse, transactionPage] = await Promise.allSettled([
         callRest<AiPointAccountResponse>('/v1/billing/ai-points/account', { method: 'GET', requiresAuth: true }),
         listAiPointTransactions(callRest),
       ])
       if (epoch !== requestEpoch || user.value?.id !== requestedUserId)
         return
-      account.value = accountResponse.account
-      transactions.value = transactionPage.items
-      nextCursor.value = transactionPage.nextCursor
-    }
-    catch (caught) {
-      if (epoch === requestEpoch)
-        error.value = errorMessage(caught)
+      if (accountResponse.status === 'fulfilled')
+        account.value = accountResponse.value.account
+      if (transactionPage.status === 'fulfilled') {
+        transactions.value = transactionPage.value.items
+        nextCursor.value = transactionPage.value.nextCursor
+      }
+      if (accountResponse.status === 'rejected')
+        error.value = 'AI 点数余额暂时无法更新，请刷新重试。'
+      else if (transactionPage.status === 'rejected')
+        error.value = 'AI 点数明细暂时无法加载，请刷新重试。'
     }
     finally {
       if (epoch === requestEpoch)
@@ -80,9 +79,9 @@ export function useAiPoints() {
       transactions.value = [...transactions.value, ...page.items]
       nextCursor.value = page.nextCursor
     }
-    catch (caught) {
+    catch {
       if (epoch === requestEpoch)
-        error.value = errorMessage(caught)
+        error.value = 'AI 点数明细暂时无法加载，请刷新重试。'
     }
     finally {
       if (epoch === requestEpoch)

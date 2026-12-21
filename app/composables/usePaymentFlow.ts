@@ -84,6 +84,7 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
   const currentOrder = ref<CreateOrderResult | null>(null)
   const errorMessage = ref('')
 
+  let pollEpoch = 0
   let pollTimer: ReturnType<typeof setInterval> | null = null
 
   function readPending(): PaymentFlowSnapshot | null {
@@ -112,8 +113,9 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
     }
   }
 
-  /** 回到「确认」阶段（仅复位展示状态，不动持久化/轮询） */
+  /** 切换购买选项时保留待支付记录，停止旧订单对弹窗的更新。 */
   function prepareConfirm() {
+    stopPolling()
     createEpoch++
     loading.value = false
     phase.value = 'confirm'
@@ -141,6 +143,7 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
 
     // 关键：下单前确认存在有效登录会话（getSession 会在 access token 临期时经服务端刷新）。
     // 会话失效时直接拦截并提示重新登录，绝不带着匿名身份继续支付。
+    stopPolling()
     const epoch = ++createEpoch
     loading.value = true
     let uid: string | undefined
@@ -276,6 +279,7 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
       return
     }
 
+    const epoch = createEpoch
     WeixinJSBridge.invoke(
       'getBrandWCPayRequest',
       {
@@ -287,6 +291,8 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
         paySign: params.paySign,
       },
       (res: { err_msg: string }) => {
+        if (epoch !== createEpoch)
+          return
         if (res.err_msg === 'get_brand_wcpay_request:ok') {
           startPolling(outTradeNo)
         }
@@ -309,11 +315,12 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
       return
     stopPolling()
 
+    const epoch = pollEpoch
     const pollingIntent = activeIntent
     let attempts = 0
-    let paidRefreshInFlight = false
+    let inFlight = false
     pollTimer = setInterval(async () => {
-      if (paidRefreshInFlight)
+      if (inFlight)
         return
       attempts++
       if (attempts > POLLING_MAX_ATTEMPTS) {
@@ -324,15 +331,19 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
         return
       }
 
+      inFlight = true
       try {
         const result = await callRest<QueryOrderResult>(
           `/v1/payments/wechat/orders/${encodeURIComponent(outTradeNo)}`,
           { method: 'GET', requiresAuth: true },
         )
+        if (epoch !== pollEpoch)
+          return
         if (result.status === 'paid') {
-          paidRefreshInFlight = true
           try {
             await options.onPaid?.()
+            if (epoch !== pollEpoch)
+              return
             stopPolling()
             phase.value = 'success'
             finishCheckoutIntent(pollingIntent)
@@ -340,9 +351,6 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
           }
           catch (err) {
             console.warn('支付已确认，刷新账户状态失败，将继续重试:', err)
-          }
-          finally {
-            paidRefreshInFlight = false
           }
         }
         else if (['failed', 'closed', 'refunded'].includes(result.status)) {
@@ -356,10 +364,14 @@ export function usePaymentFlow(options: UsePaymentFlowOptions) {
       catch (err) {
         console.warn('查询订单状态失败:', err)
       }
+      finally {
+        inFlight = false
+      }
     }, POLLING_INTERVAL_MS)
   }
 
   function stopPolling() {
+    pollEpoch++
     if (pollTimer) {
       clearInterval(pollTimer)
       pollTimer = null
