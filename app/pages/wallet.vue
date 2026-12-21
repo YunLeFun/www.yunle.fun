@@ -3,6 +3,7 @@ import type { CoinPackId, CoinTransaction } from '~/types/payment'
 import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { liquidCard } from '~/components/ui/surface'
 import { COIN_TX_TYPE_NAMES } from '~/composables/useCoin'
 import { formatPrice } from '~/composables/usePaymentFlow'
 import { COIN_CUSTOM_MAX, COIN_CUSTOM_MIN, COIN_PACKS, COIN_RATE_FEN } from '~/types/payment'
@@ -383,21 +384,22 @@ onMounted(() => {
       <SignInCalendar v-if="!historyOnly" class="ylf-rise" style="--i: 4" />
 
       <!-- 运营奖励来源 -->
-      <section v-if="!historyOnly && (rewards.length || rewardLoading || rewardRestricted || rewardError)" class="ylf-rise space-y-4" style="--i: 5">
-        <h2 class="text-lg font-semibold">
+      <section v-if="!historyOnly && (rewards.length || rewardLoading || rewardRestricted || rewardError)" :class="liquidCard" class="ylf-rise space-y-4" style="--i: 5">
+        <h2 class="flex items-center gap-2 text-lg font-semibold">
+          <Icon name="i-lucide-gift" class="size-5 text-primary" />
           奖励记录
         </h2>
         <TestAccountNotice v-if="rewardRestricted" feature="reward-history" />
-        <div v-else-if="rewardError" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-default p-4" role="alert">
-          <p class="text-sm text-error">
+        <div v-else-if="rewardError" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-primary/5 p-4" role="alert">
+          <p class="text-sm text-muted">
             {{ rewardError }}
           </p>
-          <AppButton variant="outline" color="neutral" size="sm" :loading="rewardLoading" @click="loadRewards()">
+          <AppButton class="ylf-liquid-control rounded-full" variant="outline" color="neutral" size="sm" :loading="rewardLoading" @click="loadRewards()">
             重试
           </AppButton>
         </div>
         <WalletRowsSkeleton v-else-if="rewards.length === 0" :rows="2" label="正在加载奖励记录" />
-        <div v-else class="ylf-surface divide-y divide-default overflow-hidden rounded-2xl">
+        <div v-else class="divide-y divide-default overflow-hidden rounded-2xl">
           <div
             v-for="(reward, i) in rewards"
             :key="reward.grantId"
@@ -431,7 +433,7 @@ onMounted(() => {
           </div>
         </div>
         <div v-if="!rewardRestricted && !rewardError && rewardHasMore" class="text-center">
-          <AppButton variant="outline" color="neutral" size="sm" :loading="rewardLoading" @click="loadRewards()">
+          <AppButton class="ylf-liquid-control rounded-full" variant="outline" color="neutral" size="sm" :loading="rewardLoading" @click="loadRewards()">
             加载更多
           </AppButton>
         </div>

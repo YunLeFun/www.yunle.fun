@@ -30,10 +30,10 @@ async function handleSignIn() {
     else
       toast.add({ title: `已领取 +${res.reward} 云币`, icon: 'i-lucide-coins', color: 'success' })
   }
-  catch (err) {
+  catch {
     toast.add({
       title: '签到失败',
-      description: err instanceof Error ? err.message : '请稍后重试',
+      description: '暂时无法确认领取结果，请稍后重试',
       color: 'error',
     })
   }
@@ -51,6 +51,6 @@ async function handleSignIn() {
     :disabled="signedToday"
     @click="handleSignIn"
   >
-    {{ signedToday ? `今日已领 +${reward} 云币` : `领取 +${reward} 云币` }}
+    {{ signedToday ? `今日已领 +${reward} 云币` : status ? `领取 +${reward} 云币` : '签到领取' }}
   </AppButton>
 </template>

@@ -214,15 +214,17 @@ export function useWalletData() {
       if (!isActiveOwner(uid))
         return
       rewardRestricted.value = restricted === true
-      if (reset)
+      if (requestSkip === 0)
         rewards.value = restricted === true ? [] : items
       else if (restricted !== true)
         rewards.value = [...rewards.value, ...items]
       rewardNextSkip.value = restricted === true ? null : ns
     }
     catch {
-      if (isActiveOwner(uid))
+      if (isActiveOwner(uid)) {
+        rewardNextSkip.value = requestSkip
         rewardError.value = '奖励历史暂时无法加载，请稍后重试。'
+      }
     }
     finally {
       rewardLoading.value = false

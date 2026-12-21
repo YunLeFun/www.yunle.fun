@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { liquidCard, liquidTile } from '~/components/ui/surface'
+
 /**
  * 签到热力图日历（GitHub 贡献图风格）。
  *
@@ -9,7 +11,7 @@
 const { user } = useTcbAuth()
 const {
   restricted,
-  signedToday,
+  status,
   currentStreak,
   longestStreak,
   weekProgress,
@@ -17,23 +19,32 @@ const {
   milestoneReward,
   history,
   historyVersion,
+  historyReady,
+  historyLoading,
   fetchStatus,
   fetchHistory,
 } = useSignIn()
 
-onMounted(() => {
-  if (user.value) {
-    fetchStatus()
-    fetchHistory()
+const syncing = ref(false)
+let generation = 0
+async function syncCalendar(force = false) {
+  const request = ++generation
+  if (!user.value)
+    return
+  syncing.value = true
+  try {
+    await Promise.all([fetchStatus(undefined, { force }), fetchHistory(undefined, { force })])
   }
-})
-watch(() => user.value?.id, (id) => {
-  if (id) {
-    fetchStatus()
-    fetchHistory()
+  finally {
+    if (request === generation)
+      syncing.value = false
   }
+}
+
+onMounted(() => syncCalendar())
+watch(() => user.value?.id, () => {
+  syncCalendar()
 })
-// 手动兜底签到或新签到成功后刷新热力图（今日格点亮）
 watch(historyVersion, (v, old) => {
   if (v > old)
     fetchHistory(undefined, { force: true })
@@ -90,11 +101,6 @@ const grid = computed(() => {
   return { weeks, monthRow }
 })
 
-const progressRatio = computed(() => {
-  const len = weekLen.value || 7
-  return Math.min(1, Math.max(0, weekProgress.value / len))
-})
-
 function cellClass(cell: Pick<SignInHeatmapCell, 'future' | 'level' | 'milestone'>) {
   if (cell.future)
     return 'sign-in-heatmap__cell--future'
@@ -118,7 +124,7 @@ function scrollToToday() {
   })
 }
 onMounted(scrollToToday)
-watch(() => history.value?.length ?? 0, scrollToToday)
+watch([historyReady, history], scrollToToday, { flush: 'post' })
 onBeforeUnmount(() => {
   if (typeof cancelAnimationFrame === 'function')
     cancelAnimationFrame(scrollFrame)
@@ -127,40 +133,44 @@ onBeforeUnmount(() => {
 
 <template>
   <TestAccountNotice v-if="restricted" feature="sign-in" />
-  <div v-else class="ylf-surface rounded-2xl p-5 space-y-4">
-    <!-- 头部 -->
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="space-y-1">
-        <p class="font-semibold">
-          每日登录奖励
-        </p>
-        <p class="text-sm text-muted">
-          已连续签到
-          <span class="font-semibold text-primary tabular-nums">{{ currentStreak }}</span>
-          天 · 满 {{ weekLen }} 天得里程碑 +{{ milestoneReward }} 云币
-        </p>
+  <div v-else :class="liquidCard" class="sign-in-panel space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <span :class="liquidTile" class="grid size-11 shrink-0 place-items-center rounded-2xl text-primary">
+          <Icon name="i-lucide-calendar-days" class="size-6" />
+        </span>
+        <div>
+          <h2 class="text-lg font-semibold">
+            每日登录奖励
+          </h2>
+          <p v-if="status" class="text-sm text-muted">
+            连续签到 <strong class="text-primary tabular-nums">{{ currentStreak }}</strong> 天
+            <span v-if="longestStreak"> · 最长 {{ longestStreak }} 天</span>
+          </p>
+        </div>
       </div>
-      <AppBadge v-if="longestStreak > 0" color="neutral" variant="subtle" icon="i-lucide-flame">
-        最长 {{ longestStreak }} 天
-      </AppBadge>
+      <SignInButton class="rounded-full" />
     </div>
 
-    <!-- 本周期进度 -->
-    <div class="space-y-1">
-      <div class="flex items-center justify-between text-xs text-muted">
-        <span>本周期 <span class="tabular-nums">{{ weekProgress }}/{{ weekLen }}</span></span>
-        <span>{{ signedToday ? '今日已签到' : '今日待领取' }}</span>
+    <div v-if="status" class="space-y-2">
+      <div class="flex flex-wrap justify-between gap-2 text-sm text-muted">
+        <span class="tabular-nums">本周期 {{ weekProgress }}/{{ weekLen }}</span>
+        <span>满 {{ weekLen }} 天额外奖励 +{{ milestoneReward }} 云币</span>
       </div>
-      <div class="h-1.5 overflow-hidden rounded-full bg-elevated">
-        <div
-          class="h-full w-full origin-left rounded-full bg-primary transition-transform duration-300"
-          :style="{ transform: `scaleX(${progressRatio})` }"
-        />
+      <div class="flex gap-1.5" aria-hidden="true">
+        <span v-for="day in weekLen" :key="day" class="h-2 flex-1 rounded-full" :class="day <= weekProgress ? 'bg-primary' : 'bg-primary/10'" />
       </div>
+    </div>
+    <div v-if="!status || !historyReady" class="flex items-center justify-between gap-2 text-sm text-muted" role="status">
+      <span>{{ syncing || historyLoading ? '正在同步签到信息…' : !status ? '签到状态暂时无法同步' : '签到日历暂时无法加载' }}</span>
+      <AppButton v-if="!syncing && !historyLoading" variant="outline" color="neutral" size="sm" icon="i-lucide-refresh-cw" @click="syncCalendar(true)">
+        重试
+      </AppButton>
     </div>
 
     <!-- 热力图 -->
     <div
+      v-if="historyReady"
       ref="scroller"
       class="overflow-x-auto pb-1"
       role="img"
@@ -195,30 +205,30 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- 图例 + 手动兜底 -->
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-1.5 text-[10px] text-dimmed">
-        <span>少</span>
-        <span class="sign-in-heatmap__legend-cell sign-in-heatmap__cell--empty" />
-        <span class="sign-in-heatmap__legend-cell sign-in-heatmap__cell--level-1" />
+    <!-- 图例 -->
+    <div v-if="historyReady" class="flex flex-wrap items-center justify-between gap-3 text-xs text-muted">
+      <div class="flex items-center gap-1.5">
+        <span class="sign-in-heatmap__legend-cell sign-in-heatmap__cell--empty" />未签
+        <span class="sign-in-heatmap__legend-cell sign-in-heatmap__cell--level-1" />+1
         <span class="sign-in-heatmap__legend-cell sign-in-heatmap__cell--level-2" />
-        <span>多</span>
+        <span>+2 云币</span>
         <span class="mx-0.5 opacity-50">·</span>
         <span class="sign-in-heatmap__legend-cell sign-in-heatmap__cell--milestone" />
         <span>里程碑</span>
       </div>
-      <SignInButton />
+      <span>近一年累计签到 {{ history.length }} 天</span>
     </div>
-
-    <p class="text-xs text-muted">
-      {{ signedToday ? '今日奖励已到账，明天继续保持连续' : '每天打开云乐坊自动领取，别断签～' }}
-    </p>
   </div>
 </template>
 
 <style scoped>
+.sign-in-panel {
+  background-image:
+    radial-gradient(ellipse at top right, color-mix(in srgb, var(--ui-primary) 12%, transparent), transparent 60%),
+    var(--ylf-liquid-sheen);
+}
+
 .sign-in-heatmap__inner {
-  --sign-in-heatmap-cell: max(10px, calc((100% - 174px) / 53));
   --sign-in-heatmap-gap: 3px;
   --sign-in-heatmap-weekday: 15px;
 
@@ -240,7 +250,7 @@ onBeforeUnmount(() => {
 .sign-in-heatmap__month-grid,
 .sign-in-heatmap__weeks {
   display: grid;
-  grid-template-columns: repeat(53, var(--sign-in-heatmap-cell));
+  grid-template-columns: repeat(53, minmax(0, 1fr));
   column-gap: var(--sign-in-heatmap-gap);
 }
 
@@ -260,8 +270,8 @@ onBeforeUnmount(() => {
 .sign-in-heatmap__weekday-label {
   display: flex;
   align-items: center;
-  height: var(--sign-in-heatmap-cell);
-  font-size: 9px;
+  flex: 1;
+  font-size: 10px;
   line-height: 1;
   color: var(--ui-text-dimmed);
 }
@@ -269,14 +279,15 @@ onBeforeUnmount(() => {
 .sign-in-heatmap__cell,
 .sign-in-heatmap__legend-cell {
   border: 1px solid color-mix(in srgb, var(--ui-border) 72%, transparent);
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--ui-bg-muted) 84%, var(--ylf-surface));
+  border-radius: 28%;
+  background: color-mix(in srgb, var(--ui-primary) 7%, var(--ylf-surface));
   box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 52%, transparent);
 }
 
 .sign-in-heatmap__cell {
-  width: var(--sign-in-heatmap-cell);
-  height: var(--sign-in-heatmap-cell);
+  width: 100%;
+  aspect-ratio: 1;
+  flex: none;
 }
 
 .sign-in-heatmap__legend-cell {

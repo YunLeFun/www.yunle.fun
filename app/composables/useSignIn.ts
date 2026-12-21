@@ -395,6 +395,7 @@ export function useSignIn() {
     weekLen,
     milestoneReward,
     history: readonly(history),
+    historyReady: computed(() => historyLoadedAt.value > 0),
     historyVersion: readonly(historyVersion),
     historyLoading: readonly(historyLoading),
     loading: readonly(loading),

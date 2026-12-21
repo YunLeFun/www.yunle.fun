@@ -61,6 +61,7 @@ mockNuxtImport('useSignIn', () => () => ({
   history: ref([]),
   historyVersion: ref(0),
   historyLoading: ref(false),
+  historyReady: ref(false),
   loading: ref(false),
   submitting: ref(false),
   restricted: ref(false),
@@ -169,6 +170,9 @@ describe('wallet asset navigation', () => {
     const wrapper = await mountSuspended(WalletPage, { route: '/wallet' })
     await flushPromises()
     expect(wrapper.find('[data-testid="test-account-reward-history"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('签到状态暂时无法同步')
+    expect(wrapper.text()).not.toContain('今日待领取')
+    expect(wrapper.find('.sign-in-heatmap__cell').exists()).toBe(false)
     const alert = wrapper.findAll('[role="alert"]').find(item => item.text().includes('奖励历史暂时无法加载'))!
     expect(alert.exists()).toBe(true)
     h.rewardHistory.mockResolvedValue({ items: [], nextSkip: null })

@@ -340,3 +340,21 @@ describe('callYunleRestTransport', () => {
     expect(stalledFetch).toHaveBeenCalledTimes(1)
   })
 })
+
+it.each([
+  ['GET', '/v1/account/me', 'balance'],
+  ['GET', '/v1/account/signin/status', 'status'],
+  ['GET', '/v1/account/signin/history', 'history'],
+  ['GET', '/v1/billing/rewards', 'rewards'],
+  ['POST', '/v1/account/signin', 'claim'],
+] as const)('recovers %s %s when direct access fails', async (method, path, action) => {
+  const httpFetch = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce({ ok: true, status: 200, _data: { recovered: true } })
+  const deps = { origin: 'https://api.yunle.fun', httpFetch }
+  await expect(callYunleRestTransport(path, deps, { method, requiresAuth: true, bearerToken: 'test' })).resolves.toEqual({ recovered: true })
+  expect(httpFetch).toHaveBeenLastCalledWith(`/api/account/rewards/${action}`, expect.objectContaining({
+    method,
+    credentials: 'omit',
+    redirect: 'error',
+    headers: { authorization: 'Bearer test' },
+  }))
+})

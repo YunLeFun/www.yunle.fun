@@ -1,4 +1,5 @@
 import { normalizeHttpBase, withRequestDeadline } from '../../shared/utils/http'
+import { rewardRoutes } from '../../shared/utils/reward-routes'
 
 function isAnonymousSession(session: Record<string, unknown> | null | undefined): boolean {
   const user = session?.user
@@ -123,7 +124,7 @@ export async function callYunleRestTransport<T = unknown>(
   }
 
   const requester: FinanceHttpFetch = deps.httpFetch ?? ($fetch.raw as unknown as FinanceHttpFetch)
-  const response = await withRequestDeadline(DEFAULT_HTTP_TIMEOUT_MS, signal => requester(`${origin}${cleanPath}`, {
+  const request = (url: string, timeout: number) => withRequestDeadline(timeout, signal => requester(url, {
     method,
     headers: {
       ...(method !== 'GET' && options.body !== undefined ? { 'content-type': 'application/json' } : {}),
@@ -137,6 +138,15 @@ export async function callYunleRestTransport<T = unknown>(
     credentials: 'omit',
     signal,
   }))
+  const route = token && options.requiresAuth && !options.body
+    ? rewardRoutes.find(r => r.method === method && r.path === cleanPath)
+    : undefined
+  const response = await request(origin + cleanPath, route ? 6000 : DEFAULT_HTTP_TIMEOUT_MS).catch((error) => {
+    // HTTP errors (including authorization and rate limits) never enter this branch.
+    if (!route)
+      throw error
+    return request(`/api/account/rewards/${route.action}`, 9000)
+  })
   if (!response.ok) {
     const errBody = response._data && typeof response._data === 'object'
       ? response._data as { error?: unknown, code?: unknown }

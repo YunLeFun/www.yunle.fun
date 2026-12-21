@@ -1,6 +1,8 @@
 /** Visual contract shared by local Reka adapters and YunLeFun Design panels. */
 export const panelSurface = 'ylf-liquid-surface ylf-liquid-surface--strong text-popover-foreground'
 
+export const liquidCard = `${panelSurface} min-w-0 rounded-3xl border p-4 sm:p-6`
+
 export const panelOverlay = 'bg-[var(--ylf-c-overlay)] backdrop-filter-[var(--ylf-overlay-blur)]'
 
 /** Match Design's dropdown/select geometry and interaction states without replacing Reka behavior. */
