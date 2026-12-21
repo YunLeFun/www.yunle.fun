@@ -18,7 +18,8 @@ const props = withDefaults(defineProps<{
 const reducedMotion = usePreferredReducedMotion()
 const source = computed(() => props.value)
 const animated = useTransition(source, {
-  duration: computed(() => reducedMotion.value === 'reduce' ? 0 : props.duration),
+  duration: computed(() => props.duration),
+  disabled: computed(() => reducedMotion.value === 'reduce'),
   easing: [0.22, 1, 0.36, 1],
 })
 

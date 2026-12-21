@@ -17,7 +17,10 @@ export function useCoinRecharge() {
 
   const flow = usePaymentFlow({
     pendingKey: PENDING_RECHARGE_KEY,
-    onPaid: () => coin.refresh({ throwOnError: true }),
+    onPaid: () => {
+      notifyWalletChange()
+      return coin.refresh({ throwOnError: true })
+    },
   })
 
   const selectedPack = ref<CoinPackId | null>(null)

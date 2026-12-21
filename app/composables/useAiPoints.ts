@@ -1,15 +1,10 @@
-import type {
-  AiPointAccount,
-  AiPointAccountResponse,
-  AiPointExchangeResult,
-  AiPointTransaction,
-} from '~/types/ai-points'
+import type { AiPointTransaction } from '~/types/ai-points'
 import { listAiPointTransactions } from '@yunlefun/auth/ledger'
 
 export function useAiPoints() {
   const callRest = useYunleRest()
   const { user } = useTcbAuth()
-  const account = shallowRef<AiPointAccount | null>(null)
+  const points = useAiPointAccount()
   const transactions = shallowRef<AiPointTransaction[]>([])
   const nextCursor = shallowRef<string | null>(null)
   const loading = shallowRef(false)
@@ -20,7 +15,6 @@ export function useAiPoints() {
 
   function reset() {
     requestEpoch += 1
-    account.value = null
     transactions.value = []
     nextCursor.value = null
     loading.value = false
@@ -42,13 +36,11 @@ export function useAiPoints() {
     error.value = null
     try {
       const [accountResponse, transactionPage] = await Promise.allSettled([
-        callRest<AiPointAccountResponse>('/v1/billing/ai-points/account', { method: 'GET', requiresAuth: true }),
+        points.refresh(),
         listAiPointTransactions(callRest),
       ])
       if (epoch !== requestEpoch || user.value?.id !== requestedUserId)
         return
-      if (accountResponse.status === 'fulfilled')
-        account.value = accountResponse.value.account
       if (transactionPage.status === 'fulfilled') {
         transactions.value = transactionPage.value.items
         nextCursor.value = transactionPage.value.nextCursor
@@ -98,7 +90,7 @@ export function useAiPoints() {
   })
 
   return {
-    account: readonly(account),
+    account: points.account,
     transactions: readonly(transactions),
     loading: readonly(loading),
     loadingMore: readonly(loadingMore),
@@ -106,10 +98,7 @@ export function useAiPoints() {
     hasMore: readonly(hasMore),
     refresh,
     loadMore,
-    applyExchange(result: AiPointExchangeResult) {
-      // 重试返回的是原交易快照，不能覆盖之后的点数变动。
-      if (!result.deduped)
-        account.value = result.account
+    refreshAfterExchange() {
       // 让旧查询失效，避免兑换前的快照覆盖刚到账的余额。
       requestEpoch += 1
       loading.value = false

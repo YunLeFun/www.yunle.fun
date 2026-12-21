@@ -59,8 +59,10 @@ export function useRewardClaim() {
         '/v1/rewards/campaigns/claim',
         { method: 'POST', body: { token, rateTicket: ticket.rateTicket }, requiresAuth: true },
       )
-      if (current() && result.status === 'succeeded')
+      if (current() && result.status === 'succeeded') {
+        notifyWalletChange()
         await coin.refresh({ force: true })
+      }
       return result
     }
     finally {

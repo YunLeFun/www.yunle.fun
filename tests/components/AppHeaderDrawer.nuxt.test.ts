@@ -1,9 +1,17 @@
 // @vitest-environment nuxt
 import type { User } from '../../app/composables/auth/types'
-import { mockComponent, mountSuspended } from '@nuxt/test-utils/runtime'
+import { mockComponent, mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { ref } from 'vue'
 import AppHeaderDrawer from '../../app/components/AppHeaderDrawer.vue'
+
+const balances = ref({ coin: 128, points: 12500 })
+mockNuxtImport('useWalletBalances', () => () => ({
+  coin: { loading: ref(false) },
+  points: { loading: ref(false) },
+  balances,
+}))
 
 mockComponent('NotificationBell', {
   template: '<button type="button" data-testid="drawer-notif-bell" />',
@@ -75,7 +83,12 @@ describe('appHeaderDrawer', () => {
     expect(wrapper.get('[data-testid="drawer-avatar"]').text()).toBe('云游君')
     expect(wrapper.find('a[href="/profile"]').exists()).toBe(true)
     expect(wrapper.get('a[href="/wallet?asset=ai-points"]').text()).toContain('AI 点数')
-    expect(wrapper.find('a[href="/wallet"]').exists()).toBe(true)
+    expect(wrapper.get('a[href="/wallet"]').attributes('aria-label')).toContain('128 云币')
+    expect(wrapper.get('a[href="/wallet?asset=ai-points"]').attributes('aria-label')).toContain('12.5 点')
+    balances.value = { coin: 127, points: 22500 }
+    await flushPromises()
+    expect(wrapper.get('a[href="/wallet"]').attributes('aria-label')).toContain('127 云币')
+    expect(wrapper.get('a[href="/wallet?asset=ai-points"]').attributes('aria-label')).toContain('22.5 点')
     expect(wrapper.find('a[href="/apps"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/settings"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="drawer-notif-bell"]').exists()).toBe(true)

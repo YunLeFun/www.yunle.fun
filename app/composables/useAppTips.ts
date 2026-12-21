@@ -120,6 +120,7 @@ export function useAppTips() {
         appSupportCache.delete(key)
     }
     leaderboardCache.clear()
+    notifyWalletChange()
     await coin.refresh({ force: true })
     return result
   }

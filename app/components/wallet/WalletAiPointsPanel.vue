@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { AiPointExchangeResult } from '~/types/ai-points'
 import { formatAiPointBalance, formatAiPoints } from '~/utils/ai-points'
 
 defineProps<{ historyOnly?: boolean }>()
@@ -8,8 +7,8 @@ const points = useAiPoints()
 const exchangeAvailable = ref(false)
 const restricted = ref(false)
 
-function handleExchanged(result: AiPointExchangeResult) {
-  points.applyExchange(result)
+function handleExchanged() {
+  points.refreshAfterExchange()
   emit('exchanged')
 }
 

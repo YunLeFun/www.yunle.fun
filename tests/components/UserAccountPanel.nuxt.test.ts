@@ -1,7 +1,16 @@
 // @vitest-environment nuxt
-import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { describe, expect, it } from 'vitest'
+import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { ref } from 'vue'
 import UserAccountPanel from '../../app/components/UserAccountPanel.vue'
+
+const balances = ref<{ coin: number | null, points: number | null }>({ coin: null, points: null })
+const loading = ref(false)
+mockNuxtImport('useWalletBalances', () => () => ({
+  coin: { loading },
+  points: { loading },
+  balances,
+}))
 
 const user = {
   id: 'user-1',
@@ -23,8 +32,12 @@ const globalStubs = {
   UIcon: {
     template: '<span aria-hidden="true" />',
   },
+  AppCountUp: {
+    props: ['value', 'format'],
+    template: '<span>{{ format ? format(value) : value }}</span>',
+  },
   AppSkeleton: {
-    template: '<span data-testid="account-coin-skeleton" />',
+    template: '<span />',
   },
   NuxtLink: {
     props: ['to'],
@@ -33,12 +46,17 @@ const globalStubs = {
 }
 
 describe('userAccountPanel', () => {
+  beforeEach(() => {
+    balances.value = { coin: null, points: null }
+    loading.value = false
+  })
+
   it('organizes identity, high-value shortcuts, utilities, and logout into separate levels', async () => {
+    balances.value = { coin: 128, points: 12500 }
     const wrapper = await mountSuspended(UserAccountPanel, {
       props: {
         user,
         isMember: true,
-        coinBalance: 128,
       },
       global: { stubs: globalStubs },
     })
@@ -48,6 +66,7 @@ describe('userAccountPanel', () => {
     expect(wrapper.get('[data-testid="account-wallet-link"]').attributes('href')).toBe('/wallet')
     expect(wrapper.get('[data-testid="account-wallet-link"]').attributes('aria-label')).toBe('我的云币，128 云币')
     expect(wrapper.get('[data-testid="account-coin-balance"]').text()).toBe('128')
+    expect(wrapper.get('[data-testid="account-points-balance"]').text()).toBe('12.5')
     expect(wrapper.get('[data-testid="account-wallet-link"]').text()).not.toContain('我的云币')
     expect(wrapper.get('[data-testid="account-points-link"]').attributes('href')).toBe('/wallet?asset=ai-points')
     expect(wrapper.get('[data-testid="account-apps-link"]').attributes('href')).toBe('/apps')
@@ -57,10 +76,10 @@ describe('userAccountPanel', () => {
   })
 
   it('shows a restrained regular-user status and a balance skeleton without hiding navigation', async () => {
+    loading.value = true
     const wrapper = await mountSuspended(UserAccountPanel, {
       props: {
         user,
-        coinLoading: true,
       },
       global: { stubs: globalStubs },
     })

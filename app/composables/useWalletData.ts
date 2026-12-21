@@ -303,6 +303,7 @@ export function useWalletData() {
     entry.promise = Promise.resolve(coin.reconcileOrders())
       .then(async ({ paid }) => {
         if (paid > 0 && isActiveOwner(uid)) {
+          notifyWalletChange()
           for (const cb of callbacks)
             cb(paid)
           await waitForLoad

@@ -16,6 +16,7 @@ mockNuxtImport('useYunleAuthClient', () => () => ({
 mockNuxtImport('useTcbAuth', () => () => ({ user: h.state.user }))
 mockNuxtImport('useCoin', () => () => ({
   refresh: h.state.refreshCoin,
+  applyReceipt: h.state.applyCoin,
   balance: ref(20),
   account: ref({ coin: 20 }),
   error: ref(null),
@@ -35,6 +36,7 @@ describe('aI exchange request lifecycle', () => {
     h.state.user = ref({ id: 'user-1' })
     h.state.callFunction = vi.fn()
     h.state.refreshCoin = vi.fn()
+    h.state.applyCoin = vi.fn()
     vi.spyOn($fetch, 'raw').mockImplementation((async (_url: string, init: { body?: Record<string, unknown>, query?: Record<string, unknown> }) => {
       const res = await h.state.callFunction({ name: 'account-api', data: init.body ?? init.query ?? {} })
       return { ok: true, status: 200, _data: res?.result }
@@ -111,6 +113,7 @@ describe('aI exchange request lifecycle', () => {
     await flushPromises()
     expect(h.state.flow.restricted.value).toBe(false)
     expect(h.state.flow.error.value).toBe('')
+    expect(h.state.applyCoin).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
@@ -137,6 +140,7 @@ describe('aI exchange request lifecycle', () => {
     h.state.callFunction.mockResolvedValueOnce({ result })
     h.state.refreshCoin.mockRejectedValueOnce(new Error('offline'))
     expect(await h.state.flow.exchange(10, 10)).toEqual(result)
+    expect(h.state.applyCoin).toHaveBeenCalledWith(90)
     expect(h.state.flow.pending.value).toBeNull()
     expect(h.state.flow.error.value).toBe('')
     wrapper.unmount()

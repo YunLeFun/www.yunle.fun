@@ -126,6 +126,13 @@ export function useCoin() {
     }
   }
 
+  function applyReceipt(balance: number) {
+    if (account.value && accountOwner.value === user.value?.id && Number.isSafeInteger(balance)) {
+      revision.value++
+      account.value = { ...account.value, coin: balance }
+    }
+  }
+
   /**
    * 扣减云币（供各子应用按次消费调用）。
    *
@@ -149,13 +156,13 @@ export function useCoin() {
       { method: 'POST', body: params, requiresAuth: true },
     )
     // 同步本地余额
+    notifyWalletChange()
     if (uid && user.value?.id === uid && account.value) {
       if (result.deduped) {
         await refresh({ force: true })
       }
       else {
-        revision.value++
-        account.value = { ...account.value, coin: result.balance }
+        applyReceipt(result.balance)
       }
     }
     return result
@@ -258,6 +265,7 @@ export function useCoin() {
     loading: readonly(loading),
     error: readonly(error),
     refresh,
+    applyReceipt,
     deduct,
     reconcileOrders,
     listTransactions,

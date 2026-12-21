@@ -9,7 +9,6 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { liquidPill, liquidTile } from '@/components/ui/surface'
-import { walletAssets } from '~/config/wallet-assets'
 
 interface DrawerNavItem {
   label: string
@@ -55,7 +54,6 @@ const navItems = computed<DrawerNavItem[]>(() => [
 ])
 
 const accountQuickLinks = [
-  ...walletAssets,
   { label: '我的应用', to: '/apps', icon: 'i-lucide-layout-grid' },
   { label: '设置', to: '/settings', icon: 'i-lucide-settings' },
 ] as const
@@ -128,6 +126,7 @@ async function handleLogout() {
             <ChevronRightIcon class="ylf-nav-drawer__chevron size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
           </NuxtLink>
 
+          <WalletQuickBalances v-if="open" class="mt-2" @navigate="emit('navigate')" />
           <div class="mt-1 grid grid-cols-2 gap-1">
             <NuxtLink
               v-for="quick in accountQuickLinks"
@@ -136,8 +135,7 @@ async function handleLogout() {
               class="flex min-h-12 min-w-0 items-center gap-1.5 rounded-[10px] px-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground"
               @click="emit('navigate')"
             >
-              <WalletAssetIcon v-if="'asset' in quick" :asset="quick.asset" compact />
-              <Icon v-else :name="quick.icon" class="mx-2 size-4 shrink-0" aria-hidden="true" />
+              <Icon :name="quick.icon" class="mx-2 size-4 shrink-0" aria-hidden="true" />
               <span class="truncate">{{ quick.label }}</span>
             </NuxtLink>
           </div>

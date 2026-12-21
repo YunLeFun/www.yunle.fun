@@ -3,7 +3,6 @@ import type { User } from '~/composables/auth/types'
 import type { CloudAchievement } from '~/types/cloud-achievements'
 import { Button } from '@/components/ui/button'
 import { liquidTile } from '@/components/ui/surface'
-import { walletAssets } from '~/config/wallet-assets'
 import { maskPhone } from '~/utils/mask'
 
 type AccountPanelUser = Pick<User, 'id' | 'login' | 'email' | 'phone' | 'nickname' | 'avatar'>
@@ -13,12 +12,9 @@ const props = withDefaults(defineProps<{
   isMember?: boolean
   /** The active account's persisted cosmetic, supplied by the menu. */
   equippedCloud?: CloudAchievement | null
-  coinBalance?: number
-  coinLoading?: boolean
   variant?: 'popover' | 'drawer'
 }>(), {
   isMember: false,
-  coinLoading: false,
   variant: 'popover',
 })
 
@@ -27,7 +23,6 @@ const emit = defineEmits<{
   logout: []
 }>()
 
-const coinLabel = computed(() => props.coinLoading ? '我的云币，加载中' : props.coinBalance == null ? '查看云币' : `我的云币，${props.coinBalance} 云币`)
 const secondaryLinks = [
   { to: '/apps', icon: 'i-lucide-layout-grid', label: '我的应用', testId: 'account-apps-link' },
   { to: '/settings', icon: 'i-lucide-settings', label: '账户设置', testId: 'account-settings-link' },
@@ -87,24 +82,7 @@ const secondaryIdentity = computed(() =>
         />
       </NuxtLink>
 
-      <div class="grid grid-cols-2 gap-2" aria-label="账户快捷入口">
-        <NuxtLink
-          v-for="item in walletAssets" :key="item.to" :to="item.to"
-          class="ylf-account-panel__shortcut flex min-w-0 flex-col gap-1 rounded-[14px] p-2.5 text-sm font-semibold outline-none hover:border-border focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition-transform"
-          :class="liquidTile"
-          :data-testid="item.asset === 'coin' ? 'account-wallet-link' : 'account-points-link'"
-          :aria-label="item.asset === 'coin' ? coinLabel : undefined"
-          @click="emit('close')"
-        >
-          <span class="flex items-center gap-2">
-            <WalletAssetIcon :asset="item.asset" compact />
-            {{ item.label }}
-          </span>
-          <AppSkeleton v-if="item.asset === 'coin' && coinLoading" class="h-4 w-12 rounded" data-testid="account-coin-skeleton" />
-          <span v-else-if="item.asset === 'coin' && coinBalance != null" class="tabular-nums [overflow-wrap:anywhere]" data-testid="account-coin-balance">{{ coinBalance.toLocaleString('zh-CN') }}</span>
-          <span v-else class="text-xs leading-5 font-normal text-muted">{{ item.hint }}</span>
-        </NuxtLink>
-      </div>
+      <WalletQuickBalances @navigate="emit('close')" />
       <div class="grid grid-cols-2 gap-2">
         <NuxtLink
           v-for="item in secondaryLinks" :key="item.to" :to="item.to"
@@ -163,22 +141,14 @@ const secondaryIdentity = computed(() =>
   .group:hover .ylf-account-panel__chevron {
     translate: 2px 0;
   }
-
-  .ylf-account-panel__shortcut:hover,
-  .ylf-account-panel__shortcut:focus-visible {
-    transform: translateY(-1px);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ylf-account-panel__chevron,
-  .ylf-account-panel__shortcut {
+  .ylf-account-panel__chevron {
     transition-duration: 0.01ms !important;
   }
 
-  .group:hover .ylf-account-panel__chevron,
-  .ylf-account-panel__shortcut:hover,
-  .ylf-account-panel__shortcut:focus-visible {
+  .group:hover .ylf-account-panel__chevron {
     translate: none;
     transform: none;
   }

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { AiPointAccountResponse } from '~/types/ai-points'
 import type { AppRecord, MyWorkshopOverview, WorkshopSurface } from '~/types/app'
 import type { UserProfile } from '~/types/social'
 import type { SkyGreeting } from '~/utils/skyGreeting'
@@ -23,27 +22,7 @@ const profileLoadFailed = computed(() => Boolean(tcbAuth.profileLoadFailed?.valu
 const { equipped: equippedCloud } = useCloudAchievementDisplay()
 const { getMyApps, getMyWorkshops } = useApps()
 const { isActive: isMember, state: membershipState, refresh: refreshMembership } = useMembership()
-const { account: coinAccount, refresh: refreshAccount } = useCoin()
-const callRest = useYunleRest()
-const pointBalance = shallowRef<number | null>(null)
-// 个人中心只读取可用余额，明细和兑换规则留到钱包打开时加载。
-watch(() => user.value?.id, async (uid, _, onCleanup) => {
-  pointBalance.value = null
-  if (import.meta.server || !uid)
-    return
-  let active = true
-  onCleanup(() => {
-    active = false
-  })
-  try {
-    const { account } = await callRest<AiPointAccountResponse>('/v1/billing/ai-points/account', { method: 'GET', requiresAuth: true })
-    if (active && uid === user.value?.id)
-      pointBalance.value = account.availableMicroPoints
-  }
-  catch {
-    // 保留钱包入口，用户仍可进入明细页重试。
-  }
-}, { immediate: true })
+const { balances } = useWalletBalances()
 const { getProfile, syncRestricted } = useUserProfile()
 const canCustomizeUsername = computed(() => !profileLoadFailed.value && (!user.value?.login || isTemporaryUsername(user.value.login)))
 const router = useRouter()
@@ -152,10 +131,9 @@ const shortcuts = computed(() => {
 })
 
 // 会话就绪后再拉数据：cookie→setSession 恢复窗口内 user 尚未就绪，直接发会 401/403。
-// 会员/账户 composable 的 watch（immediate:false）在「挂载时已登录」场景不触发，故这里手动刷新。
+// 会员 composable 的 watch（immediate:false）在「挂载时已登录」场景不触发，故这里手动刷新。
 onUserSession(async () => {
   refreshMembership()
-  refreshAccount()
   try {
     const [appsResult, workshopsResult, profileResult] = await Promise.allSettled([
       getMyApps(),
@@ -328,7 +306,7 @@ function workshopInitial(name?: string) {
           我的钱包
           <Icon name="i-lucide-chevron-right" class="size-4 text-muted" />
         </NuxtLink>
-        <WalletAssetLinks :balances="{ coin: coinAccount?.coin ?? null, points: pointBalance }" />
+        <WalletAssetLinks :balances="balances" />
       </section>
 
       <!-- 未开通会员引导 -->

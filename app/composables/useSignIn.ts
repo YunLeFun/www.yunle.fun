@@ -320,6 +320,7 @@ export function useSignIn() {
       if (!result.alreadySigned) {
         historyLoadedAt.value = 0
         historyVersion.value += 1
+        notifyWalletChange()
         await coin.refresh({ force: true })
       }
       return result

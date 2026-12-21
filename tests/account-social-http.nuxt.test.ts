@@ -327,9 +327,11 @@ describe('account social & inbox HTTP transport path', () => {
     h.rawFetch.mockResolvedValueOnce({ ok: true, status: 200, _data: { items: [{ ...tx, userId: 'other' }], nextSkip: null } })
     await expect(coinFlow.listTransactions()).rejects.toThrow()
     let points!: ReturnType<typeof useAiPoints>
+    let shared!: ReturnType<typeof useAiPointAccount>
     const panel = await mountSuspended(defineComponent({
       setup() {
         points = useAiPoints()
+        shared = useAiPointAccount()
         return () => null
       },
     }))
@@ -346,14 +348,8 @@ describe('account social & inbox HTTP transport path', () => {
       query: { limit: 20 },
     }))
     const current = points.account.value!
-    points.applyExchange({
-      exchangeId: 'previous-exchange',
-      coinAmount: 10,
-      coinBalance: 20,
-      creditedMicroPoints: 100_000,
-      account: { ...current, availableMicroPoints: 100_000 },
-      deduped: true,
-    })
+    shared.applyReceipt({ ...current, availableMicroPoints: 100_000 }, true)
+    points.refreshAfterExchange()
     expect(points.account.value?.availableMicroPoints).toBe(100)
     await vi.waitFor(() => expect(points.loading.value).toBe(false))
     h.rawFetch.mockImplementation(async (url: string) => {

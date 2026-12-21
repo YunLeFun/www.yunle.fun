@@ -11,6 +11,7 @@ interface ExchangeIntent {
 
 export function useAiPointExchange(coin = useCoin()) {
   const callRest = useYunleRest()
+  const points = useAiPointAccount()
   const { user } = useTcbAuth()
   const policy = shallowRef<AiPointExchangePolicy | null>(null)
   const loading = shallowRef(false)
@@ -90,6 +91,10 @@ export function useAiPointExchange(coin = useCoin()) {
         throw new Error('兑换结果无效')
       }
       storedIntent.value = null
+      if (!result.deduped)
+        coin.applyReceipt(result.coinBalance)
+      points.applyReceipt(result.account, result.deduped)
+      notifyWalletChange()
       // 回执已确认成交，刷新失败不能再提示用户重试兑换。
       await Promise.allSettled([coin.refresh({ force: true })])
       return user.value?.id === userId ? result : null

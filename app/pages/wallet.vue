@@ -17,7 +17,7 @@ useSeoMeta({
   title: () => historyOnly.value ? '账户明细' : '我的钱包',
   description: '查看云币与 AI 点数的账户记录',
 })
-const coin = useCoin()
+const { coin } = useWalletBalances(false)
 const recharge = useCoinRecharge()
 const {
   transactions,

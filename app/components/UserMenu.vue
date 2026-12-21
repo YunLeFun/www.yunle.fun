@@ -209,8 +209,6 @@ onBeforeUnmount(() => {
             :user="user"
             :is-member="coin.isMember.value"
             :equipped-cloud="equippedCloud"
-            :coin-balance="coin.account.value?.coin"
-            :coin-loading="coin.loading.value && !coin.account.value"
             @close="closeSurfaces"
             @logout="handleLogout"
           />
@@ -256,8 +254,6 @@ onBeforeUnmount(() => {
           :user="user"
           :is-member="coin.isMember.value"
           :equipped-cloud="equippedCloud"
-          :coin-balance="coin.account.value?.coin"
-          :coin-loading="coin.loading.value && !coin.account.value"
           variant="drawer"
           @close="closeSurfaces"
           @logout="handleLogout"
