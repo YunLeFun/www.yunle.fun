@@ -327,9 +327,18 @@ export default defineNuxtConfig({
       removeTestPages(pages)
     },
     'vite:extendConfig': (config, { isClient }) => {
+      const mutableConfig = config as { dev?: typeof config.dev, build?: NonNullable<typeof config.build> }
+      // Nuxt 4.7 injects the legacy CSS flag for both builds. Preserve explicit Vite settings.
+      if (config.css?.devSourcemap !== undefined) {
+        mutableConfig.dev ??= {}
+        const maps = mutableConfig.dev.sourcemap
+        if (typeof maps !== 'boolean')
+          mutableConfig.dev.sourcemap = { css: config.css.devSourcemap, ...maps }
+        delete config.css.devSourcemap
+      }
+
       if (!isClient)
         return
-      const mutableConfig = config as { build?: NonNullable<typeof config.build> }
       mutableConfig.build ??= {}
       mutableConfig.build.rolldownOptions ??= {}
       const output = mutableConfig.build.rolldownOptions.output
@@ -345,6 +354,12 @@ export default defineNuxtConfig({
             name: 'app-common',
             tags: ['$initial'] as ['$initial'],
             priority: 20,
+          },
+          // Keep the HTML parser in the lazy Markdown path, separate from remark and YAML.
+          {
+            name: 'markdown-html',
+            test: /node_modules\/parse5\//,
+            priority: 16,
           },
           {
             name: 'reka-ui',

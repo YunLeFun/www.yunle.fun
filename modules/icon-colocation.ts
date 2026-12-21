@@ -3,7 +3,7 @@ import type { Plugin } from 'vite'
 import { readFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { IconUsageScanner, resolveBundleIcons } from '@nuxt/icon/utils'
-import { addVitePlugin, defineNuxtModule, resolvePath } from '@nuxt/kit'
+import { addVitePlugin, defineNuxtModule, resolveFiles, resolvePath } from '@nuxt/kit'
 import MagicString from 'magic-string'
 
 /** 转出 `@iconify/vue` 的 `addIcon`，解析到与 Nuxt Icon 运行时相同的实例 */
@@ -16,10 +16,10 @@ const COLOCATED_FILE_RE = /\/(?:app\/.+\.(?:vue|ts|js|mjs)|content\/.+\.ya?ml)$/
 const RENDERS_MARKDOWN_RE = /<AppMarkdown\b/
 
 /** 用与 Nuxt Icon `clientBundle.scan` 相同的规则找出源码里引用的图标（`prefix:name`）。 */
-export function scanIcons(scanner: Pick<IconUsageScanner, 'extractFromCode'>, source: string, shared: ReadonlySet<string>) {
+export function scanIcons(scanner: Pick<IconUsageScanner, 'extractFromCode'>, source: string, shared?: ReadonlySet<string>) {
   const icons = new Set<string>()
   scanner.extractFromCode(source, icons)
-  return [...icons].filter(icon => !shared.has(icon)).sort()
+  return [...icons].filter(icon => !shared?.has(icon)).sort()
 }
 
 /**
@@ -77,7 +77,32 @@ export default defineNuxtModule({
       }
       return data
     }
-    // 一次性解析整个项目引用到的图标，避免每个模块各读一遍图标集 JSON
+
+    function usageOf(source: string) {
+      const names = scanIcons(scanner, source)
+      return { names, markdown: RENDERS_MARKDOWN_RE.test(source) }
+    }
+
+    // 生产构建只扫一次源码，客户端和 SSR 共享结果。开发时保留逐文件读取以支持 HMR。
+    const usages = new Map<string, ReturnType<typeof usageOf>>()
+    // 记录扫描误报的空结果，避免每次转换都重新解析不存在的图标。
+    const indexedIcons = new Map<string, IconifyIcon | undefined>()
+    async function indexSources() {
+      const files = await resolveFiles(nuxt.options.rootDir, scanner.globInclude, { ignore: scanner.globExclude })
+      await Promise.all(files.map(async (file) => {
+        usages.set(file, usageOf(await readFile(file, 'utf8')))
+      }))
+      const icons = new Set(markdownIcons)
+      for (const { names } of usages.values()) {
+        for (const icon of names)
+          icons.add(icon)
+      }
+      const data = await resolveIconData([...icons])
+      for (const icon of icons)
+        indexedIcons.set(icon, data.get(icon))
+      return data
+    }
+
     let projectIcons: Promise<Map<string, IconifyIcon>> | undefined
     async function loadIconData(icon: string) {
       projectIcons ||= scanner.scanFiles(nuxt.options.rootDir).then(icons => resolveIconData([...icons, ...markdownIcons]))
@@ -87,38 +112,55 @@ export default defineNuxtModule({
     const plugin: Plugin = {
       name: 'ylf:icon-colocation',
       enforce: 'post',
-      async resolveId(id, importer, options) {
-        if (id === REGISTER_ID)
-          return RESOLVED_REGISTER_ID
-        if (id === '@iconify/vue' && importer === RESOLVED_REGISTER_ID)
-          return this.resolve(id, iconRuntime, { ...options, skipSelf: true })
-      },
-      load(id) {
-        if (id === RESOLVED_REGISTER_ID)
-          return `export { addIcon } from '@iconify/vue'\n`
-      },
-      async transform(code, id) {
-        if (id.includes('?') || id.includes('/node_modules/') || !COLOCATED_FILE_RE.test(id))
-          return
-        if (relative(nuxt.options.rootDir, id).startsWith('..'))
-          return
-        // 扫描原始源码而不是编译产物，与 clientBundle.scan 的结果保持一致
-        const source = await readFile(id, 'utf8').catch(() => code)
-        const icons: [string, IconifyIcon][] = []
-        const names = new Set(scanIcons(scanner, source, shared))
-        if (RENDERS_MARKDOWN_RE.test(source))
-          markdownIcons.forEach(icon => names.add(icon))
-        for (const icon of names) {
-          // 扫描规则有误报（如 `memory:only`）；解析不到的名字原本也进不了 client bundle
-          const data = await loadIconData(icon)
-          if (data)
-            icons.push([icon, data])
+      async buildStart() {
+        if (!nuxt.options.dev) {
+          projectIcons ??= indexSources()
+          await projectIcons
         }
-        if (!icons.length)
-          return
-        const s = new MagicString(code)
-        s.prepend(iconRegistrationCode(icons))
-        return { code: s.toString(), map: s.generateMap({ hires: 'boundary' }) }
+      },
+      resolveId: {
+        filter: { id: /^(?:virtual:ylf-icon-register|@iconify\/vue)$/ },
+        handler(id, importer, options) {
+          if (id === REGISTER_ID)
+            return RESOLVED_REGISTER_ID
+          if (id === '@iconify/vue' && importer === RESOLVED_REGISTER_ID)
+            return this.resolve(id, iconRuntime, { ...options, skipSelf: true })
+        },
+      },
+      load: {
+        filter: { id: /ylf-icon-register$/ },
+        handler(id) {
+          if (id === RESOLVED_REGISTER_ID)
+            return `export { addIcon } from '@iconify/vue'\n`
+        },
+      },
+      transform: {
+        filter: { id: { include: COLOCATED_FILE_RE, exclude: /\?|\/node_modules\// } },
+        async handler(code, id) {
+          if (relative(nuxt.options.rootDir, id).startsWith('..'))
+            return
+          const usage = usages.get(id) ?? usageOf(await readFile(id, 'utf8').catch(() => code))
+          if (!usage.names.length && !usage.markdown)
+            return
+          const icons: [string, IconifyIcon][] = []
+          const names = new Set(usage.names.filter(icon => !shared.has(icon)))
+          if (usage.markdown)
+            markdownIcons.forEach(icon => names.add(icon))
+          for (const icon of names) {
+            const data = indexedIcons.has(icon) ? indexedIcons.get(icon) : await loadIconData(icon)
+            if (data)
+              icons.push([icon, data])
+          }
+          if (!icons.length)
+            return
+          const registration = iconRegistrationCode(icons)
+          // 未启用 source map 的生产构建不需要为每个组件创建映射。
+          if (!nuxt.options.dev && !this.environment.config.build.sourcemap)
+            return { code: registration + code, map: null }
+          const s = new MagicString(code)
+          s.prepend(registration)
+          return { code: s.toString(), map: s.generateMap({ hires: 'boundary' }) }
+        },
       },
     }
     addVitePlugin(plugin)
