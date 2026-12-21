@@ -114,7 +114,7 @@ describe('application account effects', () => {
     await settle()
 
     expect(h.state.autoClaim).toHaveBeenCalledOnce()
-    expect(h.state.toastAdd).toHaveBeenCalledWith(expect.objectContaining({ title: '每日 +1 云币已到账' }))
+    expect(h.state.toastAdd).toHaveBeenCalledWith(expect.objectContaining({ title: '每日 +1 云币已到账', action: { label: '查看明细', href: '/wallet?view=history' } }))
     expect(wrapper?.find('[data-testid="onboarding"]').exists()).toBe(true)
   })
 

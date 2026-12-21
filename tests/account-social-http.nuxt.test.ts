@@ -368,6 +368,24 @@ describe('account social & inbox HTTP transport path', () => {
     harness.unmount()
   })
 
+  it('keeps a newer balance when an older request finishes after a reward refresh', async () => {
+    const harness = await mountSuspended(Harness)
+    h.getSession.mockResolvedValue({
+      data: { session: { access_token: 'user-jwt', user: { is_anonymous: false } } },
+    })
+    let finish!: () => void
+    h.rawFetch.mockReturnValueOnce(new Promise((resolve) => {
+      finish = () => resolve({ ok: true, status: 200, _data: { coin: 10 } })
+    })).mockResolvedValueOnce({ ok: true, status: 200, _data: { coin: 20 } })
+    const earlier = coinFlow.refresh()
+    await vi.waitFor(() => expect(h.rawFetch).toHaveBeenCalledTimes(1))
+    await coinFlow.refresh({ force: true })
+    finish()
+    await earlier
+    expect(coinFlow.balance.value).toBe(20)
+    harness.unmount()
+  })
+
   it('deduplicates concurrent useCoin.refresh() calls for the same user', async () => {
     const harness = await mountSuspended(Harness)
     h.getSession.mockResolvedValue({

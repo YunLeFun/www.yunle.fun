@@ -69,6 +69,7 @@ async function claimDailyReward(userId: string) {
   toast.add({
     title: `每日 +${res.reward} 云币已到账`,
     description: `已连续签到 ${res.currentStreak} 天`,
+    action: { label: '查看明细', href: '/wallet?view=history' },
     icon: 'i-lucide-coins',
     color: 'success',
   })

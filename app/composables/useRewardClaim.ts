@@ -60,7 +60,7 @@ export function useRewardClaim() {
         { method: 'POST', body: { token, rateTicket: ticket.rateTicket }, requiresAuth: true },
       )
       if (current() && result.status === 'succeeded')
-        await coin.refresh()
+        await coin.refresh({ force: true })
       return result
     }
     finally {

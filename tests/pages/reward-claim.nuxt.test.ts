@@ -96,7 +96,8 @@ describe('共享权益领取页', () => {
     expect(h.state.claim).toHaveBeenCalledTimes(1)
     expect(h.state.claim).toHaveBeenCalledWith('abcdefghijklmnopqrstuvwxyz1234567890ABCDEFG')
     expect(wrapper.text()).toContain('领取成功')
-    expect(wrapper.text()).toContain('当前余额 180 云币')
+    expect(wrapper.text()).toContain('到账后余额 180 云币')
+    expect(wrapper.get('a[href="/wallet"]').text()).toContain('查看我的钱包')
   })
 
   it('领取请求期间保留禁用按钮，避免卡片高度抖动', async () => {

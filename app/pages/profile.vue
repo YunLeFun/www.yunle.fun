@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { AiPointAccountResponse } from '~/types/ai-points'
 import type { AppRecord, MyWorkshopOverview, WorkshopSurface } from '~/types/app'
 import type { UserProfile } from '~/types/social'
 import type { SkyGreeting } from '~/utils/skyGreeting'
@@ -22,7 +23,27 @@ const profileLoadFailed = computed(() => Boolean(tcbAuth.profileLoadFailed?.valu
 const { equipped: equippedCloud } = useCloudAchievementDisplay()
 const { getMyApps, getMyWorkshops } = useApps()
 const { isActive: isMember, state: membershipState, refresh: refreshMembership } = useMembership()
-const { balance: coinBalance, refresh: refreshAccount } = useCoin()
+const { account: coinAccount, refresh: refreshAccount } = useCoin()
+const callRest = useYunleRest()
+const pointBalance = shallowRef<number | null>(null)
+// 个人中心只读取可用余额，明细和兑换规则留到钱包打开时加载。
+watch(() => user.value?.id, async (uid, _, onCleanup) => {
+  pointBalance.value = null
+  if (import.meta.server || !uid)
+    return
+  let active = true
+  onCleanup(() => {
+    active = false
+  })
+  try {
+    const { account } = await callRest<AiPointAccountResponse>('/v1/billing/ai-points/account', { method: 'GET', requiresAuth: true })
+    if (active && uid === user.value?.id)
+      pointBalance.value = account.availableMicroPoints
+  }
+  catch {
+    // 保留钱包入口，用户仍可进入明细页重试。
+  }
+}, { immediate: true })
 const { getProfile, syncRestricted } = useUserProfile()
 const canCustomizeUsername = computed(() => !profileLoadFailed.value && (!user.value?.login || isTemporaryUsername(user.value.login)))
 const router = useRouter()
@@ -92,7 +113,6 @@ function openList(type: 'following' | 'followers') {
 
 // 顶部数据条（点击直达 / 打开列表）
 const stats = computed<Array<{ label: string, value: number, to?: string, onClick?: () => void }>>(() => [
-  { label: '云币', value: coinBalance.value, to: '/wallet' },
   { label: '主页应用', value: homeApps.value.length, to: '/apps' },
   { label: '关注', value: myProfile.value?.followingCount ?? 0, onClick: () => openList('following') },
   { label: '粉丝', value: myProfile.value?.followersCount ?? 0, onClick: () => openList('followers') },
@@ -112,10 +132,10 @@ const shortcuts = computed(() => {
           : '收集云朵，挑一朵佩戴',
     },
     {
-      label: '我的钱包',
-      icon: 'i-lucide-wallet',
-      to: '/wallet',
-      hint: `${coinBalance.value.toLocaleString('zh-CN')} 云币 · 签到与 AI 点数`,
+      label: '收支明细',
+      icon: 'i-lucide-receipt-text',
+      to: '/wallet?view=history',
+      hint: '查看云币与 AI 点数记录',
     },
     { label: '关注动态', icon: 'i-lucide-rss', to: '/feed', hint: '看看关注的人在做什么' },
   ]
@@ -302,6 +322,15 @@ function workshopInitial(name?: string) {
 
       <TestAccountNotice v-if="syncRestricted" feature="profile-sync" />
 
+      <section class="ylf-rise space-y-3" style="--i: 1">
+        <NuxtLink to="/wallet" class="inline-flex items-center gap-2 rounded-lg font-semibold text-highlighted hover:text-primary">
+          <Icon name="i-lucide-wallet" class="size-5 text-primary" />
+          我的钱包
+          <Icon name="i-lucide-chevron-right" class="size-4 text-muted" />
+        </NuxtLink>
+        <WalletAssetLinks :balances="{ coin: coinAccount?.coin ?? null, points: pointBalance }" />
+      </section>
+
       <!-- 未开通会员引导 -->
       <NuxtLink
         v-if="!isMember"
@@ -315,7 +344,7 @@ function workshopInitial(name?: string) {
           </span>
           <span class="min-w-0">
             <span class="block font-semibold">开通云乐坊会员 · 点亮晴空</span>
-            <span class="block text-sm">跨应用通用 · 数据同步 · 免扣云币</span>
+            <span class="block text-sm">跨应用通用 · 数据同步 · 部分功能免扣云币</span>
           </span>
         </span>
         <Icon name="i-lucide-arrow-right" class="size-5 shrink-0 transition-transform group-hover:translate-x-1" />

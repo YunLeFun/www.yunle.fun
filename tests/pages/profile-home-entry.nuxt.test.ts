@@ -9,6 +9,7 @@ import ProfilePage from '../../app/pages/profile.vue'
 const h = vi.hoisted(() => ({
   user: undefined as unknown as Ref<Record<string, unknown> | null>,
   getMyApps: vi.fn(),
+  rest: vi.fn(),
   getMyWorkshops: vi.fn(),
   getProfile: vi.fn(),
 }))
@@ -18,6 +19,7 @@ mockNuxtImport('useTcbAuth', () => () => ({
   isAuthenticated: ref(true),
   loading: ref(false),
 }))
+mockNuxtImport('useYunleRest', () => () => h.rest)
 mockNuxtImport('useApps', () => () => ({
   getMyApps: h.getMyApps,
   getMyWorkshops: h.getMyWorkshops,
@@ -28,7 +30,7 @@ mockNuxtImport('useMembership', () => () => ({
   refresh: vi.fn(),
 }))
 mockNuxtImport('useCoin', () => () => ({
-  balance: ref(0),
+  account: ref({ coin: 128 }),
   refresh: vi.fn(),
 }))
 mockNuxtImport('useUserProfile', () => () => ({
@@ -38,6 +40,7 @@ mockNuxtImport('onUserSession', () => (callback: () => void) => callback())
 
 describe('profile home entry', () => {
   beforeEach(() => {
+    h.rest.mockReset().mockResolvedValue({ account: { availableMicroPoints: 12500 } })
     h.user = ref({
       id: '2078850644063563776',
       login: null,
@@ -77,6 +80,10 @@ describe('profile home entry', () => {
     expect(cloudsEntry.text()).toContain('我的天空')
     const walletShortcut = wrapper.findAll('a[href="/wallet"]').find(node => node.text().includes('我的钱包'))
     expect(walletShortcut).toBeTruthy()
+    expect(wrapper.get('a[href="/wallet?view=history"]').text()).toContain('收支明细')
+    expect(wrapper.getComponent({ name: 'WalletAssetLinks' }).props('balances')).toEqual({ coin: 128, points: 12500 })
+    expect(h.rest).toHaveBeenCalledTimes(1)
+    expect(h.rest).toHaveBeenCalledWith('/v1/billing/ai-points/account', { method: 'GET', requiresAuth: true })
     expect(wrapper.get('a[href="/feed"]').text()).toContain('关注动态')
     expect(wrapper.find('[to="/settings"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/settings?tab=security"]').exists()).toBe(false)

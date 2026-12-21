@@ -3,6 +3,7 @@ import type { User } from '~/composables/auth/types'
 import type { CloudAchievement } from '~/types/cloud-achievements'
 import { Button } from '@/components/ui/button'
 import { liquidTile } from '@/components/ui/surface'
+import { walletAssets } from '~/config/wallet-assets'
 import { maskPhone } from '~/utils/mask'
 
 type AccountPanelUser = Pick<User, 'id' | 'login' | 'email' | 'phone' | 'nickname' | 'avatar'>
@@ -17,7 +18,6 @@ const props = withDefaults(defineProps<{
   variant?: 'popover' | 'drawer'
 }>(), {
   isMember: false,
-  coinBalance: 0,
   coinLoading: false,
   variant: 'popover',
 })
@@ -27,6 +27,11 @@ const emit = defineEmits<{
   logout: []
 }>()
 
+const coinLabel = computed(() => props.coinLoading ? '我的云币，加载中' : props.coinBalance == null ? '查看云币' : `我的云币，${props.coinBalance} 云币`)
+const secondaryLinks = [
+  { to: '/apps', icon: 'i-lucide-layout-grid', label: '我的应用', testId: 'account-apps-link' },
+  { to: '/settings', icon: 'i-lucide-settings', label: '账户设置', testId: 'account-settings-link' },
+]
 const displayName = computed(() => props.user.nickname || props.user.login || '用户')
 const secondaryIdentity = computed(() =>
   props.user.email
@@ -37,7 +42,7 @@ const secondaryIdentity = computed(() =>
 
 <template>
   <section
-    class="ylf-account-panel"
+    class="ylf-account-panel max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain"
     :class="`ylf-account-panel--${variant}`"
     aria-label="账户快捷菜单"
     data-testid="user-account-panel"
@@ -84,61 +89,33 @@ const secondaryIdentity = computed(() =>
 
       <div class="grid grid-cols-2 gap-2" aria-label="账户快捷入口">
         <NuxtLink
-          to="/wallet"
-          class="ylf-account-panel__shortcut group flex min-h-14 min-w-0 items-center gap-2.5 rounded-[14px] p-2.5 transition-[transform,border-color,background-color] duration-150 outline-none hover:border-border hover:bg-muted/45 focus-visible:ring-2 focus-visible:ring-ring"
+          v-for="item in walletAssets" :key="item.to" :to="item.to"
+          class="ylf-account-panel__shortcut flex min-w-0 flex-col gap-1 rounded-[14px] p-2.5 text-sm font-semibold outline-none hover:border-border focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition-transform"
           :class="liquidTile"
-          data-testid="account-wallet-link"
-          :aria-label="coinLoading ? '我的云币，加载中' : `我的云币，${coinBalance} 云币`"
+          :data-testid="item.asset === 'coin' ? 'account-wallet-link' : 'account-points-link'"
+          :aria-label="item.asset === 'coin' ? coinLabel : undefined"
           @click="emit('close')"
         >
-          <span class="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-foreground/[0.05] text-foreground/75 transition-colors group-hover:text-foreground dark:bg-white/[0.06]">
-            <Icon name="i-lucide-coins" class="size-4" aria-hidden="true" />
+          <span class="flex items-center gap-2">
+            <WalletAssetIcon :asset="item.asset" compact />
+            {{ item.label }}
           </span>
-          <span class="flex min-w-0 flex-1 items-center gap-1 text-sm leading-none font-semibold text-foreground">
-            <AppSkeleton
-              v-if="coinLoading"
-              class="h-4 w-10 rounded"
-              data-testid="account-coin-skeleton"
-            />
-            <template v-else>
-              <span class="tabular-nums" data-testid="account-coin-balance">{{ coinBalance }}</span>
-              <span>云币</span>
-            </template>
-          </span>
-        </NuxtLink>
-
-        <NuxtLink
-          to="/apps"
-          class="ylf-account-panel__shortcut group flex min-h-14 min-w-0 items-center gap-2.5 rounded-[14px] p-2.5 transition-[transform,border-color,background-color] duration-150 outline-none hover:border-border hover:bg-muted/45 focus-visible:ring-2 focus-visible:ring-ring"
-          :class="liquidTile"
-          data-testid="account-apps-link"
-          @click="emit('close')"
-        >
-          <span class="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-foreground/[0.05] text-foreground/75 transition-colors group-hover:text-foreground dark:bg-white/[0.06]">
-            <Icon name="i-lucide-layout-grid" class="size-4" aria-hidden="true" />
-          </span>
-          <span class="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
-            我的应用
-          </span>
+          <AppSkeleton v-if="item.asset === 'coin' && coinLoading" class="h-4 w-12 rounded" data-testid="account-coin-skeleton" />
+          <span v-else-if="item.asset === 'coin' && coinBalance != null" class="tabular-nums [overflow-wrap:anywhere]" data-testid="account-coin-balance">{{ coinBalance.toLocaleString('zh-CN') }}</span>
+          <span v-else class="text-xs leading-5 font-normal text-muted">{{ item.hint }}</span>
         </NuxtLink>
       </div>
-
-      <NuxtLink
-        to="/settings"
-        class="group flex min-h-11 items-center gap-3 rounded-[12px] px-2 py-1.5 text-sm font-medium text-foreground transition-colors outline-none hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/[0.05]"
-        data-testid="account-settings-link"
-        @click="emit('close')"
-      >
-        <span class="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-foreground/[0.04] text-foreground/70 transition-colors group-hover:text-foreground dark:bg-white/[0.05] dark:text-foreground/75">
-          <Icon name="i-lucide-settings" class="size-4" aria-hidden="true" />
-        </span>
-        <span class="flex-1">账户设置</span>
-        <Icon
-          name="i-lucide-chevron-right"
-          class="ylf-account-panel__chevron size-4 shrink-0 text-muted-foreground/70"
-          aria-hidden="true"
-        />
-      </NuxtLink>
+      <div class="grid grid-cols-2 gap-2">
+        <NuxtLink
+          v-for="item in secondaryLinks" :key="item.to" :to="item.to"
+          class="group flex min-h-11 items-center gap-2 rounded-[12px] px-2 text-sm font-medium outline-none hover:bg-muted/45 focus-visible:ring-2 focus-visible:ring-ring"
+          :data-testid="item.testId"
+          @click="emit('close')"
+        >
+          <Icon :name="item.icon" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          {{ item.label }}
+        </NuxtLink>
+      </div>
     </div>
 
     <div class="ylf-account-panel__footer border-t border-border/60 bg-muted/20 p-2">

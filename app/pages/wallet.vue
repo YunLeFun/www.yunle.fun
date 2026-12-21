@@ -227,6 +227,12 @@ onBeforeUnmount(() => {
 })
 
 onMounted(() => {
+  watch([() => route.hash, () => user.value?.id, activeAsset, rewardLoading], ([hash, uid, asset, pending]) => {
+    if (!uid || asset !== 'coin' || historyOnly.value)
+      return
+    if (!pending && (hash === '#coin-recharge' || hash === '#reward-history'))
+      document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: 'start' })
+  }, { immediate: true, flush: 'post' })
   stopUserWatch = watch(
     [() => user.value?.id, activeAsset, historyOnly],
     ([uid, asset]) => {
@@ -408,7 +414,7 @@ onMounted(() => {
       <SignInCalendar v-if="!historyOnly" class="ylf-rise" style="--i: 4" />
 
       <!-- 运营奖励来源 -->
-      <section v-if="!historyOnly && (rewards.length || rewardLoading || rewardRestricted || rewardError)" :class="liquidCard" class="ylf-rise space-y-4" style="--i: 5">
+      <section v-if="!historyOnly && (rewards.length || rewardLoading || rewardRestricted || rewardError || route.hash === '#reward-history')" id="reward-history" :class="liquidCard" class="ylf-rise scroll-mt-24 space-y-4" style="--i: 5">
         <h2 class="flex items-center gap-2 text-lg font-semibold">
           <Icon name="i-lucide-gift" class="size-5 text-primary" />
           奖励记录
@@ -422,7 +428,10 @@ onMounted(() => {
             重试
           </AppButton>
         </div>
-        <WalletRowsSkeleton v-else-if="rewards.length === 0" :rows="2" label="正在加载奖励记录" />
+        <WalletRowsSkeleton v-else-if="rewards.length === 0 && rewardLoading" :rows="2" label="正在加载奖励记录" />
+        <p v-else-if="!rewards.length" class="text-sm text-muted">
+          暂无奖励记录
+        </p>
         <div v-else class="divide-y divide-default overflow-hidden rounded-2xl">
           <div
             v-for="(reward, i) in rewards"

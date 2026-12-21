@@ -252,7 +252,10 @@ onBeforeUnmount(() => {
               <CheckCircle2Icon class="text-success" aria-hidden="true" />
               <AlertTitle>领取成功</AlertTitle>
               <AlertDescription>
-                权益已到账<span v-if="claim.balanceAfter !== undefined">，当前余额 {{ claim.balanceAfter }} 云币</span>。
+                权益已到账<span v-if="claim.balanceAfter !== undefined">，到账后余额 {{ claim.balanceAfter.toLocaleString('zh-CN') }} 云币</span>。
+                <NuxtLink to="/wallet" class="font-medium text-primary underline-offset-4 hover:underline">
+                  查看我的钱包
+                </NuxtLink>
               </AlertDescription>
             </Alert>
 

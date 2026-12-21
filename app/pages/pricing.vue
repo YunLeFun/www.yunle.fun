@@ -221,7 +221,7 @@ onBeforeUnmount(() => {
             <p class="ylf-hero-shadow mt-4 max-w-md text-sm/relaxed text-white/90 sm:text-base/relaxed">
               {{ isMember
                 ? '会员权益在所有云乐坊小应用中持续生效，部分功能免扣云币 —— 晴朗一直在线。'
-                : '开通会员，点亮所有云乐坊小应用的晴朗体验：跨应用通用、数据同步、免扣云币。' }}
+                : '开通会员，点亮所有云乐坊小应用的晴朗体验：跨应用通用、数据同步、部分功能免扣云币。' }}
             </p>
 
             <div v-if="isMember" class="mt-5 flex flex-wrap items-center gap-2">
@@ -234,7 +234,7 @@ onBeforeUnmount(() => {
             <div v-else class="ylf-hero-shadow mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-white/85 sm:text-sm">
               <span class="inline-flex items-center gap-1.5"><Icon name="i-lucide-layers" class="size-4" />跨应用通用</span>
               <span class="inline-flex items-center gap-1.5"><Icon name="i-lucide-refresh-cw" class="size-4" />数据同步</span>
-              <span class="inline-flex items-center gap-1.5"><Icon name="i-lucide-infinity" class="size-4" />免扣云币</span>
+              <span class="inline-flex items-center gap-1.5"><Icon name="i-lucide-infinity" class="size-4" />部分功能免扣云币</span>
             </div>
 
             <div class="mt-7 flex flex-wrap gap-3">
@@ -351,7 +351,7 @@ onBeforeUnmount(() => {
                   <span class="ylf-plan__check inline-flex size-5 shrink-0 items-center justify-center rounded-full">
                     <Icon name="i-lucide-check" class="size-3.5" />
                   </span>
-                  跨应用通用 · 免扣云币
+                  跨应用通用 · 部分功能免扣云币
                 </li>
               </ul>
 
@@ -425,59 +425,14 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <!-- 云币 与 会员 -->
-      <section class="ylf-coin-strip relative overflow-hidden rounded-[var(--ylf-radius-xl)] p-5 sm:p-7">
-        <YlfCuteCloud shape="long" class="pointer-events-none absolute opacity-70" style="width: 14rem; top: -1rem; right: -2.5rem" />
-        <div class="relative flex flex-col gap-6 lg:flex-row lg:items-center">
-          <div class="lg:w-64 lg:shrink-0">
-            <h2 class="ylf-section-title">
-              云币 与 会员
-            </h2>
-            <p class="mt-1 text-sm/relaxed text-muted">
-              各自独立，晴朗叠加。<b class="text-primary">会员期内</b>指定功能直接免扣云币。
-            </p>
-            <AppButton
-              to="/wallet"
-              label="查看钱包"
-              color="primary"
-              variant="soft"
-              size="sm"
-              trailing-icon="i-lucide-arrow-right"
-              class="mt-4"
-            />
-          </div>
-          <div class="grid flex-1 items-stretch gap-3 sm:grid-cols-[1fr_auto_1fr]">
-            <div class="ylf-coin-card flex items-start gap-3 rounded-2xl p-4">
-              <span class="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-400/15 dark:text-amber-300">
-                <Icon name="i-lucide-coins" class="size-6" />
-              </span>
-              <div class="min-w-0">
-                <div class="font-bold text-highlighted">
-                  云币 · 按次消费
-                </div>
-                <p class="mt-0.5 text-xs/relaxed text-muted">
-                  用多少扣多少，充值后长期有效，适合偶尔用用。
-                </p>
-              </div>
-            </div>
-            <span class="ylf-coin-plus mx-auto inline-flex size-9 shrink-0 items-center justify-center self-center rounded-full">
-              <Icon name="i-lucide-plus" class="size-4" />
-            </span>
-            <div class="ylf-coin-card flex items-start gap-3 rounded-2xl p-4">
-              <span class="ylf-member-mark inline-flex size-11 shrink-0 items-center justify-center rounded-2xl">
-                <Icon name="i-lucide-cloud" class="size-6" />
-              </span>
-              <div class="min-w-0">
-                <div class="font-bold text-highlighted">
-                  会员 · 按时间授权
-                </div>
-                <p class="mt-0.5 text-xs/relaxed text-muted">
-                  有效期内权益全开，常用功能不再扣云币。
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
+      <section class="ylf-rise space-y-4" aria-labelledby="wallet-benefits">
+        <h2 id="wallet-benefits" class="ylf-section-title">
+          会员、云币与 AI 点数
+        </h2>
+        <p class="text-sm leading-relaxed text-muted">
+          会员权益按有效期生效，指定功能免扣云币。AI 任务的点数用量可在钱包中查看。
+        </p>
+        <WalletAssetLinks />
       </section>
 
       <!-- FAQ -->
@@ -512,7 +467,7 @@ onBeforeUnmount(() => {
               trailing-icon="i-lucide-arrow-right"
               class="mt-2 p-0"
             >
-              查看联系渠道
+              {{ item.to === '/docs/contact' ? '查看联系渠道' : '查看应用详情' }}
             </AppButton>
           </template>
         </AppAccordion>
@@ -774,34 +729,6 @@ onBeforeUnmount(() => {
 
 .dark .ylf-benefit-count {
   color: #fcd34d;
-}
-
-/* ---------------- 云币 与 会员 ---------------- */
-.ylf-coin-strip {
-  background: linear-gradient(120deg, #e6f2ff, #fff7ec);
-  border: 1px solid color-mix(in srgb, #7dd3fc 60%, transparent);
-}
-
-.dark .ylf-coin-strip {
-  background: linear-gradient(
-    120deg,
-    color-mix(in srgb, var(--ylf-dopa-amber) 10%, var(--ylf-surface)),
-    var(--ylf-surface)
-  );
-  border-color: color-mix(in srgb, var(--ylf-dopa-amber) 24%, var(--ui-border));
-}
-
-.ylf-coin-card {
-  background: var(--ylf-surface);
-  border: 1px solid var(--ui-border-muted);
-  box-shadow: var(--ylf-paper-card-shadow);
-}
-
-.ylf-coin-plus {
-  color: var(--ui-text-muted);
-  background: var(--ylf-surface);
-  border: 1px solid var(--ui-border-muted);
-  box-shadow: var(--ylf-paper-card-shadow);
 }
 
 @media (prefers-reduced-motion: reduce) {

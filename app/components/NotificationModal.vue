@@ -132,12 +132,13 @@ function fmt(ts: number) {
 
             <NuxtLink
               v-else
-              to="/wallet"
+              to="/wallet#reward-history"
               class="flex items-center gap-3 rounded-2xl p-2.5 transition-colors hover:bg-elevated/60"
               :class="item.read ? '' : 'bg-primary/5'"
               @click="open = false"
             >
-              <span class="ylf-member-mark flex size-10 shrink-0 items-center justify-center rounded-full">
+              <WalletAssetIcon v-if="item.reward.coinAmount && !item.reward.membershipDays" asset="coin" />
+              <span v-else class="ylf-member-mark flex size-10 shrink-0 items-center justify-center rounded-full">
                 <Icon name="i-lucide-gift" class="size-5" />
               </span>
               <div class="min-w-0 flex-1">

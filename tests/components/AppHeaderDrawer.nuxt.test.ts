@@ -74,6 +74,7 @@ describe('appHeaderDrawer', () => {
 
     expect(wrapper.get('[data-testid="drawer-avatar"]').text()).toBe('云游君')
     expect(wrapper.find('a[href="/profile"]').exists()).toBe(true)
+    expect(wrapper.get('a[href="/wallet?asset=ai-points"]').text()).toContain('AI 点数')
     expect(wrapper.find('a[href="/wallet"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/apps"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/settings"]').exists()).toBe(true)

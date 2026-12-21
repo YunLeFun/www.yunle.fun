@@ -46,24 +46,34 @@ const buttonLabel = computed(() => {
     return '这是你的应用'
   if (props.showCount)
     return '投币'
-  return support.value?.tippedByMe ? '再投 1 币' : '投币支持'
+  return support.value?.tippedByMe ? '再投 1 云币' : '投币支持'
 })
 
+let loadVersion = 0
 async function load() {
+  const version = ++loadVersion
   loadingSupport.value = true
   emit('loadingChange', true)
   try {
     const nextSupport = await getAppSupport(props.app._id)
+    if (version !== loadVersion)
+      return
     support.value = nextSupport
     emit('supportChange', nextSupport)
   }
   finally {
-    loadingSupport.value = false
-    emit('loadingChange', false)
+    if (version === loadVersion) {
+      loadingSupport.value = false
+      emit('loadingChange', false)
+    }
   }
 }
 onMounted(load)
-watch(() => props.app._id, load)
+watch([() => props.app._id, () => user.value?.id], () => {
+  support.value = null
+  emit('supportChange', null)
+  void load()
+})
 
 async function handleTip() {
   if (submitting.value || isOwner.value)
@@ -72,9 +82,14 @@ async function handleTip() {
     navigateTo({ path: '/login', query: { redirect: getAppDetailPath(props.app) } })
     return
   }
+  const uid = user.value.id
+  const appId = props.app._id
+  const current = () => user.value?.id === uid && props.app._id === appId
   submitting.value = true
   try {
-    const res = await tip(props.app._id)
+    const res = await tip(appId)
+    if (!current())
+      return
     toast.add({
       title: '投币成功，热度 +1',
       description: res.isNewSupporter
@@ -86,11 +101,16 @@ async function handleTip() {
     await load()
   }
   catch (err) {
-    const msg = err instanceof Error ? err.message : '请稍后重试'
+    if (!current())
+      return
+    const msg = err instanceof Error ? err.message : ''
+    const insufficient = msg.includes('余额不足')
+    const capped = msg.includes('上限')
     toast.add({
       title: '投币未成功',
-      description: msg,
-      color: msg.includes('余额不足') || msg.includes('上限') ? 'warning' : 'error',
+      description: insufficient ? '云币余额不足，每次投币需要 1 云币。' : capped ? '今天已达到该应用的投币上限。' : '暂时无法确认结果，请查看云币明细。',
+      action: insufficient ? { label: '充值云币', href: '/wallet#coin-recharge' } : capped ? undefined : { label: '查看明细', href: '/wallet?view=history' },
+      color: insufficient || capped ? 'warning' : 'error',
     })
   }
   finally {
@@ -109,7 +129,7 @@ async function handleTip() {
     :variant="support?.tippedByMe ? 'soft' : variant"
     :loading="submitting"
     :disabled="isOwner"
-    title="投币只花云币、不花真金，每日最多支持 2 次"
+    title="每次使用 1 云币，每个应用每天最多支持 2 次"
     @click="handleTip"
   >
     {{ buttonLabel }}
@@ -125,7 +145,7 @@ async function handleTip() {
       :variant="support?.tippedByMe ? 'soft' : variant"
       :loading="submitting"
       :disabled="isOwner"
-      title="投币只花云币、不花真金，每日最多支持 2 次"
+      title="每次使用 1 云币，每个应用每天最多支持 2 次"
       @click="handleTip"
     >
       {{ buttonLabel }}

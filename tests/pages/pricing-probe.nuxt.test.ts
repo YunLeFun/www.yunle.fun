@@ -47,6 +47,7 @@ describe('pricing membership probe gate', () => {
     await flushPromises()
     await nextTick()
 
+    expect(wrapper.get('a[href="/wallet?asset=ai-points"]').text()).toContain('AI 点数')
     expect(wrapper.find('[data-testid="pricing-membership-probe"]').exists()).toBe(false)
   })
 

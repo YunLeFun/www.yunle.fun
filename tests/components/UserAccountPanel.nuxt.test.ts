@@ -49,6 +49,7 @@ describe('userAccountPanel', () => {
     expect(wrapper.get('[data-testid="account-wallet-link"]').attributes('aria-label')).toBe('我的云币，128 云币')
     expect(wrapper.get('[data-testid="account-coin-balance"]').text()).toBe('128')
     expect(wrapper.get('[data-testid="account-wallet-link"]').text()).not.toContain('我的云币')
+    expect(wrapper.get('[data-testid="account-points-link"]').attributes('href')).toBe('/wallet?asset=ai-points')
     expect(wrapper.get('[data-testid="account-apps-link"]').attributes('href')).toBe('/apps')
     expect(wrapper.get('[data-testid="account-settings-link"]').attributes('href')).toBe('/settings')
     expect(wrapper.text()).not.toContain('复制 UID')
@@ -76,10 +77,12 @@ describe('userAccountPanel', () => {
       global: { stubs: globalStubs },
     })
 
+    expect(wrapper.find('[data-testid="account-coin-balance"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="account-points-link"]').trigger('click')
     await wrapper.get('[data-testid="account-profile-link"]').trigger('click')
     await wrapper.get('[data-testid="account-logout"]').trigger('click')
 
-    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(wrapper.emitted('close')).toHaveLength(2)
     expect(wrapper.emitted('logout')).toHaveLength(1)
   })
 })

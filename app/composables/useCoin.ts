@@ -65,7 +65,10 @@ export function useCoin() {
 
   const account = useState<AccountSnapshot | null>('coin_account', () => null)
   const accountOwner = useState<string | null>('coin_account_uid', () => null)
+  // 所有入口共享余额。新的强制刷新、登出或扣款会使旧快照失效。
+  const revision = useState('coin_account_revision', () => 0)
   const loading = ref(false)
+  let localRevision = 0
   const error = ref<string | null>(null)
 
   const balance = computed(() => account.value?.coin ?? 0)
@@ -84,26 +87,31 @@ export function useCoin() {
     if (!options.force && !options.throwOnError && inflight?.userId === requestedUserId)
       return inflight.promise
 
+    const version = ++revision.value
+    localRevision = version
+    const startedWithSession = Boolean(user.value?.id)
     const run = (async () => {
       loading.value = true
       error.value = null
       try {
         const result = await callRest<AccountSnapshot>('/v1/account/me', { method: 'GET', requiresAuth: true })
-        if (user.value?.id && user.value.id !== requestedUserId)
+        if (version !== revision.value || ((startedWithSession || user.value?.id) && user.value?.id !== requestedUserId))
           return null
         account.value = result
         accountOwner.value = requestedUserId
         return account.value
       }
       catch (err) {
-        error.value = err instanceof Error ? err.message : '获取账户失败'
+        if (version === revision.value)
+          error.value = err instanceof Error ? err.message : '获取账户失败'
         console.warn('[useCoin] refresh failed:', err)
         if (options.throwOnError)
           throw err
         return account.value
       }
       finally {
-        loading.value = false
+        if (localRevision === version)
+          loading.value = false
       }
     })()
 
@@ -135,13 +143,21 @@ export function useCoin() {
   }): Promise<{ balance: number, deduped: boolean }> {
     if (import.meta.server)
       throw new Error('账户服务暂不可用')
+    const uid = user.value?.id
     const result = await callRest<{ balance: number, deduped: boolean }>(
       '/v1/billing/coins/deductions',
       { method: 'POST', body: params, requiresAuth: true },
     )
     // 同步本地余额
-    if (account.value)
-      account.value = { ...account.value, coin: result.balance }
+    if (uid && user.value?.id === uid && account.value) {
+      if (result.deduped) {
+        await refresh({ force: true })
+      }
+      else {
+        revision.value++
+        account.value = { ...account.value, coin: result.balance }
+      }
+    }
     return result
   }
 
@@ -224,6 +240,8 @@ export function useCoin() {
           }
         }
         else {
+          revision.value++
+          nuxtApp._coinRefreshInflight = undefined
           account.value = null
           accountOwner.value = null
         }

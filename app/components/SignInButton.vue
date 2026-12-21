@@ -28,7 +28,7 @@ async function handleSignIn() {
     if (res.alreadySigned)
       toast.add({ title: '今日已领取', color: 'neutral' })
     else
-      toast.add({ title: `已领取 +${res.reward} 云币`, icon: 'i-lucide-coins', color: 'success' })
+      toast.add({ title: `已领取 +${res.reward} 云币`, icon: 'i-lucide-coins', color: 'success', action: { label: '查看明细', href: '/wallet?view=history' } })
   }
   catch {
     toast.add({
