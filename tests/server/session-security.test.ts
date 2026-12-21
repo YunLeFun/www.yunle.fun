@@ -17,8 +17,12 @@ describe('disableSessionResponseCaching', () => {
     expect(setHeader).toHaveBeenCalledWith('pragma', 'no-cache')
   })
 
-  it('configures runtimeConfig.appSecret with NUXT_APP_SECRET and legacy NUXT_SESSION_PASSWORD fallback', () => {
+  it('uses the Nuxt runtime secret without a legacy session password or build-time override', () => {
     const nuxtConfig = readFileSync(new URL('../../nuxt.config.ts', import.meta.url), 'utf8')
-    expect(nuxtConfig).toMatch(/appSecret:\s*process\.env\.NUXT_APP_SECRET\s*\|\|\s*process\.env\.NUXT_SESSION_PASSWORD\s*\|\|\s*''/)
+    const envExample = readFileSync(new URL('../../.env.example', import.meta.url), 'utf8')
+    expect(envExample).toMatch(/^NUXT_APP_SECRET=/m)
+    expect(envExample).not.toContain('NUXT_SESSION_PASSWORD')
+    expect(nuxtConfig).not.toContain('NUXT_SESSION_PASSWORD')
+    expect(nuxtConfig).not.toContain('process.env.NUXT_APP_SECRET')
   })
 })
