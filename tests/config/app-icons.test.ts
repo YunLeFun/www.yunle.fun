@@ -15,6 +15,14 @@ describe('resolveAppIconSrc', () => {
     }, { preferLogo: true })).toBe('https://drive.yunle.fun/drive-app-icon.svg')
   })
 
+  it('uses the live Studio app icon for official listings and the homepage', () => {
+    const studio = { slug: 'advjs-studio', isOfficial: true, logo: '/old.ico', icon: '/old.svg' }
+    expect(appIcons['advjs-studio']).toBe('https://studio.advjs.org/brand/advjs-studio-app-icon.svg')
+    expect(resolveAppIconSrc(studio)).toBe(appIcons['advjs-studio'])
+    expect(resolveAppIconSrc(studio, { preferLogo: true })).toBe(appIcons['advjs-studio'])
+    expect(resolveAppIconSrc({ ...studio, isOfficial: false })).toBe('/old.svg')
+  })
+
   it('rewrites known broken legacy upstream icon URLs', () => {
     expect(resolveAppIconSrc({
       slug: 'paper-star',

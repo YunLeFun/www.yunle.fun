@@ -21,6 +21,8 @@ describe('sso explorer configuration', () => {
       || app.logoUrl.startsWith(catalogAppIconBase)
       || new URL(app.logoUrl).origin === app.origin,
     )).toBe(true)
+    expect(ssoExplorerApps.find(app => app.appId === 'wenta')?.logoUrl)
+      .toBe('https://wenta.yunle.fun/brand/wenta-app-icon.svg')
     expect(ssoExplorerApps.find(app => app.appId === 'cms')?.logoUrl)
       .toBe('https://cms.yunle.fun/icon.svg')
     expect(ssoExplorerApps.find(app => app.appId === 'cms'))
@@ -143,7 +145,7 @@ describe('sso explorer configuration', () => {
         clientId: 'advjs-studio-web',
         name: 'ADV.JS Studio',
         origin: 'https://studio.advjs.org',
-        logoUrl: 'https://studio.advjs.org/favicon.ico',
+        logoUrl: 'https://studio.advjs.org/brand/advjs-studio-app-icon.svg',
       }),
     ])
   })

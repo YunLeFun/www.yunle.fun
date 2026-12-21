@@ -1,4 +1,3 @@
-import advjsStudioIcon from '@yunlefun/icons/svg/advjs-studio-app-icon?url&no-inline'
 import cmsIcon from '@yunlefun/icons/svg/cms-app-icon?url&no-inline'
 import cookIcon from '@yunlefun/icons/svg/cook-app-icon?url&no-inline'
 import fcIcon from '@yunlefun/icons/svg/fc-app-icon?url&no-inline'
@@ -16,7 +15,8 @@ import { isOfficialOwner } from './apps'
 // applies the display mask once, without adding another layer of padding.
 // Use cacheable URLs because the same icons repeat in the prerendered homepage.
 export const appIcons: Readonly<Record<string, string>> = {
-  'advjs-studio': advjsStudioIcon,
+  // Follow Studio releases directly, including on the prerendered homepage.
+  'advjs-studio': 'https://studio.advjs.org/brand/advjs-studio-app-icon.svg',
   'cms': cmsIcon,
   'cook': cookIcon,
   'drive': driveIcon,
@@ -45,8 +45,8 @@ export function resolveAppIconSrc(
 ): string | undefined {
   const slug = app.slug?.trim()
   const hasOwnerContext = app.ownerLogin !== undefined || app.isOfficial !== undefined
-  const canUseBundledIcon = !hasOwnerContext || Boolean(app.isOfficial) || isOfficialOwner(app.ownerLogin)
-  if (slug && canUseBundledIcon && !registryAppIconIds.has(slug) && appIcons[slug])
+  const canUseOfficialIcon = !hasOwnerContext || Boolean(app.isOfficial) || isOfficialOwner(app.ownerLogin)
+  if (slug && canUseOfficialIcon && !registryAppIconIds.has(slug) && appIcons[slug])
     return appIcons[slug]
 
   const primary = options.preferLogo

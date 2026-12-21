@@ -5,9 +5,9 @@
 // 选定的图标（thumbnail URL + SHA-256）。各应用站点的 favicon 只是标签页用的小尺寸伴随图，
 // 可能经过简化或重绘，不能作为应用图标的对照。
 //
-// 主站展示图标的优先级：@yunlefun/icons 的 <appId>-app-icon.svg → sso-explorer 展示层配置。
+// 主站展示图标的优先级：官方直连图标 → @yunlefun/icons 的 <appId>-app-icon.svg → sso-explorer 展示层配置。
 // 脚本检查：
-//   1. 不走 @yunlefun/icons 的应用，展示的图片是否就是目录选定的原图，且字节哈希一致；
+//   1. 不走 @yunlefun/icons 的应用，展示的图片是否来自官方源或目录选定的原图，且字节哈希一致；
 //   2. 展示配置中的外部图标 URL 是否还能正常访问；
 //   3. @yunlefun/icons 已提供完整图标的应用，是否已经接入 app/config/app-icons.ts。
 //
@@ -35,6 +35,9 @@ const packageIcons = new Set(
   readdirSync(resolve(root, 'node_modules/@yunlefun/icons/svg'))
     .filter(file => file.endsWith('-app-icon.svg'))
     .map(file => file.replace(/-app-icon\.svg$/, '')),
+)
+const hostedIcons = new Map(
+  [...appIconsSource.matchAll(/'([^']+)': '(https:\/\/[^']+)'/g)].map(([, id, url]) => [id, url]),
 )
 const registryOnlyIds = new Set(appIconsSource.match(/registryAppIconIds[^\n]*new Set\(\[([^\]]*)\]/)?.[1]?.match(/'([^']+)'/g)?.map(id => id.slice(1, -1)) ?? [])
 
@@ -82,19 +85,28 @@ for (const app of discoverableWebApps) {
 
 for (const [appId, app] of webApps) {
   const label = `${app.name} (${appId})`
-  const shown = presentationLogoUrl(appId)
+  const shown = hostedIcons.get(appId) ?? presentationLogoUrl(appId)
+  const asset = catalogBySlug.get(catalogSlugByAppId[appId] ?? appId)?.desktopAsset
 
   if (shown?.startsWith('https://')) {
     const reachable = await fetchBytes(shown).catch(error => ({ ok: false, status: error.message }))
     if (!reachable.ok)
       problems.push(`${label}: 展示图标 ${shown} 无法访问（${reachable.status}）`)
+    if (hostedIcons.has(appId)) {
+      const source = asset?.source?.url
+      if (reachable.ok && source !== shown) {
+        const official = source && await fetchBytes(source).catch(() => null)
+        if (!official?.bytes?.equals(reachable.bytes))
+          problems.push(`${label}: 直连图标与目录中的官方源 ${source} 不一致`)
+      }
+      continue
+    }
   }
 
   const usesPackage = packageIcons.has(appId) && appIconsSource.includes(`/${appId}-app-icon`) && !registryOnlyIds.has(appId)
   if (usesPackage)
     continue
 
-  const asset = catalogBySlug.get(catalogSlugByAppId[appId] ?? appId)?.desktopAsset
   const selected = asset?.usage === 'desktop-selected' ? asset.thumbnail : undefined
   if (!selected) {
     notes.push(`${label}: 素材目录中没有选定图标，跳过`)
@@ -114,7 +126,7 @@ for (const [appId, app] of webApps) {
 }
 
 for (const appId of packageIcons) {
-  if (webApps.has(appId) && !appIconsSource.includes(`/${appId}-app-icon`))
+  if (webApps.has(appId) && !hostedIcons.has(appId) && !appIconsSource.includes(`/${appId}-app-icon`))
     problems.push(`${appId}: @yunlefun/icons 已提供 ${appId}-app-icon.svg，但 app/config/app-icons.ts 尚未接入`)
 }
 

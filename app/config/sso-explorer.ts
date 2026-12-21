@@ -102,7 +102,7 @@ const presentationByAppId: Record<string, SsoPresentation> = {
     description: '把值得聊一聊的问题认真聊一遍',
     fallbackMark: '问',
     accent: 'var(--ylf-dopa-violet)',
-    logoUrl: 'https://wenta.yunle.fun/favicon.svg',
+    logoUrl: 'https://wenta.yunle.fun/brand/wenta-app-icon.svg',
     position: { x: 86, y: 39 },
   },
   'play': {
@@ -153,7 +153,7 @@ const presentationByAppId: Record<string, SsoPresentation> = {
     description: '用 AI 辅助创作视觉小说与互动叙事',
     fallbackMark: 'ADV',
     accent: 'var(--ylf-dopa-violet)',
-    logoUrl: 'https://studio.advjs.org/favicon.ico',
+    logoUrl: appIcons['advjs-studio'],
     position: { x: 76, y: 50 },
   },
   'web-resume': {
