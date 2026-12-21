@@ -1,6 +1,6 @@
 import type { AppClientDownloads, AppRecord } from '../types/app'
 import { todoWindowsFallback } from '../../shared/utils/todo-windows'
-import { saierWindowsFallback } from '../utils/saier-release'
+import { saierMacosFallback, saierWindowsFallback } from '../utils/saier-release'
 
 export type AppLandingShowcaseId = 'todo-multiplatform' | 'saier-studio' | 'cook-kitchen' | 'life-moments'
 
@@ -260,8 +260,8 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
         actionLabel: '打开在线画板',
       },
       macos: {
-        minimumVersion: 'macOS 13+',
-        dmgUrl: 'https://github.com/YunYouJun/saier/releases/latest/download/Saier-Studio-macos-arm64.dmg',
+        minimumVersion: 'macOS 15+',
+        dmgUrl: saierMacosFallback,
         actionLabel: '下载 Apple 芯片版',
         description: '原生数位板低延迟压感与 SAI2 风格抖动修正，支持 30 秒纯净延时导出、多图层 PSD 与 3D 构图参考。',
       },
@@ -269,7 +269,7 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
         minimumVersion: 'Windows 10 / 11 · x64',
         installerUrl: saierWindowsFallback.installer,
         actionLabel: '下载安装版 (.exe)',
-        description: '按 W 切换压感水彩，轻压取色，加压上色。支持数位板压感曲线、防抖和多图层 PSD。',
+        description: '原生 WinUI 3 + DX12 自包含桌面端（免单独安装 .NET）。按 W 切换压感水彩，轻压取色、加压上色，支持数位板压感曲线、防抖与多图层 PSD。',
       },
       githubReleasesUrl: 'https://github.com/YunYouJun/saier/releases',
       releasesDescription: '查看版本更新日志、桌面安装包、校验值、Blender 构图插件与 @saier/* 开源包',
@@ -354,8 +354,8 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
         title: '桌面版下载、Blender 联动与开源开发（进阶）',
         summary: 'Windows 用户可以选择安装版或便携版，也可以从源码构建桌面应用。',
         steps: [
-          '在客户端下载区选择 Windows 安装包，或将便携版完整解压后运行 saier-studio.exe。请将 SDL3.dll 保留在同一目录。',
-          '桌面端源码开放于 YunYouJun/saier，可在仓库根目录执行 pnpm studio:desktop 启动预览，或按脚本打包 macOS 应用。',
+          '在客户端下载区选择 Windows 安装包（.exe），或将便携版（.zip）完整解压后运行 SaierWin.exe（请将 saier_studio_ffi.dll 及同目录运行时文件保留在同一文件夹）。',
+          '桌面端源码开放于 YunYouJun/saier，Windows 可执行 pnpm studio:win:desktop、macOS 可执行 pnpm studio:macos:app 启动本地原生预览。',
           '前端开发者可通过 pnpm add saier 集成模块化的画板运行时，兼容 .myb 与自定义笔刷预设。',
           '桌面端另提供默认关闭的可选扩展接口（含 Blender 5.2 机位桥接与本地隔离草稿层自动化协议），详见开发文档。',
         ],

@@ -2,7 +2,7 @@
 import type { AppDetailMeta } from '~/utils/app-detail'
 import { todoWindowsDownloads, todoWindowsFallback, todoWindowsFallbackVersion } from '#shared/utils/todo-windows'
 import { useSaierWindowsRelease } from '~/composables/useSaierWindowsRelease'
-import { saierWindowsFallback } from '~/utils/saier-release'
+import { saierMacosFallback, saierWindowsFallback } from '~/utils/saier-release'
 
 const props = defineProps<{
   meta: AppDetailMeta
@@ -31,8 +31,20 @@ interface PlatformDownloadCard {
 }
 
 const clients = computed(() => props.meta.clients)
-const saierWindows = useSaierWindowsRelease(() =>
-  props.meta.landing?.slug === 'saier' && clients.value.windowsInstallerUrl === saierWindowsFallback.installer,
+const saierRelease = useSaierWindowsRelease(() =>
+  props.meta.landing?.slug === 'saier'
+  && (clients.value.windowsInstallerUrl === saierWindowsFallback.installer
+    || clients.value.macosDmgUrl === saierMacosFallback),
+)
+const saierWindows = computed(() =>
+  saierRelease.value && clients.value.windowsInstallerUrl === saierWindowsFallback.installer
+    ? saierRelease.value
+    : null,
+)
+const saierMacos = computed(() =>
+  saierRelease.value?.macosDmg && clients.value.macosDmgUrl === saierMacosFallback
+    ? { dmgUrl: saierRelease.value.macosDmg, version: saierRelease.value.version }
+    : null,
 )
 const officialTodo = computed(() => props.meta.landing?.slug === 'todo'
   && clients.value.windowsInstallerUrl === todoWindowsFallback.installerUrl
@@ -110,6 +122,7 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
     })
   }
 
+  const windowsVersion = todoWindows.value?.version ?? saierWindows.value?.version
   const desktopSpecs: Array<{
     enabled: boolean
     id: 'macos' | 'windows' | 'linux'
@@ -128,9 +141,9 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
       title: 'macOS',
       icon: 'i-ri-finder-fill',
       storeUrl: c.macosAppStoreUrl,
-      url: c.macosDmgUrl,
+      url: saierMacos.value?.dmgUrl ?? c.macosDmgUrl,
       defaultActionLabel: c.macosActionLabel || '下载 macOS DMG',
-      minVersion: c.macosMinimumVersion,
+      minVersion: saierMacos.value?.version ? [c.macosMinimumVersion, `v${saierMacos.value.version}`].filter(Boolean).join(' · ') : c.macosMinimumVersion,
       description: c.macosDescription,
       defaultDescription: '原生桌面客户端，支持系统级压感与本地高性能渲染',
     },
@@ -142,7 +155,7 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
       storeUrl: c.windowsStoreUrl,
       url: todoWindows.value?.installerUrl ?? saierWindows.value?.installer ?? c.windowsInstallerUrl,
       defaultActionLabel: c.windowsActionLabel || '下载 Windows 安装包',
-      minVersion: todoWindows.value ? [c.windowsMinimumVersion, `v${todoWindows.value.version}`].filter(Boolean).join(' · ') : c.windowsMinimumVersion,
+      minVersion: windowsVersion ? [c.windowsMinimumVersion, `v${windowsVersion}`].filter(Boolean).join(' · ') : c.windowsMinimumVersion,
       description: c.windowsDescription,
       defaultDescription: '原生桌面客户端，支持高帧率绘制与本地工程存盘',
     },
