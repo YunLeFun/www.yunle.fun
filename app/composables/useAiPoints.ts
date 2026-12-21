@@ -108,7 +108,9 @@ export function useAiPoints() {
     refresh,
     loadMore,
     applyExchange(result: AiPointExchangeResult) {
-      account.value = result.account
+      // 重试返回的是原交易快照，不能覆盖之后的点数变动。
+      if (!result.deduped)
+        account.value = result.account
       // 让旧查询失效，避免兑换前的快照覆盖刚到账的余额。
       requestEpoch += 1
       loading.value = false

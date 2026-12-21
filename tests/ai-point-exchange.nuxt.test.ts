@@ -132,6 +132,24 @@ describe('aI exchange request lifecycle', () => {
     wrapper.unmount()
   })
 
+  it('keeps a confirmed receipt even if the balance refresh fails', async () => {
+    const wrapper = await mountSuspended(Harness)
+    h.state.callFunction.mockResolvedValueOnce({ result })
+    h.state.refreshCoin.mockRejectedValueOnce(new Error('offline'))
+    expect(await h.state.flow.exchange(10, 10)).toEqual(result)
+    expect(h.state.flow.pending.value).toBeNull()
+    expect(h.state.flow.error.value).toBe('')
+    wrapper.unmount()
+  })
+
+  it('keeps the original request when a receipt does not match the reviewed amount', async () => {
+    const wrapper = await mountSuspended(Harness)
+    h.state.callFunction.mockResolvedValueOnce({ result: { ...result, coinAmount: 20 } })
+    expect(await h.state.flow.exchange(10, 10)).toBeNull()
+    expect(h.state.flow.pending.value.coinAmount).toBe(10)
+    wrapper.unmount()
+  })
+
   it('blocks duplicate submissions while one is in flight', async () => {
     const wrapper = await mountSuspended(Harness)
     let complete!: (value: unknown) => void

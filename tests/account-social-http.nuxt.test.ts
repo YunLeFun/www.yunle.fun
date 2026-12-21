@@ -345,6 +345,17 @@ describe('account social & inbox HTTP transport path', () => {
       headers: { authorization: 'Bearer user-jwt' },
       query: { limit: 20 },
     }))
+    const current = points.account.value!
+    points.applyExchange({
+      exchangeId: 'previous-exchange',
+      coinAmount: 10,
+      coinBalance: 20,
+      creditedMicroPoints: 100_000,
+      account: { ...current, availableMicroPoints: 100_000 },
+      deduped: true,
+    })
+    expect(points.account.value?.availableMicroPoints).toBe(100)
+    await vi.waitFor(() => expect(points.loading.value).toBe(false))
     panel.unmount()
     harness.unmount()
   })

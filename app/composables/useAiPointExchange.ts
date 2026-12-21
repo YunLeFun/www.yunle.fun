@@ -9,10 +9,9 @@ interface ExchangeIntent {
   idempotencyKey: string
 }
 
-export function useAiPointExchange() {
+export function useAiPointExchange(coin = useCoin()) {
   const callRest = useYunleRest()
   const { user } = useTcbAuth()
-  const coin = useCoin()
   const policy = shallowRef<AiPointExchangePolicy | null>(null)
   const loading = shallowRef(false)
   const submitting = shallowRef(false)
@@ -77,20 +76,27 @@ export function useAiPointExchange() {
       if (user.value?.id !== userId)
         return null
       if ('rejected' in result) {
+        if (result.rejected !== true)
+          throw new Error('兑换结果无效')
         storedIntent.value = null
-        await Promise.all([refresh(), coin.refresh()])
-        error.value = result.message
+        await Promise.allSettled([refresh(), coin.refresh({ force: true })])
+        if (user.value?.id === userId)
+          error.value = result.message
         return null
       }
-      if (!result.exchangeId || !Number.isSafeInteger(result.creditedMicroPoints) || !Number.isSafeInteger(result.coinBalance))
+      if (!result.exchangeId || result.coinAmount !== intent.coinAmount
+        || !Number.isSafeInteger(result.creditedMicroPoints) || result.creditedMicroPoints !== intent.coinAmount * intent.pointsPerCoin * 1_000
+        || !Number.isSafeInteger(result.coinBalance) || result.coinBalance < 0 || !result.account) {
         throw new Error('兑换结果无效')
+      }
       storedIntent.value = null
-      await coin.refresh()
+      // 回执已确认成交，刷新失败不能再提示用户重试兑换。
+      await Promise.allSettled([coin.refresh({ force: true })])
       return user.value?.id === userId ? result : null
     }
     catch {
       if (user.value?.id === userId)
-        error.value = '兑换结果暂未确认，请重试本次兑换。重复重试不会重复扣币。'
+        error.value = '结果待确认，重试不会重复扣币。'
       return null
     }
     finally {

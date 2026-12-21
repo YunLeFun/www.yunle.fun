@@ -45,8 +45,23 @@ describe('aI point exchange form', () => {
     await flushPromises()
     expect(h.state.exchange.exchange).toHaveBeenCalledWith(50, 10)
     expect(wrapper.text()).toContain('500 AI 点数已到账')
+    expect(wrapper.get('[data-phase="credited"]').attributes('aria-hidden')).toBe('true')
     expect(wrapper.emitted('exchanged')).toHaveLength(1)
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+  })
+
+  it('stops the transfer without celebrating when the result is still pending', async () => {
+    const wrapper = await mount()
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.get('[data-phase]').attributes('data-phase')).toBe('review')
+    h.state.exchange.pending.value = { coinAmount: 10, pointsPerCoin: 10, idempotencyKey: 'same-request' }
+    h.state.exchange.submitting.value = true
+    await flushPromises()
+    expect(wrapper.get('[data-phase]').attributes('data-phase')).toBe('sending')
+    h.state.exchange.submitting.value = false
+    await flushPromises()
+    expect(wrapper.get('[data-phase]').attributes('data-phase')).toBe('pending')
+    expect(wrapper.find('[data-phase="credited"]').exists()).toBe(false)
   })
 
   it('validates integer amounts and insufficient balance, with a recharge link', async () => {
@@ -62,6 +77,22 @@ describe('aI point exchange form', () => {
     await wrapper.findAll('button').find(button => button.text() === '全部可用')!.trigger('click')
     expect((wrapper.get('input').element as HTMLInputElement).value).toBe('250')
     expect(wrapper.get('output').text()).toContain('2,500')
+  })
+
+  it('shows the original amount and rate instead of a new preview while a receipt is pending', async () => {
+    h.state.exchange.pending.value = { coinAmount: 50, pointsPerCoin: 8, idempotencyKey: 'same-request' }
+    const wrapper = await mount()
+    expect(wrapper.find('input').exists()).toBe(false)
+    expect(wrapper.text()).toContain('50 云币')
+    expect(wrapper.text()).toContain('400 AI 点数')
+    await wrapper.get('button').trigger('click')
+    const dialog = wrapper.get('[role="dialog"]')
+    expect(dialog.text()).toContain('1 云币 = 8 AI 点数')
+    expect(dialog.text()).toContain('不会重复扣币')
+    await dialog.findAll('button').find(button => button.text() === '返回')!.trigger('click')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('重试本次兑换')
+    expect(h.state.exchange.exchange).not.toHaveBeenCalled()
   })
 
   it('keeps a pending retry available even when the current policy is unavailable', async () => {

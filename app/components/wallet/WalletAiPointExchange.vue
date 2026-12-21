@@ -5,7 +5,7 @@ import { formatAiPointBalance, formatAiPoints } from '~/utils/ai-points'
 const props = defineProps<{ availableMicroPoints: number }>()
 const emit = defineEmits<{ exchanged: [result: AiPointExchangeResult] }>()
 const coin = useCoin()
-const exchange = useAiPointExchange()
+const exchange = useAiPointExchange(coin)
 const amount = shallowRef<string | number>(10)
 const confirmation = shallowRef<{ coinAmount: number, pointsPerCoin: number } | null>(null)
 const success = shallowRef<AiPointExchangeResult | null>(null)
@@ -14,6 +14,7 @@ const modalOpen = computed({
   set: value => value ? undefined : confirmation.value = null,
 })
 const policy = exchange.policy
+const pending = exchange.pending
 const coinAmount = computed(() => Number(amount.value))
 const pointsPerCoin = computed(() => policy.value?.pointsPerCoin ?? 0)
 const maxCoin = computed(() => Math.min(coin.balance.value, policy.value?.maxCoin ?? 0))
@@ -36,14 +37,16 @@ const previewPoints = computed(() => Number.isSafeInteger(coinAmount.value) && c
   ? coinAmount.value * pointsPerCoin.value * 1_000
   : 0)
 const presets = computed(() => [10, 50, 100].filter(value => value >= (policy.value?.minCoin ?? 1) && value <= (policy.value?.maxCoin ?? 10_000)))
-const disabledInput = computed(() => exchange.submitting.value || Boolean(exchange.pending.value))
+const disabledInput = exchange.submitting
+const phase = computed(() => exchange.submitting.value ? 'sending' : pending.value ? 'pending' : 'review')
+const dialogTitle = computed(() => phase.value === 'sending' ? '正在兑换' : phase.value === 'pending' ? '确认兑换结果' : '确认兑换 AI 点数')
 
 function review() {
   if (exchange.restricted.value)
     return
   success.value = null
-  if (exchange.pending.value) {
-    confirmation.value = { coinAmount: exchange.pending.value.coinAmount, pointsPerCoin: exchange.pending.value.pointsPerCoin }
+  if (pending.value) {
+    confirmation.value = { coinAmount: pending.value.coinAmount, pointsPerCoin: pending.value.pointsPerCoin }
   }
   else if (valid.value) {
     confirmation.value = { coinAmount: coinAmount.value, pointsPerCoin: pointsPerCoin.value }
@@ -60,7 +63,7 @@ async function confirm() {
     confirmation.value = null
     emit('exchanged', result)
   }
-  else if (!exchange.pending.value) {
+  else if (!pending.value) {
     confirmation.value = null
   }
 }
@@ -77,10 +80,10 @@ onMounted(() => {
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 id="exchange-heading" class="text-lg font-semibold">
-          为下一次灵感补充点数
+          云币兑换 AI 点数
         </h2>
         <p class="mt-1 text-sm text-muted">
-          将云币兑换为 AI 点数，用于 AI 应用创作。
+          AI 点数可用于 AI 应用创作。
         </p>
       </div>
       <span class="exchange-direction" aria-label="云币兑换 AI 点数">
@@ -90,14 +93,14 @@ onMounted(() => {
       </span>
     </div>
 
-    <div v-if="success" class="exchange-success ylf-rise mt-5 flex items-start gap-3 p-4" role="status">
-      <Icon name="i-lucide-circle-check" class="exchange-success__check ylf-squish mt-0.5 size-5 shrink-0" />
+    <div v-if="success" class="exchange-success ylf-rise mt-5 flex items-center gap-3 p-4" role="status">
+      <WalletExchangeMotion phase="credited" class="receipt-motion" />
       <div>
         <p class="font-semibold">
           {{ formatAiPoints(success.creditedMicroPoints) }} AI 点数已到账
         </p>
         <p class="mt-1 text-sm">
-          已使用 {{ success.coinAmount.toLocaleString() }} 云币，剩余 {{ success.coinBalance.toLocaleString() }} 云币。
+          已使用 {{ success.coinAmount.toLocaleString() }} 云币。
         </p>
       </div>
     </div>
@@ -106,6 +109,25 @@ onMounted(() => {
     <div v-else-if="exchange.loading.value && !policy" class="mt-6 space-y-3" aria-busy="true" aria-label="正在加载兑换规则">
       <div class="ylf-shimmer h-24 rounded-xl" />
       <div class="ylf-shimmer h-11 rounded-xl" />
+    </div>
+    <div v-else-if="pending" class="mt-6 space-y-4">
+      <div class="space-y-2 rounded-xl border border-default p-4" role="status">
+        <p class="flex items-center gap-2 text-sm font-medium">
+          <Icon name="i-lucide-clock" class="size-4 text-muted" />
+          {{ exchange.submitting.value ? '正在确认兑换' : '有一笔兑换待确认' }}
+        </p>
+        <p class="flex flex-wrap items-center gap-2 font-semibold tabular-nums">
+          <span>{{ pending.coinAmount.toLocaleString() }} 云币</span>
+          <Icon name="i-lucide-arrow-right" class="size-4 text-muted" />
+          <span class="text-primary">{{ (pending.coinAmount * pending.pointsPerCoin).toLocaleString() }} AI 点数</span>
+        </p>
+        <p class="text-sm text-muted">
+          重试只处理这笔兑换，不会重复扣币。
+        </p>
+      </div>
+      <AppButton class="w-full sm:w-auto" icon="i-lucide-refresh-cw" :loading="exchange.submitting.value" @click="review">
+        重试本次兑换
+      </AppButton>
     </div>
     <form v-else-if="policy?.enabled" class="mt-6 space-y-4" @submit.prevent="review">
       <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -136,7 +158,9 @@ onMounted(() => {
             {{ coin.loading.value ? '余额加载中…' : coin.account.value ? `可用 ${coin.balance.value.toLocaleString()} 云币` : '余额暂不可用' }}
           </p>
         </div>
-        <Icon name="i-lucide-arrow-right" class="mt-4 size-5 text-muted" aria-hidden="true" />
+        <span :key="previewPoints" class="mt-4 flex size-5 items-center text-muted" :class="{ 'preview-shift': previewPoints }" aria-hidden="true">
+          <Icon name="i-lucide-arrow-right" class="size-5" />
+        </span>
         <div class="min-w-0 space-y-2" aria-live="polite" aria-atomic="true">
           <output for="exchange-coin" class="exchange-output flex min-h-14 flex-wrap items-baseline gap-x-2 px-4 py-3">
             <AppCountUp v-if="previewPoints" :value="previewPoints" :format="formatAiPoints" :duration="520" class="text-2xl font-bold leading-none" />
@@ -176,14 +200,14 @@ onMounted(() => {
       </div>
       <div class="exchange-footer flex flex-wrap items-center justify-between gap-3 pt-4">
         <p class="text-xs text-muted tabular-nums">
-          {{ valid ? `兑换后可用 ${formatAiPointBalance(props.availableMicroPoints + previewPoints)} 点` : '按需兑换，让创作继续' }}
+          {{ valid ? `兑换后可用 ${formatAiPointBalance(props.availableMicroPoints + previewPoints)} 点` : `当前可用 ${formatAiPointBalance(props.availableMicroPoints)} 点` }}
         </p>
         <div class="flex flex-wrap items-center gap-2">
           <AppButton v-if="coin.account.value && coinAmount > coin.balance.value" to="/wallet" variant="outline" color="neutral" size="sm">
             充值云币
           </AppButton>
-          <AppButton type="submit" :disabled="!valid && !exchange.pending.value" :loading="exchange.submitting.value" icon="i-lucide-arrow-right-left">
-            {{ exchange.pending.value ? '重试本次兑换' : '兑换 AI 点数' }}
+          <AppButton type="submit" :disabled="!valid" :loading="exchange.submitting.value" icon="i-lucide-arrow-right-left">
+            兑换 AI 点数
           </AppButton>
         </div>
       </div>
@@ -193,55 +217,50 @@ onMounted(() => {
       <AppButton variant="outline" color="neutral" size="sm" :loading="exchange.loading.value" @click="exchange.refresh">
         重新加载
       </AppButton>
-      <AppButton v-if="exchange.pending.value" size="sm" class="ml-2" @click="review">
-        重试本次兑换
-      </AppButton>
     </div>
-    <p v-if="!exchange.restricted.value && exchange.pending.value && !exchange.submitting.value" class="mt-3 text-sm text-muted" role="status">
-      有一笔兑换等待确认结果，请重试本次兑换后再发起新的兑换。
-    </p>
-    <p v-if="!exchange.restricted.value && exchange.error.value && !modalOpen" class="mt-3 text-sm text-error" role="alert">
+    <p v-if="!exchange.restricted.value && !pending && policy?.enabled && exchange.error.value && !modalOpen" class="mt-3 text-sm text-error" role="alert">
       {{ exchange.error.value }}
     </p>
 
-    <AppModal v-if="!exchange.restricted.value" v-model:open="modalOpen" title="确认兑换 AI 点数" description="确认扣除的云币和收到的 AI 点数" :dismissible="!exchange.submitting.value" :close="!exchange.submitting.value">
-      <div v-if="confirmation" class="space-y-5">
-        <div>
-          <h3 class="text-xl font-semibold">
-            确认兑换 AI 点数
-          </h3>
-          <p class="mt-2 text-sm text-muted">
-            兑换后不支持兑回云币，请确认数量。
-          </p>
+    <AppModal v-if="!exchange.restricted.value" v-model:open="modalOpen" :title="dialogTitle" description="确认扣除的云币和收到的 AI 点数" :dismissible="!exchange.submitting.value" :close="!exchange.submitting.value">
+      <div v-if="confirmation" class="max-h-[calc(100dvh-2rem)] min-w-0 space-y-5 overflow-y-auto p-6">
+        <h3 class="pr-9 text-lg font-semibold">
+          {{ dialogTitle }}
+        </h3>
+        <div class="rounded-xl border border-default p-4">
+          <WalletExchangeMotion :phase="phase" class="review-motion" />
+          <dl class="space-y-3">
+            <div class="flex items-center justify-between gap-3">
+              <dt class="text-sm text-muted">
+                使用云币
+              </dt><dd class="font-semibold tabular-nums">
+                {{ confirmation.coinAmount.toLocaleString() }} 云币
+              </dd>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <dt class="text-sm text-muted">
+                获得点数
+              </dt><dd class="text-xl font-bold text-primary tabular-nums">
+                {{ (confirmation.coinAmount * confirmation.pointsPerCoin).toLocaleString() }} 点
+              </dd>
+            </div>
+            <div class="flex items-center justify-between gap-3 text-xs text-muted">
+              <dt>兑换比例</dt><dd>1 云币 = {{ confirmation.pointsPerCoin }} AI 点数</dd>
+            </div>
+          </dl>
         </div>
-        <dl class="exchange-receipt space-y-4 p-5">
-          <div class="flex items-center justify-between gap-3">
-            <dt class="text-sm text-muted">
-              使用云币
-            </dt><dd class="font-semibold tabular-nums">
-              {{ confirmation.coinAmount.toLocaleString() }} 云币
-            </dd>
-          </div>
-          <div class="flex items-center justify-between gap-3">
-            <dt class="text-sm text-muted">
-              获得点数
-            </dt><dd class="text-xl font-bold text-primary tabular-nums">
-              {{ (confirmation.coinAmount * confirmation.pointsPerCoin).toLocaleString() }} 点
-            </dd>
-          </div>
-          <div class="flex items-center justify-between gap-3 text-xs text-muted">
-            <dt>兑换比例</dt><dd>1 云币 = {{ confirmation.pointsPerCoin }} AI 点数</dd>
-          </div>
-        </dl>
-        <p v-if="exchange.error.value" class="text-sm text-error" role="alert">
-          {{ exchange.error.value }}
+        <p v-if="phase !== 'review'" class="rounded-xl bg-primary/5 p-3 text-sm leading-relaxed" role="status">
+          {{ exchange.submitting.value ? '正在确认兑换结果，请稍候…' : '结果待确认，重试不会重复扣币。' }}
         </p>
-        <div class="flex justify-end gap-2">
+        <p v-else class="rounded-xl bg-primary/5 p-3 text-sm leading-relaxed text-muted">
+          兑换后无法兑回云币，请确认数量。
+        </p>
+        <div class="flex flex-wrap justify-end gap-3">
           <AppButton color="neutral" variant="outline" :disabled="exchange.submitting.value" @click="modalOpen = false">
             返回
           </AppButton>
           <AppButton :loading="exchange.submitting.value" @click="confirm">
-            {{ exchange.pending.value ? '重试本次兑换' : '确认兑换' }}
+            {{ exchange.submitting.value ? '处理中' : pending ? '重试本次兑换' : '确认兑换' }}
           </AppButton>
         </div>
       </div>
@@ -299,14 +318,40 @@ onMounted(() => {
 .exchange-footer {
   border-top: 1px solid var(--ylf-c-border);
 }
-.exchange-receipt {
-  border-radius: var(--ylf-radius);
-  background: var(--ylf-c-bg-soft);
-}
 .exchange-success {
   border-radius: var(--ylf-radius);
   background: var(--ylf-status-success-soft);
   color: var(--ylf-status-success-text);
+}
+.receipt-motion {
+  flex: none;
+  width: min(38%, 10rem);
+  margin: 0;
+}
+.review-motion {
+  margin-bottom: var(--ylf-space-3);
+}
+@media (max-height: 480px) {
+  .review-motion {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .preview-shift {
+    animation: preview-shift 520ms var(--ylf-ease-standard);
+  }
+}
+@keyframes preview-shift {
+  0% {
+    transform: translateX(-5px);
+  }
+  50% {
+    transform: translateX(4px) scale(1.2);
+    color: var(--ylf-c-brand);
+  }
+  100% {
+    transform: none;
+  }
 }
 /* 兑换方向箭头：云币缓缓流向点数 */
 .exchange-flow {
