@@ -73,12 +73,36 @@ describe('get /api/profile', () => {
     )
   })
 
+  it('aborts a stalled read and retries with a new signal inside the caller deadline', async () => {
+    h.upstreamFetch.raw.mockImplementationOnce(() => new Promise(() => {}))
+      .mockResolvedValueOnce({ status: 200, _data: profile })
+    const pending = profileHandler({ query: { userId: profile.userId } } as never)
+    await vi.advanceTimersByTimeAsync(1200)
+    await expect(pending).resolves.toEqual(profile)
+    expect(h.upstreamFetch.raw.mock.calls.map(([, options]) => options.signal.aborted)).toEqual([true, false])
+    expect(h.setResponseHeader).toHaveBeenCalledWith(expect.anything(), 'server-timing', 'profile;dur=1200')
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('bounds both identifier probes and a stalled retry to three seconds total', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    h.upstreamFetch.raw.mockImplementationOnce(() => new Promise(resolve => setTimeout(resolve, 900, { status: 404 })))
+      .mockImplementation(() => new Promise(() => {}))
+    const pending = profileHandler({ query: { identifier: 'alice' } } as never)
+    const check = expect(pending).rejects.toMatchObject({ statusCode: 502 })
+    await vi.advanceTimersByTimeAsync(3000)
+    await check
+    expect(h.upstreamFetch.raw).toHaveBeenCalledTimes(3)
+    expect(h.upstreamFetch.raw.mock.calls[2]![1].signal.aborted).toBe(true)
+    log.mockRestore()
+  })
+
   it('returns 502 after an unavailable upstream response', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     h.upstreamFetch.raw.mockResolvedValueOnce({ status: 503 })
     await expect(profileHandler({ query: { identifier: 'alice' } } as never)).rejects.toMatchObject({ statusCode: 502 })
     expect(h.upstreamFetch.raw).toHaveBeenCalledTimes(1)
-    expect(h.setResponseHeader).toHaveBeenLastCalledWith(expect.anything(), 'cache-control', 'no-store')
+    expect(h.setResponseHeader).toHaveBeenCalledWith(expect.anything(), 'cache-control', 'no-store')
     expect(log).toHaveBeenCalledOnce()
     log.mockRestore()
   })
@@ -89,9 +113,9 @@ describe('get /api/profile', () => {
     await expect(profileHandler({ query: { identifier: profile.userId } } as never)).resolves.toEqual(profile)
     expect(h.upstreamFetch.raw).toHaveBeenCalledWith('https://api.yunle.fun/v1/account/profiles', {
       query: { userId: profile.userId },
-      redirect: 'error',
+      redirect: 'manual',
       retry: 0,
-      timeout: 5_000,
+      signal: expect.any(AbortSignal),
       ignoreResponseError: true,
     })
     expect(h.setResponseHeader).toHaveBeenLastCalledWith(
@@ -124,7 +148,7 @@ describe('get /api/profile', () => {
     await expect(profileHandler({ query: { identifier: profile.userId } } as never)).rejects.toMatchObject({
       statusCode: 404,
     })
-    expect(h.setResponseHeader).toHaveBeenLastCalledWith(expect.anything(), 'cache-control', 'no-store')
+    expect(h.setResponseHeader).toHaveBeenCalledWith(expect.anything(), 'cache-control', 'no-store')
 
     await expect(profileHandler({ query: { identifier: profile.userId } } as never)).resolves.toEqual(profile)
     expect(h.upstreamFetch.raw).toHaveBeenCalledTimes(2)
@@ -202,6 +226,6 @@ describe('get /api/profile', () => {
 
     await expect(profileHandler({ query: { login: 'alice', fresh: '1' } } as never)).resolves.toEqual(updated)
     expect(h.upstreamFetch.raw).toHaveBeenCalledTimes(2)
-    expect(h.setResponseHeader).toHaveBeenLastCalledWith(expect.anything(), 'cache-control', 'no-store')
+    expect(h.setResponseHeader).toHaveBeenCalledWith(expect.anything(), 'cache-control', 'no-store')
   })
 })

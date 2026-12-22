@@ -1,9 +1,12 @@
 import type { PublicProfileLookup } from '../utils/public-profile'
 import type { UserProfile } from '~/types/social'
+import { withRequestDeadline } from '../../shared/utils/http'
 import { resolvePublicProfile } from '../utils/public-profile'
 import { fetchPublicProfileCached } from '../utils/public-profile-cache'
 
-const UPSTREAM_TIMEOUT_MS = 5_000
+// Leave room for EdgeOne routing inside the caller's five-second deadline.
+const LOOKUP_BUDGET_MS = 3_000
+const FIRST_ATTEMPT_MS = 1_200
 
 function firstQueryString(value: unknown): string {
   const candidate = Array.isArray(value) ? value[0] : value
@@ -70,34 +73,53 @@ export default defineEventHandler(async (event): Promise<UserProfile> => {
 
   const upstreamBase = `${upstreamOrigin}/v1/account/profiles`
   const cacheKey = buildCacheKey(upstreamBase, lookup)
-  const loadProfile = () => resolvePublicProfile(lookup, async (profileQuery) => {
-    const response = await $fetch.raw<UserProfile>(upstreamBase, {
-      query: profileQuery,
-      redirect: 'error',
-      retry: 0,
-      timeout: UPSTREAM_TIMEOUT_MS,
-      ignoreResponseError: true,
+  const loadProfile = () => {
+    // Both login and UID probes share one budget and at most one transport retry.
+    const deadline = Date.now() + LOOKUP_BUDGET_MS
+    let retried = false
+    return resolvePublicProfile(lookup, async (profileQuery) => {
+      const request = (limit: number) => {
+        const remaining = deadline - Date.now()
+        if (remaining <= 0)
+          throw new Error('Profile lookup deadline exceeded')
+        return withRequestDeadline(Math.min(limit, remaining), signal => $fetch.raw<UserProfile>(upstreamBase, {
+          query: profileQuery,
+          redirect: 'manual',
+          retry: 0,
+          signal,
+          ignoreResponseError: true,
+        }))
+      }
+      const response = await request(retried ? LOOKUP_BUDGET_MS : FIRST_ATTEMPT_MS).catch((error: unknown) => {
+        if (retried || !(error instanceof Error) || !['TimeoutError', 'FetchError'].includes(error.name))
+          throw error
+        retried = true
+        return request(LOOKUP_BUDGET_MS)
+      })
+      if (response.status === 404)
+        return null
+      if (response.status !== 200 || !response._data || typeof response._data.userId !== 'string')
+        throw new Error('Invalid public profile response')
+      return response._data
     })
-    if (response.status === 404)
-      return null
-    if (response.status !== 200 || !response._data || typeof response._data.userId !== 'string')
-      throw new Error('Invalid public profile response')
-    return response._data
-  })
+  }
 
+  const startedAt = Date.now()
   let profile: UserProfile | null
   try {
     profile = fresh
       ? await loadProfile()
       : await fetchPublicProfileCached(event, cacheKey, loadProfile)
   }
-  catch (error) {
+  catch {
     console.error('[profile-api] public profile request failed')
     throw createError({
       statusCode: 502,
       message: '公开用户资料服务暂时不可用',
-      cause: error,
     })
+  }
+  finally {
+    setResponseHeader(event, 'server-timing', `profile;dur=${Date.now() - startedAt}`)
   }
 
   if (!profile) {
