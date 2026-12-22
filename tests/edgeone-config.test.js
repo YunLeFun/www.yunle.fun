@@ -6,11 +6,11 @@ const config = JSON.parse(readFileSync(new URL('../edgeone.json', import.meta.ur
 const packageManifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 
 describe('edgeOne production configuration', () => {
-  it('uses the Nuxt full-stack build in bounded regions', () => {
+  it('runs mainland Nuxt functions in the same Guangzhou region as the account API', () => {
     expect(config.buildCommand).toBe('pnpm build')
     expect(config.nodeVersion).toBe('24.18.0')
     expect(config.cloudFunctions).toEqual({
-      mainlandRegions: ['ap-shanghai'],
+      mainlandRegions: ['ap-guangzhou'],
       overseasRegions: ['ap-singapore'],
       nodejs: { maxDuration: 30 },
     })
