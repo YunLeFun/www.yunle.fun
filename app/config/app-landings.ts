@@ -177,7 +177,7 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
         },
         {
           feature: '待办总条数上限',
-          free: '1,000 条（含已完成，删旧可释放名额；清单与分组不限）',
+          free: '2,000 条（含已完成，支持一键清理已完成释放名额；清单与分组不限）',
           member: '不限条数',
           selfHosted: '不限（支持 TODO_FREE_MAX_TASKS 自定义）',
         },
