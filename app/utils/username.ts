@@ -5,12 +5,14 @@ export const USERNAME_RULE_DESCRIPTION = '用户名需为 6-20 个字符，以�
 const AUTH_USERNAME_COMPATIBILITY_PATTERN = /^[a-z][\w-]{2,24}$/i
 const TEMPORARY_USERNAME_PATTERN = /^tmp_[0-9a-z]{6,16}$/i
 
+const SIMULATED_USERNAME_PATTERN = /^ylf_test_/i
+
 export function normalizeUsername(username: string) {
   return username.trim().toLowerCase()
 }
 
 export function isValidUsername(username: string) {
-  return USERNAME_PATTERN.test(username)
+  return USERNAME_PATTERN.test(username) && !SIMULATED_USERNAME_PATTERN.test(username)
 }
 
 /** 只用于登录和 Auth 资料快照，兼容新规范生效前已经存在的账号。 */
@@ -34,7 +36,7 @@ export function getUsernameRuleChecks(username: string): UsernameRuleCheck[] {
   }
   const hasValidLength = username.length >= USERNAME_MIN_LENGTH && username.length <= USERNAME_MAX_LENGTH
   const hasValidLeading = /^[a-z]/.test(username)
-  const hasValidCharset = /^[0-9a-z_-]+$/.test(username) && !isTemporaryUsername(username)
+  const hasValidCharset = /^[0-9a-z_-]+$/.test(username) && !isTemporaryUsername(username) && !SIMULATED_USERNAME_PATTERN.test(username)
 
   return [
     {
@@ -66,7 +68,7 @@ export function getUsernameValidationError(username: string) {
     return '用户名必须以字母开头'
   if (!USERNAME_PATTERN.test(username))
     return '只允许小写字母、数字、下划线和连字符'
-  if (isTemporaryUsername(username))
+  if (isTemporaryUsername(username) || SIMULATED_USERNAME_PATTERN.test(username))
     return '该用户名使用了系统保留格式，请换一个试试'
   return ''
 }

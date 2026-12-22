@@ -12,6 +12,16 @@ import {
 } from '../app/utils/username'
 
 describe('username utilities', () => {
+  it('reserves simulated usernames for new claims while keeping existing accounts usable', () => {
+    const name = normalizeUsername(' YLF_Test_Editor ')
+    expect(isValidUsername(name)).toBe(false)
+    expect(getUsernameValidationError(name)).toContain('系统保留')
+    expect(getUsernameRuleChecks(name).some(check => check.state === 'fail')).toBe(true)
+    expect(isTemporaryUsername(name)).toBe(false)
+    expect(isAuthUsernameCompatible(name)).toBe(true)
+    expect(getUsernameValidationError('test_editor')).toBe('')
+  })
+
   it('uses the canonical lowercase 6-20 character username contract', () => {
     expect(normalizeUsername('  Yuier  ')).toBe('yuier')
     expect(isValidUsername('yuier')).toBe(false)
