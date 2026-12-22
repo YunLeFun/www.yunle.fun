@@ -57,7 +57,7 @@ mockNuxtImport('useSignIn', () => () => ({
   longestStreak: ref(0),
   weekProgress: ref(0),
   weekLen: ref(7),
-  milestoneReward: ref(10),
+  milestoneReward: ref(3),
   history: ref([]),
   historyVersion: ref(0),
   historyLoading: ref(false),

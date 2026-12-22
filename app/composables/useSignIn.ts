@@ -151,7 +151,7 @@ export function useSignIn() {
   const longestStreak = computed(() => status.value?.longestStreak ?? 0)
   const weekProgress = computed(() => status.value?.weekProgress ?? 0)
   const weekLen = computed(() => status.value?.weekLen ?? 7)
-  const milestoneReward = computed(() => status.value?.milestoneReward ?? 10)
+  const milestoneReward = computed(() => status.value?.milestoneReward ?? 3)
 
   /** 拉取今日签到态（只读） */
   async function fetchStatus(userId?: string, options?: { force?: boolean }): Promise<SignInStatus | null> {

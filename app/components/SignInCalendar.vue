@@ -93,7 +93,7 @@ const grid = computed(() => {
       const milestone = !!rec?.milestone
       const title = future
         ? ''
-        : `${dateKey} · ${rec ? `签到 +${rec.coins} 云币${milestone ? '（里程碑）' : ''}` : '未签到'}`
+        : `${dateKey} · ${rec ? `签到 +${rec.coins} 云币${rec.isMember ? '（会员双倍）' : ''}${milestone ? ' · 里程碑' : ''}` : '未签到'}`
       col.push({ idx, future, level, milestone, title })
     }
     weeks.push(col)
@@ -211,10 +211,10 @@ onBeforeUnmount(() => {
         <span class="sign-in-heatmap__legend-cell sign-in-heatmap__cell--empty" />未签
         <span class="sign-in-heatmap__legend-cell sign-in-heatmap__cell--level-1" />+1
         <span class="sign-in-heatmap__legend-cell sign-in-heatmap__cell--level-2" />
-        <span>+2 云币</span>
+        <span title="会员每日登录享双倍云币">+2 会员</span>
         <span class="mx-0.5 opacity-50">·</span>
         <span class="sign-in-heatmap__legend-cell sign-in-heatmap__cell--milestone" />
-        <span>里程碑</span>
+        <span :title="`连续满 ${weekLen} 天额外奖励 +${milestoneReward} 云币`">里程碑</span>
       </div>
       <span>近一年累计签到 {{ history.length }} 天</span>
     </div>

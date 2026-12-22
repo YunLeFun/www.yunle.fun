@@ -393,7 +393,7 @@ onMounted(() => {
               会员即将到期，续费以免权益中断
             </p>
             <p v-else-if="coin.account.value && !coin.isMember.value" class="text-xs/relaxed text-muted">
-              跨应用通用、数据同步，部分功能免扣云币
+              跨应用通用、数据同步，每日签到双倍云币，部分功能免扣
             </p>
           </div>
           <div class="relative pt-4">

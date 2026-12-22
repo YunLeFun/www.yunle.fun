@@ -38,7 +38,7 @@ const Harness = defineComponent({
   },
 })
 const restricted = { result: { ok: false, code: 'synthetic_action_forbidden', retryable: false } }
-const signed = { balance: 21, reward: 1, alreadySigned: false, dateKey: '2026-10-16', isMember: false, currentStreak: 1, longestStreak: 1, weekProgress: 1, weekLen: 7, milestoneReward: 10, milestone: null }
+const signed = { balance: 21, reward: 1, alreadySigned: false, dateKey: '2026-10-16', isMember: false, currentStreak: 1, longestStreak: 1, weekProgress: 1, weekLen: 7, milestoneReward: 3, milestone: null }
 const regularUser = (id: string): User => ({ id, role: 'USER', hasPassword: true, providers: [], identities: [], createdAt: '', updatedAt: '' })
 
 describe('test-account session feature restrictions', () => {
@@ -328,6 +328,8 @@ describe('test-account session feature restrictions', () => {
     const calendar = await mountSuspended(SignInCalendar)
     await flushPromises()
     expect(h.callFunction).not.toHaveBeenCalled()
+    expect(calendar.text()).toContain('满 7 天额外奖励 +3 云币')
+    expect(calendar.text()).toContain('+2 会员')
 
     useState<number>('signin_history_version').value += 1
     await flushPromises()
