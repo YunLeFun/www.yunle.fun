@@ -74,6 +74,9 @@ describe('edgeOne production configuration', () => {
     expect(config.headers.indexOf(aasaRule)).toBeLessThan(config.headers.findIndex(rule => rule.source === '/*'))
     expect(headers['Content-Type']).toBe('application/json')
     const appIDs = ['QT792GAY4C.fun.yunle.apps', 'QT792GAY4C.fun.yunle.apps.native-dev']
+    expect(aasa.applinks).toEqual({
+      details: [{ appIDs, components: [{ '/': '/u/*' }] }],
+    })
     expect(aasa.webcredentials).toEqual({ apps: appIDs })
   })
 

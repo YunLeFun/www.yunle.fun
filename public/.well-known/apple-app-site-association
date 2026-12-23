@@ -1,4 +1,17 @@
 {
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "QT792GAY4C.fun.yunle.apps",
+          "QT792GAY4C.fun.yunle.apps.native-dev"
+        ],
+        "components": [
+          { "/": "/u/*" }
+        ]
+      }
+    ]
+  },
   "webcredentials": {
     "apps": [
       "QT792GAY4C.fun.yunle.apps",
