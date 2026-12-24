@@ -1,5 +1,7 @@
 /** 多端客户端下载配置（Web / 移动端 / 桌面端 / 开源发行版） */
 export interface AppClientDownloads {
+  /** R2 统一多端自动分发标识（仅官方第一方应用，对应 dl.yunle.fun/<prefix>/clients-latest.json） */
+  releasePrefix?: string
   web?: false | {
     description?: string
     badgeLabel?: string

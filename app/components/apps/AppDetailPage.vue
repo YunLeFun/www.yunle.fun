@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import type { ClientReleaseManifest } from '#shared/utils/client-release-manifest'
 import type { AppSupport } from '~/composables/useAppTips'
 import type { AppClientDownloads, AppRecord } from '~/types/app'
 import type { ExplorerApp } from '~/types/app-explorer'
 import type { UserProfile } from '~/types/social'
+import { isValidReleasePrefix } from '#shared/utils/client-release-manifest'
 import AppDetailHero from '~/components/apps/AppDetailHero.vue'
 import AppDiscoveryCard from '~/components/apps/AppDiscoveryCard.vue'
 import { isOfficialOwner } from '~/config'
@@ -179,9 +181,45 @@ const runtimeClientOverrides = computed<AppClientDownloads | undefined>(() => {
   return resolveLandingClientOverrides(activeSlug, config.public as Record<string, unknown>)
 })
 
+const officialReleasePrefix = computed<string | null>(() => {
+  const app = appData.value
+  if (!app || app.isOfficial !== true)
+    return null
+  const prefix = app.clients?.releasePrefix
+  return isValidReleasePrefix(prefix) ? prefix : null
+})
+
+const { data: releaseManifestData } = await useAsyncData<ClientReleaseManifest | null>(
+  () => `app-release:${officialReleasePrefix.value || 'none'}`,
+  async () => {
+    const prefix = officialReleasePrefix.value
+    if (!prefix)
+      return null
+    const res = await $fetch<{ manifest: ClientReleaseManifest }>(`/api/apps-platform/releases/${encodeURIComponent(prefix)}`, {
+      timeout: 4000,
+      retry: 0,
+    }).catch(() => null)
+    if (!res?.manifest || res.manifest.product !== prefix)
+      return null
+    return res.manifest
+  },
+  { watch: [officialReleasePrefix] },
+)
+
+const matchedReleaseManifest = computed<ClientReleaseManifest | null>(() => {
+  const prefix = officialReleasePrefix.value
+  const manifest = releaseManifestData.value
+  if (!prefix || !manifest || manifest.product !== prefix)
+    return null
+  return manifest
+})
+
 const detailMeta = computed(() =>
   appData.value
-    ? resolveAppDetailMeta(appData.value, { clientOverrides: runtimeClientOverrides.value })
+    ? resolveAppDetailMeta(appData.value, {
+        clientOverrides: runtimeClientOverrides.value,
+        releaseManifest: matchedReleaseManifest.value,
+      })
     : null,
 )
 

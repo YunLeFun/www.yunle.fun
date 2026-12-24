@@ -17,6 +17,7 @@ const h = vi.hoisted(() => ({
   user: undefined as unknown as Ref<{ id: string, login?: string } | null>,
   ssrApp: undefined as unknown as Ref<AppRecord | null>,
   windowsRelease: undefined as unknown as Ref<{ version: string } | null>,
+  releaseManifest: undefined as unknown as Ref<Record<string, unknown> | null>,
   getAppBySlug: vi.fn(),
   deleteApp: vi.fn(),
   getOfficialApps: vi.fn(),
@@ -28,7 +29,14 @@ const h = vi.hoisted(() => ({
 }))
 
 mockNuxtImport('useRoute', () => () => h.route)
-mockNuxtImport('useAsyncData', () => (key: unknown) => ({ data: key === 'todo-windows-release' ? h.windowsRelease : h.ssrApp }))
+mockNuxtImport('useAsyncData', () => (key: unknown) => {
+  const resolved = typeof key === 'function' ? String((key as () => unknown)()) : String(key ?? '')
+  if (resolved === 'todo-windows-release')
+    return { data: h.windowsRelease }
+  if (resolved.startsWith('app-release:'))
+    return { data: h.releaseManifest }
+  return { data: h.ssrApp }
+})
 mockNuxtImport('useTcbAuth', () => () => ({ user: h.user }))
 mockNuxtImport('useApps', () => () => ({ getAppBySlug: h.getAppBySlug, deleteApp: h.deleteApp }))
 mockNuxtImport('usePublicApps', () => () => ({ getOfficialApps: h.getOfficialApps }))
@@ -98,6 +106,7 @@ describe('appDetailPage', () => {
     h.user = ref(null)
     h.ssrApp = ref(null)
     h.windowsRelease = ref(null)
+    h.releaseManifest = ref(null)
     h.getAppBySlug.mockReset().mockResolvedValue(aiSfcApp)
     h.deleteApp.mockReset().mockResolvedValue(undefined)
     h.getOfficialApps.mockReset().mockResolvedValue([
@@ -608,5 +617,91 @@ describe('appDetailPage', () => {
       HTMLCanvasElement.prototype.getContext = origGetContext
       Object.defineProperty(window, 'devicePixelRatio', { value: originalDpr, configurable: true })
     }
+  })
+
+  it('renders manifest-driven multi-arch downloads for an official app with no curated landing', async () => {
+    const padApp: AppRecord = {
+      ...aiSfcApp,
+      _id: 'pad-db-id',
+      marketShortName: 'pad',
+      slug: 'pad',
+      name: '云板',
+      description: '零账号、纯本地跨端触控板',
+      githubRepo: 'YunLeFun/pad',
+      websiteUrl: 'https://pad.yunle.fun',
+      clients: {
+        releasePrefix: 'pad',
+        web: false,
+        ios: { testFlightUrl: 'https://testflight.apple.com/join/7fDMkuy6', minimumVersion: 'iOS 17.0+' },
+      },
+    }
+    h.route.path = '/apps/pad'
+    h.route.params = { slug: 'pad' }
+    h.ssrApp = ref(padApp)
+    h.releaseManifest = ref({
+      schemaVersion: 1,
+      product: 'pad',
+      updatedAt: '2026-12-24T04:00:00.000Z',
+      platforms: {
+        macos: {
+          version: '0.1.1',
+          tag: 'macos-v0.1.1',
+          publishedAt: '2026-12-24T04:00:00.000Z',
+          prerelease: false,
+          minimumVersion: 'macOS 14.0+',
+          checksumsUrl: 'https://dl.yunle.fun/pad/macos-v0.1.1/SHA256SUMS.txt',
+          assets: [{
+            id: 'macos-dmg',
+            kind: 'dmg',
+            arch: 'universal',
+            label: '下载 macOS DMG',
+            fileName: 'YunPadMac-0.1.1.dmg',
+            url: 'https://dl.yunle.fun/pad/macos-v0.1.1/YunPadMac-0.1.1.dmg',
+            size: 123456,
+            sha256: 'a'.repeat(64),
+          }],
+        },
+        windows: {
+          version: '0.2.0',
+          tag: 'windows-v0.2.0',
+          publishedAt: '2026-12-24T04:00:00.000Z',
+          prerelease: false,
+          checksumsUrl: 'https://dl.yunle.fun/pad/windows-v0.2.0/SHA256SUMS.txt',
+          assets: [
+            {
+              id: 'win-x64',
+              kind: 'portable',
+              arch: 'x64',
+              label: '下载 x64 EXE',
+              fileName: 'YunPadWin-amd64.exe',
+              url: 'https://dl.yunle.fun/pad/windows-v0.2.0/YunPadWin-amd64.exe',
+              size: 4000,
+              sha256: 'b'.repeat(64),
+            },
+            {
+              id: 'win-arm64',
+              kind: 'portable',
+              arch: 'arm64',
+              label: '下载 ARM64 EXE',
+              fileName: 'YunPadWin-arm64.exe',
+              url: 'https://dl.yunle.fun/pad/windows-v0.2.0/YunPadWin-arm64.exe',
+              size: 4100,
+              sha256: 'c'.repeat(64),
+            },
+          ],
+        },
+      },
+    })
+
+    const wrapper = await mountDetailPage()
+    await flushPromises()
+    const html = wrapper.html()
+    expect(html).toContain('https://dl.yunle.fun/pad/macos-v0.1.1/YunPadMac-0.1.1.dmg')
+    expect(html).toContain('https://dl.yunle.fun/pad/windows-v0.2.0/YunPadWin-amd64.exe')
+    expect(html).toContain('https://dl.yunle.fun/pad/windows-v0.2.0/YunPadWin-arm64.exe')
+    expect(html).toContain('https://testflight.apple.com/join/7fDMkuy6')
+    expect(html).toContain('按设备选择合适的客户端版本')
+    expect(html).not.toContain('云乐坊账号实时同步')
+    expect(html).not.toContain('打开网页版')
   })
 })

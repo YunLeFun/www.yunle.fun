@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AppDetailMeta } from '~/utils/app-detail'
+import type { AppDetailMeta, ClientDownloadAsset } from '~/utils/app-detail'
 import { getAppChangelogSource } from '#shared/utils/app-changelog'
 import { todoWindowsDownloads, todoWindowsFallback, todoWindowsFallbackVersion } from '#shared/utils/todo-windows'
 import { useSaierWindowsRelease } from '~/composables/useSaierWindowsRelease'
@@ -35,20 +35,23 @@ interface PlatformDownloadCard {
 const clients = computed(() => props.meta.clients)
 const saierRelease = useSaierWindowsRelease(() =>
   props.meta.landing?.slug === 'saier'
+  && clients.value.windowsAssets.length === 0
+  && clients.value.macosAssets.length === 0
   && (clients.value.windowsInstallerUrl === saierWindowsFallback.installer
     || clients.value.macosDmgUrl === saierMacosFallback),
 )
 const saierWindows = computed(() =>
-  saierRelease.value && clients.value.windowsInstallerUrl === saierWindowsFallback.installer
+  saierRelease.value && clients.value.windowsAssets.length === 0 && clients.value.windowsInstallerUrl === saierWindowsFallback.installer
     ? saierRelease.value
     : null,
 )
 const saierMacos = computed(() =>
-  saierRelease.value?.macosDmg && clients.value.macosDmgUrl === saierMacosFallback
+  saierRelease.value?.macosDmg && clients.value.macosAssets.length === 0 && clients.value.macosDmgUrl === saierMacosFallback
     ? { dmgUrl: saierRelease.value.macosDmg, version: saierRelease.value.version }
     : null,
 )
 const officialTodo = computed(() => props.meta.landing?.slug === 'todo'
+  && clients.value.windowsAssets.length === 0
   && clients.value.windowsInstallerUrl === todoWindowsFallback.installerUrl
   && clients.value.windowsArm64Url === todoWindowsFallback.arm64Url)
 const { data: todoRelease } = useAsyncData('todo-windows-release', async () => {
@@ -85,6 +88,27 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
     })
   }
 
+  function formatVersionMeta(minVersion: string | null, version: string | null | undefined, statusLabel: string | null, hasActions: boolean) {
+    const cleanVer = version ? `v${version.replace(/^v/i, '')}` : null
+    const combined = [minVersion, cleanVer].filter(Boolean).join(' · ')
+    if (combined)
+      return combined
+    return !hasActions ? statusLabel : null
+  }
+
+  function pushManifestAssets(actions: PlatformAction[], assets: ClientDownloadAsset[], hadStoreAction: boolean) {
+    assets.forEach((asset, index) => {
+      const secondary = hadStoreAction || index > 0
+      actions.push({
+        href: asset.url,
+        label: asset.label,
+        icon: asset.kind === 'portable' || asset.kind === 'zip' ? 'i-lucide-package' : 'i-lucide-download',
+        color: secondary ? 'neutral' : undefined,
+        variant: secondary ? 'outline' : undefined,
+      })
+    })
+  }
+
   if (c.hasIosClient) {
     const actions: PlatformAction[] = []
     if (c.iosAppStoreUrl) {
@@ -107,33 +131,41 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
       id: 'ios',
       title: 'iOS / iPadOS',
       icon: 'i-ri-apple-fill',
-      topMeta: c.iosMinimumVersion,
-      description: c.iosDescription || `${props.appName} 原生 SwiftUI，支持桌面/锁屏小组件与快捷指令`,
+      topMeta: formatVersionMeta(c.iosMinimumVersion, null, c.iosStatusLabel, actions.length > 0),
+      description: c.iosDescription || `${props.appName} 原生 iOS / iPadOS 客户端`,
       actions,
     })
   }
 
-  if (c.androidApkUrl) {
+  if (c.hasAndroidClient) {
+    const actions: PlatformAction[] = []
+    if (c.androidAssets.length > 0)
+      pushManifestAssets(actions, c.androidAssets, false)
+    else if (c.androidApkUrl)
+      actions.push({ href: c.androidApkUrl, label: '下载 APK', icon: 'i-lucide-download' })
     cards.push({
       id: 'android',
       title: 'Android',
       icon: 'i-ri-android-fill',
-      topMeta: c.androidMinimumVersion,
-      description: c.androidDescription || '原生 Jetpack Compose，支持 3 款 Glance 小组件与本地提醒',
-      actions: [{ href: c.androidApkUrl, label: '下载 APK', icon: 'i-lucide-download' }],
+      topMeta: formatVersionMeta(c.androidMinimumVersion, c.androidVersion, c.androidStatusLabel, actions.length > 0),
+      description: c.androidDescription || `${props.appName} 原生 Android 客户端`,
+      actions,
     })
   }
 
-  const windowsVersion = todoWindows.value?.version ?? saierWindows.value?.version
+  const windowsVersion = c.windowsVersion ?? todoWindows.value?.version ?? saierWindows.value?.version
   const desktopSpecs: Array<{
     enabled: boolean
     id: 'macos' | 'windows' | 'linux'
     title: string
     icon: string
     storeUrl?: string | null
+    assets: ClientDownloadAsset[]
     url: string | null
     defaultActionLabel: string
     minVersion: string | null
+    version: string | null | undefined
+    statusLabel: string | null
     description: string | null
     defaultDescription: string
   }> = [
@@ -143,11 +175,14 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
       title: 'macOS',
       icon: 'i-ri-finder-fill',
       storeUrl: c.macosAppStoreUrl,
+      assets: c.macosAssets,
       url: saierMacos.value?.dmgUrl ?? c.macosDmgUrl,
       defaultActionLabel: c.macosActionLabel || '下载 macOS DMG',
-      minVersion: saierMacos.value?.version ? [c.macosMinimumVersion, `v${saierMacos.value.version}`].filter(Boolean).join(' · ') : c.macosMinimumVersion,
+      minVersion: c.macosMinimumVersion,
+      version: c.macosVersion ?? saierMacos.value?.version,
+      statusLabel: c.macosStatusLabel,
       description: c.macosDescription,
-      defaultDescription: '原生桌面客户端，支持系统级压感与本地高性能渲染',
+      defaultDescription: `${props.appName} 原生 macOS 客户端`,
     },
     {
       enabled: c.hasWindowsClient,
@@ -155,22 +190,28 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
       title: 'Windows',
       icon: 'i-ri-windows-fill',
       storeUrl: c.windowsStoreUrl,
+      assets: c.windowsAssets,
       url: todoWindows.value?.installerUrl ?? saierWindows.value?.installer ?? c.windowsInstallerUrl,
       defaultActionLabel: c.windowsActionLabel || '下载 Windows 安装包',
-      minVersion: windowsVersion ? [c.windowsMinimumVersion, `v${windowsVersion}`].filter(Boolean).join(' · ') : c.windowsMinimumVersion,
+      minVersion: c.windowsMinimumVersion,
+      version: windowsVersion,
+      statusLabel: c.windowsStatusLabel,
       description: c.windowsDescription,
-      defaultDescription: '原生桌面客户端，支持高帧率绘制与本地工程存盘',
+      defaultDescription: `${props.appName} 原生 Windows 客户端`,
     },
     {
       enabled: c.hasLinuxClient,
       id: 'linux',
       title: 'Linux',
       icon: 'i-lucide-terminal',
+      assets: c.linuxAssets,
       url: c.linuxPackageUrl,
       defaultActionLabel: c.linuxActionLabel || '下载 Linux 安装包',
       minVersion: c.linuxMinimumVersion,
+      version: c.linuxVersion,
+      statusLabel: c.linuxStatusLabel,
       description: c.linuxDescription,
-      defaultDescription: '原生桌面客户端，支持开源桌面发行版打包',
+      defaultDescription: `${props.appName} 原生 Linux 客户端`,
     },
   ]
 
@@ -186,37 +227,42 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
         trailing: true,
       })
     }
-    if (spec.url) {
-      actions.push({
-        href: spec.url,
-        label: spec.defaultActionLabel,
-        icon: 'i-lucide-download',
-        variant: spec.storeUrl ? 'outline' : undefined,
-      })
+    if (spec.assets.length > 0) {
+      pushManifestAssets(actions, spec.assets, Boolean(spec.storeUrl))
     }
-    if (spec.id === 'windows' && c.windowsArm64Url) {
-      actions.push({
-        href: todoWindows.value?.arm64Url ?? c.windowsArm64Url,
-        label: '下载 ARM64 ZIP',
-        icon: 'i-lucide-download',
-        color: 'neutral',
-        variant: 'outline',
-      })
-    }
-    if (spec.id === 'windows' && saierWindows.value) {
-      actions.push({
-        href: saierWindows.value.portable,
-        label: '下载便携版 (.zip)',
-        icon: 'i-lucide-package',
-        color: 'neutral',
-        variant: 'outline',
-      })
+    else {
+      if (spec.url) {
+        actions.push({
+          href: spec.url,
+          label: spec.defaultActionLabel,
+          icon: 'i-lucide-download',
+          variant: spec.storeUrl ? 'outline' : undefined,
+        })
+      }
+      if (spec.id === 'windows' && c.windowsArm64Url) {
+        actions.push({
+          href: todoWindows.value?.arm64Url ?? c.windowsArm64Url,
+          label: '下载 ARM64 ZIP',
+          icon: 'i-lucide-download',
+          color: 'neutral',
+          variant: 'outline',
+        })
+      }
+      if (spec.id === 'windows' && saierWindows.value) {
+        actions.push({
+          href: saierWindows.value.portable,
+          label: '下载便携版 (.zip)',
+          icon: 'i-lucide-package',
+          color: 'neutral',
+          variant: 'outline',
+        })
+      }
     }
     cards.push({
       id: spec.id,
       title: spec.title,
       icon: spec.icon,
-      topMeta: spec.minVersion,
+      topMeta: formatVersionMeta(spec.minVersion, spec.version, spec.statusLabel, actions.length > 0),
       description: spec.description || spec.defaultDescription,
       actions,
     })
@@ -261,7 +307,7 @@ onMounted(() => {
         客户端下载
       </h2>
       <span class="text-xs text-dimmed">
-        {{ meta.landing?.clientsSubtitle || '跨端数据与云乐坊账号实时同步' }}
+        {{ meta.landing?.clientsSubtitle || '按设备选择合适的客户端版本' }}
       </span>
     </div>
 

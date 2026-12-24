@@ -1,6 +1,8 @@
+import type { ClientPlatformRelease, ClientReleaseAsset, ClientReleaseManifest } from '#shared/utils/client-release-manifest'
 import type { AppLandingConfig } from '~/config/app-landings'
 import type { AppClientDownloads, AppRecord } from '~/types/app'
 import type { ExplorerApp, ExplorerCategoryId } from '~/types/app-explorer'
+import { isValidReleasePrefix } from '#shared/utils/client-release-manifest'
 import { isOfficialOwner } from '~/config'
 import { appExplorerMeta } from '~/config/app-explorer'
 import { appIcons, resolveAppIconSrc } from '~/config/app-icons'
@@ -11,7 +13,10 @@ import { normalizeExplorerApps } from '~/utils/app-explorer'
 const GITHUB_REPO_PATTERN = /^[\w.-]+\/[\w.-]+$/
 const HEX_COLOR_PATTERN = /^#([\da-f]{3}|[\da-f]{6})$/i
 
+export type ClientDownloadAsset = Pick<ClientReleaseAsset, 'id' | 'kind' | 'arch' | 'label' | 'url' | 'sha256' | 'size'>
+
 export interface ResolvedAppClients {
+  releasePrefix: string | null
   webDescription: string | null
   webBadgeLabel: string | null
   webActionLabel: string | null
@@ -21,11 +26,15 @@ export interface ResolvedAppClients {
   iosStatusLabel: string | null
   iosDescription: string | null
   androidApkUrl: string | null
+  androidVersion: string | null
+  androidAssets: ClientDownloadAsset[]
   androidMinimumVersion: string | null
   androidStatusLabel: string | null
   androidDescription: string | null
   macosAppStoreUrl: string | null
   macosDmgUrl: string | null
+  macosVersion: string | null
+  macosAssets: ClientDownloadAsset[]
   macosMinimumVersion: string | null
   macosStatusLabel: string | null
   macosDescription: string | null
@@ -33,11 +42,15 @@ export interface ResolvedAppClients {
   windowsStoreUrl: string | null
   windowsInstallerUrl: string | null
   windowsArm64Url: string | null
+  windowsVersion: string | null
+  windowsAssets: ClientDownloadAsset[]
   windowsMinimumVersion: string | null
   windowsStatusLabel: string | null
   windowsDescription: string | null
   windowsActionLabel: string | null
   linuxPackageUrl: string | null
+  linuxVersion: string | null
+  linuxAssets: ClientDownloadAsset[]
   linuxMinimumVersion: string | null
   linuxStatusLabel: string | null
   linuxDescription: string | null
@@ -265,11 +278,12 @@ function resolveVerifiedDownloadUrl(candidate: unknown, allowedHosts: readonly s
  * @param app - Raw app record
  * @param options - Optional resolution overrides
  * @param options.clientOverrides - Runtime client download overrides
+ * @param options.releaseManifest - Verified multi-platform R2 release manifest
  * @returns Enriched detail metadata for UI rendering
  */
 export function resolveAppDetailMeta(
   app: AppRecord,
-  options: { clientOverrides?: AppClientDownloads } = {},
+  options: { clientOverrides?: AppClientDownloads, releaseManifest?: ClientReleaseManifest | null } = {},
 ): AppDetailMeta {
   const explorerWithoutTheme = normalizeExplorerApps([{ ...app, themeColor: undefined }])[0]!
   const isOfficial = Boolean(app.isOfficial) || isOfficialOwner(app.ownerLogin)
@@ -305,9 +319,23 @@ export function resolveAppDetailMeta(
   const docsUrl = resolveSafeUrl(app.docsUrl) ?? resolveSafeUrl(landing?.docsUrl)
 
   const overrides = options.clientOverrides
+  // Only trust releasePrefix when persisted isOfficial === true (never merely ownerLogin).
+  const candidatePrefix = app.isOfficial === true && isValidReleasePrefix(app.clients?.releasePrefix)
+    ? app.clients!.releasePrefix!
+    : null
+  const trustedManifest = candidatePrefix && options.releaseManifest?.product === candidatePrefix
+    ? options.releaseManifest
+    : null
+  const toAssets = (rel?: ClientPlatformRelease): ClientDownloadAsset[] =>
+    rel?.assets?.map(({ id, kind, arch, label, url, sha256, size }) => ({ id, kind, arch, label, url, sha256, size })) ?? []
+
+  // Once an official DB record opts into R2 release management via releasePrefix,
+  // do not let curated app-landings.ts fallbacks resurrect legacy hardcoded URLs.
+  const fallbackLandingClients = candidatePrefix ? undefined : landing?.clients
+
   const webConfigApp = typeof app.clients?.web === 'object' && app.clients.web !== null ? app.clients.web : undefined
   const webConfigOverrides = typeof overrides?.web === 'object' && overrides.web !== null ? overrides.web : undefined
-  const webConfigLanding = typeof landing?.clients?.web === 'object' && landing.clients.web !== null ? landing.clients.web : undefined
+  const webConfigLanding = typeof fallbackLandingClients?.web === 'object' && fallbackLandingClients.web !== null ? fallbackLandingClients.web : undefined
 
   const webDescription
     = webConfigApp?.description?.trim()
@@ -324,156 +352,172 @@ export function resolveAppDetailMeta(
       || webConfigOverrides?.actionLabel?.trim()
       || webConfigLanding?.actionLabel?.trim()
       || null
-  const webDisabled = app.clients?.web === false || overrides?.web === false || landing?.clients?.web === false
+  const webDisabled = app.clients?.web === false || overrides?.web === false || fallbackLandingClients?.web === false
 
   const iosAppStoreUrl
     = resolveVerifiedDownloadUrl(app.clients?.ios?.appStoreUrl, STORE_APP_STORE_HOSTS)
       ?? resolveVerifiedDownloadUrl(overrides?.ios?.appStoreUrl, STORE_APP_STORE_HOSTS)
-      ?? resolveVerifiedDownloadUrl(landing?.clients?.ios?.appStoreUrl, STORE_APP_STORE_HOSTS)
+      ?? resolveVerifiedDownloadUrl(fallbackLandingClients?.ios?.appStoreUrl, STORE_APP_STORE_HOSTS)
   const iosTestFlightUrl
     = resolveVerifiedDownloadUrl(app.clients?.ios?.testFlightUrl, STORE_TESTFLIGHT_HOSTS)
       ?? resolveVerifiedDownloadUrl(overrides?.ios?.testFlightUrl, STORE_TESTFLIGHT_HOSTS)
-      ?? resolveVerifiedDownloadUrl(landing?.clients?.ios?.testFlightUrl, STORE_TESTFLIGHT_HOSTS)
+      ?? resolveVerifiedDownloadUrl(fallbackLandingClients?.ios?.testFlightUrl, STORE_TESTFLIGHT_HOSTS)
   const iosMinimumVersion
     = app.clients?.ios?.minimumVersion?.trim()
       || overrides?.ios?.minimumVersion?.trim()
-      || landing?.clients?.ios?.minimumVersion?.trim()
+      || fallbackLandingClients?.ios?.minimumVersion?.trim()
       || null
   const iosStatusLabel
     = app.clients?.ios?.statusLabel?.trim()
       || overrides?.ios?.statusLabel?.trim()
-      || landing?.clients?.ios?.statusLabel?.trim()
+      || fallbackLandingClients?.ios?.statusLabel?.trim()
       || null
   const iosDescription
     = app.clients?.ios?.description?.trim()
       || overrides?.ios?.description?.trim()
-      || landing?.clients?.ios?.description?.trim()
+      || fallbackLandingClients?.ios?.description?.trim()
       || null
 
+  const androidRelease = trustedManifest?.platforms.android
+  const androidAssets = toAssets(androidRelease)
+  const androidVersion = androidRelease?.version ?? null
   const androidApkUrl
     = resolveVerifiedDownloadUrl(app.clients?.android?.apkUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
       ?? resolveVerifiedDownloadUrl(overrides?.android?.apkUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
-      ?? resolveVerifiedDownloadUrl(landing?.clients?.android?.apkUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
+      ?? resolveVerifiedDownloadUrl(fallbackLandingClients?.android?.apkUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
   const androidMinimumVersion
     = app.clients?.android?.minimumVersion?.trim()
+      || androidRelease?.minimumVersion?.trim()
       || overrides?.android?.minimumVersion?.trim()
-      || landing?.clients?.android?.minimumVersion?.trim()
+      || fallbackLandingClients?.android?.minimumVersion?.trim()
       || null
   const androidStatusLabel
     = app.clients?.android?.statusLabel?.trim()
       || overrides?.android?.statusLabel?.trim()
-      || landing?.clients?.android?.statusLabel?.trim()
+      || fallbackLandingClients?.android?.statusLabel?.trim()
       || null
   const androidDescription
     = app.clients?.android?.description?.trim()
       || overrides?.android?.description?.trim()
-      || landing?.clients?.android?.description?.trim()
+      || fallbackLandingClients?.android?.description?.trim()
       || null
 
+  const macosRelease = trustedManifest?.platforms.macos
+  const macosAssets = toAssets(macosRelease)
+  const macosVersion = macosRelease?.version ?? null
   const macosAppStoreUrl
     = resolveVerifiedDownloadUrl(app.clients?.macos?.appStoreUrl, STORE_APP_STORE_HOSTS)
       ?? resolveVerifiedDownloadUrl(overrides?.macos?.appStoreUrl, STORE_APP_STORE_HOSTS)
-      ?? resolveVerifiedDownloadUrl(landing?.clients?.macos?.appStoreUrl, STORE_APP_STORE_HOSTS)
+      ?? resolveVerifiedDownloadUrl(fallbackLandingClients?.macos?.appStoreUrl, STORE_APP_STORE_HOSTS)
   const macosDmgUrl
     = resolveVerifiedDownloadUrl(app.clients?.macos?.dmgUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
       ?? resolveVerifiedDownloadUrl(overrides?.macos?.dmgUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
-      ?? resolveVerifiedDownloadUrl(landing?.clients?.macos?.dmgUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
+      ?? resolveVerifiedDownloadUrl(fallbackLandingClients?.macos?.dmgUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
   const macosMinimumVersion
     = app.clients?.macos?.minimumVersion?.trim()
+      || macosRelease?.minimumVersion?.trim()
       || overrides?.macos?.minimumVersion?.trim()
-      || landing?.clients?.macos?.minimumVersion?.trim()
+      || fallbackLandingClients?.macos?.minimumVersion?.trim()
       || null
   const macosStatusLabel
     = app.clients?.macos?.statusLabel?.trim()
       || overrides?.macos?.statusLabel?.trim()
-      || landing?.clients?.macos?.statusLabel?.trim()
+      || fallbackLandingClients?.macos?.statusLabel?.trim()
       || null
   const macosDescription
     = app.clients?.macos?.description?.trim()
       || overrides?.macos?.description?.trim()
-      || landing?.clients?.macos?.description?.trim()
+      || fallbackLandingClients?.macos?.description?.trim()
       || null
   const macosActionLabel
     = app.clients?.macos?.actionLabel?.trim()
       || overrides?.macos?.actionLabel?.trim()
-      || landing?.clients?.macos?.actionLabel?.trim()
+      || fallbackLandingClients?.macos?.actionLabel?.trim()
       || null
 
+  const windowsRelease = trustedManifest?.platforms.windows
+  const windowsAssets = toAssets(windowsRelease)
+  const windowsVersion = windowsRelease?.version ?? null
   const windowsStoreUrl
     = resolveVerifiedDownloadUrl(app.clients?.windows?.storeUrl, WINDOWS_STORE_HOSTS)
       ?? resolveVerifiedDownloadUrl(overrides?.windows?.storeUrl, WINDOWS_STORE_HOSTS)
-      ?? resolveVerifiedDownloadUrl(landing?.clients?.windows?.storeUrl, WINDOWS_STORE_HOSTS)
+      ?? resolveVerifiedDownloadUrl(fallbackLandingClients?.windows?.storeUrl, WINDOWS_STORE_HOSTS)
   const windowsInstallerUrl
     = resolveVerifiedDownloadUrl(app.clients?.windows?.installerUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
       ?? resolveVerifiedDownloadUrl(overrides?.windows?.installerUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
-      ?? resolveVerifiedDownloadUrl(landing?.clients?.windows?.installerUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
+      ?? resolveVerifiedDownloadUrl(fallbackLandingClients?.windows?.installerUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
   const windowsArm64Url
     = resolveVerifiedDownloadUrl(app.clients?.windows?.arm64Url, FIRST_PARTY_DOWNLOAD_HOSTS)
       ?? resolveVerifiedDownloadUrl(overrides?.windows?.arm64Url, FIRST_PARTY_DOWNLOAD_HOSTS)
-      ?? resolveVerifiedDownloadUrl(landing?.clients?.windows?.arm64Url, FIRST_PARTY_DOWNLOAD_HOSTS)
+      ?? resolveVerifiedDownloadUrl(fallbackLandingClients?.windows?.arm64Url, FIRST_PARTY_DOWNLOAD_HOSTS)
   const windowsMinimumVersion
     = app.clients?.windows?.minimumVersion?.trim()
+      || windowsRelease?.minimumVersion?.trim()
       || overrides?.windows?.minimumVersion?.trim()
-      || landing?.clients?.windows?.minimumVersion?.trim()
+      || fallbackLandingClients?.windows?.minimumVersion?.trim()
       || null
   const windowsStatusLabel
     = app.clients?.windows?.statusLabel?.trim()
       || overrides?.windows?.statusLabel?.trim()
-      || landing?.clients?.windows?.statusLabel?.trim()
+      || fallbackLandingClients?.windows?.statusLabel?.trim()
       || null
   const windowsDescription
     = app.clients?.windows?.description?.trim()
       || overrides?.windows?.description?.trim()
-      || landing?.clients?.windows?.description?.trim()
+      || fallbackLandingClients?.windows?.description?.trim()
       || null
   const windowsActionLabel
     = app.clients?.windows?.actionLabel?.trim()
       || overrides?.windows?.actionLabel?.trim()
-      || landing?.clients?.windows?.actionLabel?.trim()
+      || fallbackLandingClients?.windows?.actionLabel?.trim()
       || null
 
+  const linuxRelease = trustedManifest?.platforms.linux
+  const linuxAssets = toAssets(linuxRelease)
+  const linuxVersion = linuxRelease?.version ?? null
   const linuxPackageUrl
     = resolveVerifiedDownloadUrl(app.clients?.linux?.packageUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
       ?? resolveVerifiedDownloadUrl(overrides?.linux?.packageUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
-      ?? resolveVerifiedDownloadUrl(landing?.clients?.linux?.packageUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
+      ?? resolveVerifiedDownloadUrl(fallbackLandingClients?.linux?.packageUrl, FIRST_PARTY_DOWNLOAD_HOSTS)
   const linuxMinimumVersion
     = app.clients?.linux?.minimumVersion?.trim()
+      || linuxRelease?.minimumVersion?.trim()
       || overrides?.linux?.minimumVersion?.trim()
-      || landing?.clients?.linux?.minimumVersion?.trim()
+      || fallbackLandingClients?.linux?.minimumVersion?.trim()
       || null
   const linuxStatusLabel
     = app.clients?.linux?.statusLabel?.trim()
       || overrides?.linux?.statusLabel?.trim()
-      || landing?.clients?.linux?.statusLabel?.trim()
+      || fallbackLandingClients?.linux?.statusLabel?.trim()
       || null
   const linuxDescription
     = app.clients?.linux?.description?.trim()
       || overrides?.linux?.description?.trim()
-      || landing?.clients?.linux?.description?.trim()
+      || fallbackLandingClients?.linux?.description?.trim()
       || null
   const linuxActionLabel
     = app.clients?.linux?.actionLabel?.trim()
       || overrides?.linux?.actionLabel?.trim()
-      || landing?.clients?.linux?.actionLabel?.trim()
+      || fallbackLandingClients?.linux?.actionLabel?.trim()
       || null
 
   const explicitReleasesUrl
     = resolveVerifiedDownloadUrl(app.clients?.githubReleasesUrl, GITHUB_RELEASES_HOSTS)
       ?? resolveVerifiedDownloadUrl(overrides?.githubReleasesUrl, GITHUB_RELEASES_HOSTS)
-      ?? resolveVerifiedDownloadUrl(landing?.clients?.githubReleasesUrl, GITHUB_RELEASES_HOSTS)
+      ?? resolveVerifiedDownloadUrl(fallbackLandingClients?.githubReleasesUrl, GITHUB_RELEASES_HOSTS)
   const githubReleasesUrl = explicitReleasesUrl ?? (githubUrl ? `${githubUrl}/releases` : null)
   const releasesDescription
     = app.clients?.releasesDescription?.trim()
       || overrides?.releasesDescription?.trim()
-      || landing?.clients?.releasesDescription?.trim()
+      || fallbackLandingClients?.releasesDescription?.trim()
       || null
 
   // A description, preview label or repository alone does not provide a download.
   const hasIosClient = Boolean(iosAppStoreUrl || iosTestFlightUrl)
-  const hasAndroidClient = Boolean(androidApkUrl)
-  const hasMacosClient = Boolean(macosAppStoreUrl || macosDmgUrl)
-  const hasWindowsClient = Boolean(windowsStoreUrl || windowsInstallerUrl || windowsArm64Url)
-  const hasLinuxClient = Boolean(linuxPackageUrl)
+  const hasAndroidClient = Boolean(androidAssets.length > 0 || androidApkUrl)
+  const hasMacosClient = Boolean(macosAppStoreUrl || macosAssets.length > 0 || macosDmgUrl)
+  const hasWindowsClient = Boolean(windowsStoreUrl || windowsAssets.length > 0 || windowsInstallerUrl || windowsArm64Url)
+  const hasLinuxClient = Boolean(linuxAssets.length > 0 || linuxPackageUrl)
   const rawPrimaryUrl = websiteUrl ?? backupUrl
   const primaryUrl = webDisabled ? null : rawPrimaryUrl
   const infoWebsiteUrl = webDisabled ? rawPrimaryUrl : null
@@ -508,6 +552,7 @@ export function resolveAppDetailMeta(
     privacyPolicyUrl,
     docsUrl,
     clients: {
+      releasePrefix: candidatePrefix,
       webDescription,
       webBadgeLabel,
       webActionLabel,
@@ -517,11 +562,15 @@ export function resolveAppDetailMeta(
       iosStatusLabel,
       iosDescription,
       androidApkUrl,
+      androidVersion,
+      androidAssets,
       androidMinimumVersion,
       androidStatusLabel,
       androidDescription,
       macosAppStoreUrl,
       macosDmgUrl,
+      macosVersion,
+      macosAssets,
       macosMinimumVersion,
       macosStatusLabel,
       macosDescription,
@@ -529,11 +578,15 @@ export function resolveAppDetailMeta(
       windowsStoreUrl,
       windowsInstallerUrl,
       windowsArm64Url,
+      windowsVersion,
+      windowsAssets,
       windowsMinimumVersion,
       windowsStatusLabel,
       windowsDescription,
       windowsActionLabel,
       linuxPackageUrl,
+      linuxVersion,
+      linuxAssets,
       linuxMinimumVersion,
       linuxStatusLabel,
       linuxDescription,

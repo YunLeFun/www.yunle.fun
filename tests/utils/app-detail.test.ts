@@ -403,6 +403,119 @@ describe('app-detail utilities', () => {
     })
   })
 
+  describe('manifest-driven client downloads', () => {
+    const padManifest = {
+      schemaVersion: 1 as const,
+      product: 'pad',
+      updatedAt: '2026-12-24T04:00:00.000Z',
+      platforms: {
+        macos: {
+          version: '0.1.2',
+          tag: 'macos-v0.1.2',
+          publishedAt: '2026-12-24T04:00:00.000Z',
+          prerelease: false as const,
+          minimumVersion: 'macOS 14.0+',
+          checksumsUrl: 'https://dl.yunle.fun/pad/macos-v0.1.2/SHA256SUMS.txt',
+          assets: [{
+            id: 'macos-dmg',
+            kind: 'dmg' as const,
+            arch: 'universal' as const,
+            label: '下载 macOS DMG',
+            fileName: 'YunPadMac-0.1.2.dmg',
+            url: 'https://dl.yunle.fun/pad/macos-v0.1.2/YunPadMac-0.1.2.dmg',
+            size: 123456,
+            sha256: 'a'.repeat(64),
+          }],
+        },
+        windows: {
+          version: '0.2.0',
+          tag: 'windows-v0.2.0',
+          publishedAt: '2026-12-24T04:00:00.000Z',
+          prerelease: false as const,
+          checksumsUrl: 'https://dl.yunle.fun/pad/windows-v0.2.0/SHA256SUMS.txt',
+          assets: [
+            {
+              id: 'win-x64',
+              kind: 'portable' as const,
+              arch: 'x64' as const,
+              label: '下载 x64',
+              fileName: 'YunPadWin-amd64.exe',
+              url: 'https://dl.yunle.fun/pad/windows-v0.2.0/YunPadWin-amd64.exe',
+              size: 1000,
+              sha256: 'b'.repeat(64),
+            },
+            {
+              id: 'win-arm64',
+              kind: 'portable' as const,
+              arch: 'arm64' as const,
+              label: '下载 ARM64',
+              fileName: 'YunPadWin-arm64.exe',
+              url: 'https://dl.yunle.fun/pad/windows-v0.2.0/YunPadWin-arm64.exe',
+              size: 1100,
+              sha256: 'c'.repeat(64),
+            },
+          ],
+        },
+      },
+    }
+
+    it('activates native downloads from a valid manifest for persisted official apps with { web: false }', () => {
+      const pad = makeApp('pad', {
+        isOfficial: true,
+        websiteUrl: 'https://pad.yunle.fun',
+        clients: {
+          releasePrefix: 'pad',
+          web: false,
+          ios: { testFlightUrl: 'https://testflight.apple.com/join/7fDMkuy6' },
+        },
+      })
+      const meta = resolveAppDetailMeta(pad, { releaseManifest: padManifest })
+      expect(meta.primaryUrl).toBeNull()
+      expect(meta.infoWebsiteUrl).toBe('https://pad.yunle.fun/')
+      expect(meta.clients.hasWebClient).toBe(false)
+      expect(meta.clients.hasIosClient).toBe(true)
+      expect(meta.clients.hasMacosClient).toBe(true)
+      expect(meta.clients.macosVersion).toBe('0.1.2')
+      expect(meta.clients.macosAssets).toHaveLength(1)
+      expect(meta.clients.hasWindowsClient).toBe(true)
+      expect(meta.clients.windowsAssets).toHaveLength(2)
+      expect(meta.clients.hasNativeClients).toBe(true)
+    })
+
+    it('ignores releasePrefix and releaseManifest for non-official apps or mismatched products', () => {
+      const nonOfficial = makeApp('pad-clone', {
+        ownerLogin: 'YunYouJun',
+        isOfficial: false,
+        clients: { releasePrefix: 'pad' },
+      })
+      const meta1 = resolveAppDetailMeta(nonOfficial, { releaseManifest: padManifest })
+      expect(meta1.clients.releasePrefix).toBeNull()
+      expect(meta1.clients.macosAssets).toEqual([])
+      expect(meta1.clients.hasNativeClients).toBe(false)
+
+      const mismatched = makeApp('other', {
+        isOfficial: true,
+        clients: { releasePrefix: 'other' },
+      })
+      const meta2 = resolveAppDetailMeta(mismatched, { releaseManifest: padManifest })
+      expect(meta2.clients.releasePrefix).toBe('other')
+      expect(meta2.clients.macosAssets).toEqual([])
+    })
+
+    it('does not resurrect curated fallback platforms once an official record opts into releasePrefix', () => {
+      const dbTodo = makeApp('todo', {
+        isOfficial: true,
+        websiteUrl: 'https://todo.yunle.fun',
+        clients: { releasePrefix: 'todo', web: false },
+      })
+      const meta = resolveAppDetailMeta(dbTodo)
+      expect(meta.clients.hasWebClient).toBe(false)
+      expect(meta.clients.hasWindowsClient).toBe(false)
+      expect(meta.clients.hasMacosClient).toBe(false)
+      expect(meta.clients.hasNativeClients).toBe(false)
+    })
+  })
+
   describe('formatAppDate', () => {
     it('formats valid timestamps consistently in Asia/Shanghai and returns dash for invalid values', () => {
       expect(formatAppDate(Date.UTC(2026, 11, 7, 0, 0, 0))).toBe('2026年12月7日')
