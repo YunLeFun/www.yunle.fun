@@ -13,3 +13,8 @@ export function getAppDetailPath(app: Pick<AppRecord, 'slug'> & Partial<Pick<App
 export function matchesAppOwner(app: Pick<AppRecord, 'ownerLogin'>, ownerLogin: string) {
   return app.ownerLogin.toLowerCase() === ownerLogin.toLowerCase()
 }
+
+/** 应用更新日志站内统一入口。 */
+export function getAppChangelogPath(slug: string) {
+  return `/apps/${encodeURIComponent(slug)}/changelog`
+}

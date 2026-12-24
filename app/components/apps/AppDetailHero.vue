@@ -2,7 +2,9 @@
 import type { AppSupport } from '~/composables/useAppTips'
 import type { AppRecord } from '~/types/app'
 import type { AppDetailMeta } from '~/utils/app-detail'
+import { getAppChangelogSource } from '#shared/utils/app-changelog'
 import { buildAppHeroEyebrow, formatAppDate, formatDisplayUrl } from '~/utils/app-detail'
+import { getAppChangelogPath } from '~/utils/appRoutes'
 
 const props = withDefaults(defineProps<{
   app: AppRecord
@@ -184,6 +186,16 @@ function handleLaunchClick() {
           size="lg"
           icon="i-lucide-download"
           label="下载客户端"
+        />
+
+        <AppButton
+          v-if="meta.landing && getAppChangelogSource(meta.landing.slug)"
+          :to="getAppChangelogPath(meta.landing.slug)"
+          color="neutral"
+          variant="ghost"
+          size="lg"
+          icon="i-lucide-scroll-text"
+          label="更新日志"
         />
 
         <AppButton

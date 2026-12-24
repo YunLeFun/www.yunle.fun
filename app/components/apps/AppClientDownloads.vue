@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { AppDetailMeta } from '~/utils/app-detail'
+import { getAppChangelogSource } from '#shared/utils/app-changelog'
 import { todoWindowsDownloads, todoWindowsFallback, todoWindowsFallbackVersion } from '#shared/utils/todo-windows'
 import { useSaierWindowsRelease } from '~/composables/useSaierWindowsRelease'
+import { getAppChangelogPath } from '~/utils/appRoutes'
 import { saierMacosFallback, saierWindowsFallback } from '~/utils/saier-release'
 
 const props = defineProps<{
@@ -325,18 +327,28 @@ onMounted(() => {
         </p>
       </div>
 
-      <AppButton
-        :href="clients.githubReleasesUrl"
-        target="_blank"
-        rel="noopener noreferrer"
-        size="sm"
-        color="neutral"
-        variant="ghost"
-        icon="i-lucide-package"
-        trailing-icon="i-lucide-arrow-up-right"
-        label="GitHub Releases"
-        class="shrink-0 self-start sm:self-auto"
-      />
+      <div class="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-auto">
+        <AppButton
+          v-if="meta.landing && getAppChangelogSource(meta.landing.slug)"
+          :to="getAppChangelogPath(meta.landing.slug)"
+          size="sm"
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-scroll-text"
+          label="更新日志"
+        />
+        <AppButton
+          :href="clients.githubReleasesUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          size="sm"
+          color="neutral"
+          variant="ghost"
+          icon="i-lucide-package"
+          trailing-icon="i-lucide-arrow-up-right"
+          label="GitHub Releases"
+        />
+      </div>
     </div>
   </section>
 </template>

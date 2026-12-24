@@ -37,15 +37,26 @@ const EDGEONE_ACCOUNT_CLIENT_SHELL_RULES = Object.fromEntries(
   ]),
 )
 const CURATED_APP_LANDING_ROUTE_RULES = Object.fromEntries(
-  CURATED_APP_LANDING_SLUGS.map(slug => [
-    `/apps/${slug}`,
-    {
-      ssr: true,
-      headers: {
-        // SSR runs session.server.ts per request; never allow shared CDN caching of session-aware HTML.
-        'cache-control': 'private, no-store',
+  CURATED_APP_LANDING_SLUGS.flatMap(slug => [
+    [
+      `/apps/${slug}`,
+      {
+        ssr: true,
+        headers: {
+          // SSR runs session.server.ts per request; never allow shared CDN caching of session-aware HTML.
+          'cache-control': 'private, no-store',
+        },
       },
-    },
+    ],
+    [
+      `/apps/${slug}/changelog`,
+      {
+        ssr: true,
+        headers: {
+          'cache-control': 'private, no-store',
+        },
+      },
+    ],
   ]),
 )
 
