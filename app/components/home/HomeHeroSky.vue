@@ -304,7 +304,7 @@ onBeforeUnmount(() => {
 /* ---- sun / moon ---- */
 .home-hero-sky__celestial {
   position: absolute;
-  top: 12%;
+  top: 16%;
   right: 31%;
   width: clamp(64px, 7vw, 104px);
   aspect-ratio: 1;
@@ -470,7 +470,7 @@ onBeforeUnmount(() => {
   --cloud-opacity: 0.86;
   --cloud-paper-shadow: drop-shadow(-3px 5px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 20%, transparent));
   --cloud-flip: -1;
-  top: -1%;
+  top: 10%;
   right: 1%;
 }
 
@@ -722,18 +722,17 @@ onBeforeUnmount(() => {
   }
 
   .home-hero-sky__celestial {
-    top: 6%;
+    top: 15%;
     right: 12%;
   }
 
   .home-hero-sky__layer--distant {
-    top: 1%;
+    top: 11%;
     right: 28%;
   }
 
   .home-hero-sky__layer--high {
-    top: -5%;
-    right: -16%;
+    display: none;
   }
 
   .home-hero-sky__layer--main {

@@ -20,7 +20,6 @@ hero:
       size: xl
       color: neutral
       variant: outline
-      class: ylf-gradient-border
       to: https://docs.yunle.fun
       target: _blank
 sections:
@@ -91,6 +90,6 @@ cta:
     - label: 阅读开发者文档
       to: https://docs.yunle.fun
       target: _blank
+      color: neutral
       variant: outline
-      class: ylf-gradient-border
       icon: i-lucide-book-open

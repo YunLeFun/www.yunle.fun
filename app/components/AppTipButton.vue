@@ -25,6 +25,7 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
+  activate: []
   supportChange: [support: AppSupport | null]
   loadingChange: [loading: boolean]
 }>()
@@ -78,6 +79,7 @@ watch([() => props.app._id, () => user.value?.id], () => {
 async function handleTip() {
   if (submitting.value || isOwner.value)
     return
+  emit('activate')
   if (!user.value) {
     navigateTo({ path: '/login', query: { redirect: getAppDetailPath(props.app) } })
     return

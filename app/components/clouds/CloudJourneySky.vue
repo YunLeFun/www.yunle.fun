@@ -207,14 +207,14 @@ onBeforeUnmount(() => {
   position: absolute;
   z-index: 0;
   inset: 0 0 auto;
-  height: clamp(43rem, 58vw, 50rem);
+  height: clamp(46rem, 58vw, 50rem);
   overflow: clip;
   contain: layout style paint;
   pointer-events: none;
 }
 
 .cloud-journey[data-journey='/explore'] {
-  height: clamp(30rem, 40vw, 37rem);
+  height: clamp(23rem, 31vw, 26rem);
 }
 
 .cloud-journey__sky {
@@ -298,7 +298,7 @@ onBeforeUnmount(() => {
 
 .cloud-journey__distant-rail {
   position: absolute;
-  inset: auto 0 31%;
+  inset: auto 0 32.5%;
   height: 3.4rem;
   opacity: 1;
   transform-origin: 50% 100%;
@@ -332,9 +332,9 @@ onBeforeUnmount(() => {
 .cloud-journey__distant-train {
   position: absolute;
   bottom: 1.5rem;
-  left: 28%;
+  left: 34%;
   display: flex;
-  opacity: 0.66;
+  opacity: 0.95;
   animation: cloud-sky-cross 90s ease-in-out infinite alternate;
 }
 
@@ -347,7 +347,7 @@ onBeforeUnmount(() => {
 .cloud-journey__distant-coach,
 .cloud-journey__distant-engine {
   display: block;
-  height: 22px;
+  height: 29px;
   aspect-ratio: 128 / 56;
   background: url('~/assets/art/cloud-train.svg') 0 0 / 200% 100% no-repeat;
 }
@@ -486,13 +486,7 @@ onBeforeUnmount(() => {
 .cloud-journey[data-journey='/explore'] .cloud-journey__scrim {
   inset: 0 0 auto;
   height: 12rem;
-  background: linear-gradient(
-    90deg,
-    var(--ylf-atmo-scrim) 0%,
-    transparent 36%,
-    transparent 64%,
-    var(--ylf-atmo-scrim) 100%
-  );
+  background: linear-gradient(to bottom, rgb(6 40 88 / 68%), rgb(6 40 88 / 62%) 57%, transparent);
 }
 
 .cloud-journey__fade {
@@ -578,17 +572,34 @@ onBeforeUnmount(() => {
 
 @media (max-width: 767px) {
   .cloud-journey[data-journey='/explore'] {
-    height: 29rem;
+    height: 19.75rem;
   }
 
-  .cloud-journey__wisps,
-  .cloud-journey__distant-rail {
+  .cloud-journey[data-journey='/'] {
+    height: 43rem;
+  }
+
+  .cloud-journey__wisps {
     display: none;
+  }
+
+  .cloud-journey__distant-rail,
+  .cloud-journey__distant-train {
+    animation: none;
+  }
+
+  .cloud-journey__distant-train {
+    left: 29%;
+  }
+
+  .cloud-journey__distant-coach,
+  .cloud-journey__distant-engine {
+    height: 20px;
   }
 
   /* 移动端将远景云静止并控制在 <= 4 个合成动画层 */
   .cloud-journey__bank--far {
-    width: 100%;
+    width: 160%;
     animation: none;
     will-change: auto;
   }

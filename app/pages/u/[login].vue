@@ -239,7 +239,7 @@ function openList(type: 'following' | 'followers') {
               label="编辑资料"
               icon="i-lucide-pencil"
               size="lg"
-              class="ylf-glass-btn rounded-full"
+              class="ylf-glass-btn"
             />
             <FollowButton
               v-else

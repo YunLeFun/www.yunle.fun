@@ -290,7 +290,7 @@ onBeforeUnmount(() => {
               v-if="showClaimButton"
               data-testid="claim-button"
               size="lg"
-              class="h-12 w-full rounded-xl text-base font-semibold"
+              class="h-12 w-full text-base font-semibold"
               :disabled="rewardClaim.claiming.value"
               @click="handleClaim"
             >
@@ -303,7 +303,7 @@ onBeforeUnmount(() => {
               v-else-if="availability === 'active' && !isAuthenticated && !claim"
               as-child
               size="lg"
-              class="h-12 w-full rounded-xl text-base font-semibold"
+              class="h-12 w-full text-base font-semibold"
             >
               <NuxtLink :to="loginLocation">
                 登录后领取
@@ -326,7 +326,7 @@ onBeforeUnmount(() => {
           <p class="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
             {{ fallbackCopy.description }}
           </p>
-          <Button as-child variant="outline" class="mt-7 rounded-xl">
+          <Button as-child variant="outline" class="mt-7">
             <NuxtLink to="/">
               返回云乐坊
             </NuxtLink>

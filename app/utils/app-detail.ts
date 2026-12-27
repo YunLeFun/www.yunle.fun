@@ -3,7 +3,7 @@ import type { AppLandingConfig } from '~/config/app-landings'
 import type { AppClientDownloads, AppRecord } from '~/types/app'
 import type { ExplorerApp, ExplorerCategoryId } from '~/types/app-explorer'
 import { isValidReleasePrefix } from '#shared/utils/client-release-manifest'
-import { isOfficialOwner } from '~/config'
+import { getPublicOfficialSlug, isOfficialOwner } from '~/config'
 import { appExplorerMeta } from '~/config/app-explorer'
 import { appIcons, resolveAppIconSrc } from '~/config/app-icons'
 import { getAppLandingConfig } from '~/config/app-landings'
@@ -69,6 +69,7 @@ export interface ResolvedAppClients {
 
 /** Resolved presentation metadata for an app detail page. */
 export interface AppDetailMeta {
+  creatorLogin: string
   category: ExplorerCategoryId
   categoryLabel: string
   tags: string[]
@@ -271,6 +272,31 @@ function resolveVerifiedDownloadUrl(candidate: unknown, allowedHosts: readonly s
   }
 }
 
+/** 目录和详情共用网页入口。仅供介绍的官网不能当作可直接打开的客户端。 */
+export function resolveAppEntry(app: AppRecord, overrides?: AppClientDownloads) {
+  const isOfficial = Boolean(app.isOfficial) || isOfficialOwner(app.ownerLogin)
+  const landing = isOfficial ? getAppLandingConfig(app.marketShortName || app.slug) : null
+  // 仅持久化的官方标识能启用发布清单。启用后不再回退到旧的静态下载地址。
+  const candidatePrefix = app.isOfficial === true && isValidReleasePrefix(app.clients?.releasePrefix)
+    ? app.clients!.releasePrefix!
+    : null
+  const fallbackLandingClients = candidatePrefix ? undefined : landing?.clients
+  const webDisabled = app.clients?.web === false || overrides?.web === false || fallbackLandingClients?.web === false
+  const websiteUrl = resolveSafeUrl(app.websiteUrl)
+  const backupUrl = resolveSafeUrl(app.backupUrl)
+  const url = websiteUrl ?? backupUrl
+
+  return {
+    isOfficial,
+    landing,
+    candidatePrefix,
+    fallbackLandingClients,
+    primaryUrl: webDisabled ? null : url,
+    infoWebsiteUrl: webDisabled ? url : null,
+    backupUrl: websiteUrl && backupUrl && backupUrl !== websiteUrl ? backupUrl : null,
+  }
+}
+
 /**
  * Enrich an `AppRecord` with explorer taxonomy, SSO status, safe accent color,
  * ordered icon fallback candidates, client downloads, landing data, and validated external URLs.
@@ -286,9 +312,9 @@ export function resolveAppDetailMeta(
   options: { clientOverrides?: AppClientDownloads, releaseManifest?: ClientReleaseManifest | null } = {},
 ): AppDetailMeta {
   const explorerWithoutTheme = normalizeExplorerApps([{ ...app, themeColor: undefined }])[0]!
-  const isOfficial = Boolean(app.isOfficial) || isOfficialOwner(app.ownerLogin)
+  const overrides = options.clientOverrides
+  const { isOfficial, landing, candidatePrefix, fallbackLandingClients, primaryUrl, infoWebsiteUrl, backupUrl } = resolveAppEntry(app, overrides)
   const explorerMeta = isOfficial ? appExplorerMeta[app.slug] : undefined
-  const landing = isOfficial ? getAppLandingConfig(app.marketShortName || app.slug) : null
   const ssoApp = isOfficial
     ? ssoExplorerApps.find(item => item.appId === app.slug || item.detailSlug === app.slug)
     : undefined
@@ -309,29 +335,24 @@ export function resolveAppDetailMeta(
     new Set(rawCandidates.filter((src): src is string => Boolean(src && src.trim()))),
   )
 
-  const websiteUrl = resolveSafeUrl(app.websiteUrl)
-  const backupUrl = resolveSafeUrl(app.backupUrl)
   const supportUrl = resolveSafeUrl(app.supportUrl)
   const privacyPolicyUrl
     = resolveSafeUrl(app.privacyPolicyUrl)
       ?? (isOfficial ? resolveSafeUrl(landing?.fallbackRecord.privacyPolicyUrl) : null)
   const githubUrl = normalizeGithubUrl(app.githubRepo)
+  // 万物生成器的公开测试记录仍署名 admin。只纠正该作品的展示署名，不改所有权。
+  const creatorLogin = app.ownerLogin === 'admin'
+    && getPublicOfficialSlug(app) === 'everything-generator'
+    && githubUrl?.toLowerCase() === 'https://github.com/yunyoujun/everything-generator'
+    ? 'YunYouJun'
+    : app.ownerLogin
   const docsUrl = resolveSafeUrl(app.docsUrl) ?? resolveSafeUrl(landing?.docsUrl)
 
-  const overrides = options.clientOverrides
-  // Only trust releasePrefix when persisted isOfficial === true (never merely ownerLogin).
-  const candidatePrefix = app.isOfficial === true && isValidReleasePrefix(app.clients?.releasePrefix)
-    ? app.clients!.releasePrefix!
-    : null
   const trustedManifest = candidatePrefix && options.releaseManifest?.product === candidatePrefix
     ? options.releaseManifest
     : null
   const toAssets = (rel?: ClientPlatformRelease): ClientDownloadAsset[] =>
     rel?.assets?.map(({ id, kind, arch, label, url, sha256, size }) => ({ id, kind, arch, label, url, sha256, size })) ?? []
-
-  // Once an official DB record opts into R2 release management via releasePrefix,
-  // do not let curated app-landings.ts fallbacks resurrect legacy hardcoded URLs.
-  const fallbackLandingClients = candidatePrefix ? undefined : landing?.clients
 
   const webConfigApp = typeof app.clients?.web === 'object' && app.clients.web !== null ? app.clients.web : undefined
   const webConfigOverrides = typeof overrides?.web === 'object' && overrides.web !== null ? overrides.web : undefined
@@ -352,7 +373,6 @@ export function resolveAppDetailMeta(
       || webConfigOverrides?.actionLabel?.trim()
       || webConfigLanding?.actionLabel?.trim()
       || null
-  const webDisabled = app.clients?.web === false || overrides?.web === false || fallbackLandingClients?.web === false
 
   const iosAppStoreUrl
     = resolveVerifiedDownloadUrl(app.clients?.ios?.appStoreUrl, STORE_APP_STORE_HOSTS)
@@ -518,9 +538,6 @@ export function resolveAppDetailMeta(
   const hasMacosClient = Boolean(macosAppStoreUrl || macosAssets.length > 0 || macosDmgUrl)
   const hasWindowsClient = Boolean(windowsStoreUrl || windowsAssets.length > 0 || windowsInstallerUrl || windowsArm64Url)
   const hasLinuxClient = Boolean(linuxAssets.length > 0 || linuxPackageUrl)
-  const rawPrimaryUrl = websiteUrl ?? backupUrl
-  const primaryUrl = webDisabled ? null : rawPrimaryUrl
-  const infoWebsiteUrl = webDisabled ? rawPrimaryUrl : null
   const hasWebClient = Boolean(primaryUrl)
   const hasNativeClients = Boolean(
     hasIosClient
@@ -535,6 +552,7 @@ export function resolveAppDetailMeta(
   const isPublicListing = Boolean(app.isPublic && (!app.audience || app.audience === 'public'))
 
   return {
+    creatorLogin,
     category: isOfficial ? explorerWithoutTheme.category : 'other',
     categoryLabel: isOfficial ? explorerWithoutTheme.categoryLabel : '其他云朵',
     tags,
@@ -546,7 +564,7 @@ export function resolveAppDetailMeta(
     iconCandidates,
     primaryUrl,
     infoWebsiteUrl,
-    backupUrl: websiteUrl && backupUrl && backupUrl !== websiteUrl ? backupUrl : null,
+    backupUrl,
     githubUrl,
     supportUrl,
     privacyPolicyUrl,

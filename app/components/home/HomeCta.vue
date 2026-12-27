@@ -159,84 +159,6 @@ function settle(name: string) {
   next.delete(name)
   wobbling.value = next
 }
-
-// 按钮被鼠标轻轻吸住，离开时弹回原位。通过缓存节点尺寸与 rAF 合并写入，避免高频回流。
-let magnetFrame = 0
-let magnetEl: HTMLElement | null = null
-let magnetBox: DOMRect | null = null
-let magnetPointer = { clientX: 0, clientY: 0 }
-let stopMagnetScrollInvalidate: (() => void) | undefined
-
-function invalidateMagnetBox() {
-  magnetBox = null
-}
-
-function attachMagnetScrollInvalidation() {
-  if (stopMagnetScrollInvalidate || !import.meta.client)
-    return
-  window.addEventListener('scroll', invalidateMagnetBox, { passive: true, capture: true })
-  window.addEventListener('resize', invalidateMagnetBox, { passive: true })
-  stopMagnetScrollInvalidate = () => {
-    window.removeEventListener('scroll', invalidateMagnetBox, true)
-    window.removeEventListener('resize', invalidateMagnetBox)
-    stopMagnetScrollInvalidate = undefined
-  }
-}
-
-function detachMagnetScrollInvalidation() {
-  stopMagnetScrollInvalidate?.()
-}
-
-function applyMagnet() {
-  magnetFrame = 0
-  if (!magnetEl)
-    return
-  const box = magnetBox ?? (magnetBox = magnetEl.getBoundingClientRect())
-  if (!box.width || !box.height)
-    return
-  magnetEl.style.setProperty('--mx', `${((magnetPointer.clientX - box.left) / box.width - 0.5) * 12}px`)
-  magnetEl.style.setProperty('--my', `${((magnetPointer.clientY - box.top) / box.height - 0.5) * 10}px`)
-}
-
-function cacheMagnet(event: PointerEvent) {
-  if (event.pointerType !== 'mouse')
-    return
-  magnetEl = event.currentTarget as HTMLElement
-  magnetBox = magnetEl.getBoundingClientRect()
-  attachMagnetScrollInvalidation()
-}
-
-function attract(event: PointerEvent) {
-  if (event.pointerType !== 'mouse')
-    return
-  const el = event.currentTarget as HTMLElement
-  if (magnetEl !== el) {
-    magnetEl = el
-    magnetBox = el.getBoundingClientRect()
-    attachMagnetScrollInvalidation()
-  }
-  magnetPointer = { clientX: event.clientX, clientY: event.clientY }
-  if (!magnetFrame)
-    magnetFrame = requestAnimationFrame(applyMagnet)
-}
-
-function release(event: PointerEvent) {
-  cancelAnimationFrame(magnetFrame)
-  magnetFrame = 0
-  magnetEl = null
-  magnetBox = null
-  detachMagnetScrollInvalidation()
-  const el = event.currentTarget as HTMLElement
-  el.style.setProperty('--mx', '0px')
-  el.style.setProperty('--my', '0px')
-}
-
-onBeforeUnmount(() => {
-  cancelAnimationFrame(magnetFrame)
-  detachMagnetScrollInvalidation()
-  magnetEl = null
-  magnetBox = null
-})
 </script>
 
 <template>
@@ -310,27 +232,19 @@ onBeforeUnmount(() => {
         {{ resolvedDescription }}
       </p>
       <div v-if="resolvedLinks?.length" class="home-cta__actions">
-        <span
+        <AppButton
           v-for="(link, index) in resolvedLinks"
           :key="String(link.to)"
-          class="home-cta__magnet"
-          @pointerenter="cacheMagnet"
-          @pointermove="attract"
-          @pointerleave="release"
-        >
-          <AppButton
-            :to="link.to"
-            :data-cloud-link="link.to === '/explore' ? '' : undefined"
-            :label="link.label"
-            :icon="link.icon"
-            :trailing-icon="link.trailingIcon"
-            size="lg"
-            :variant="index === 0 ? 'hero' : 'outline'"
-            :color="index === 0 ? 'primary' : 'neutral'"
-            class="rounded-[var(--ylf-radius)] font-semibold"
-            :class="{ 'ylf-glass-btn': index > 0 }"
-          />
-        </span>
+          :to="link.to"
+          :data-cloud-link="link.to === '/explore' ? '' : undefined"
+          :label="link.label"
+          :icon="link.icon"
+          :trailing-icon="link.trailingIcon"
+          size="lg"
+          :variant="index === 0 ? 'solid' : 'outline'"
+          :color="index === 0 ? 'primary' : 'neutral'"
+          :class="{ 'ylf-glass-btn': index > 0 }"
+        />
       </div>
     </div>
   </section>
@@ -563,12 +477,6 @@ onBeforeUnmount(() => {
   margin-top: 0.75rem;
 }
 
-.home-cta__magnet {
-  display: inline-flex;
-  translate: var(--mx, 0) var(--my, 0);
-  transition: translate var(--ylf-duration-slow) var(--ylf-ease-spring);
-}
-
 @keyframes home-cta-drift {
   from {
     transform: translateX(-8px);
@@ -647,7 +555,6 @@ onBeforeUnmount(() => {
     display: none;
   }
 
-  .home-cta__magnet,
   .home-cta__decor,
   .home-cta__cloud {
     transition: none;

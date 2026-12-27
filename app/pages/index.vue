@@ -5,13 +5,7 @@ import { homePage as page } from '~/config/home'
 const siteUrl = useRuntimeConfig().public.siteUrl.replace(/\/$/, '')
 const title = page.seo.title || page.title
 const description = page.seo.description
-// 首页只消费页头恢复后的轻量共享状态，不直接导入完整认证实现。
-// 匿名访客因此无需为首屏下载认证逻辑；已有会话仍会由 HeaderAuthArea 恢复并更新这里。
-const authReady = useState<boolean>('auth_ready', () => false)
-const user = useState<{ id?: string } | null>('auth_user', () => null)
-const authStatus = computed<'pending' | 'authenticated' | 'guest'>(() =>
-  !authReady.value ? 'pending' : user.value ? 'authenticated' : 'guest',
-)
+const account = useSsoAccountState('/')
 
 useSeoMeta({
   titleTemplate: '',
@@ -69,44 +63,7 @@ function activateHeroMotion() {
   })
 }
 
-function scrollToApps() {
-  const target = document.getElementById('home-apps')
-  if (!target)
-    return
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' })
-  target.focus({ preventScroll: true })
-}
-
-const clientMounted = shallowRef(false)
-const renderedAuthStatus = computed(() => clientMounted.value ? authStatus.value : 'pending')
-
-const profileAction = {
-  label: '个人中心',
-  icon: 'i-lucide-circle-user-round',
-  to: '/profile',
-}
-const accountAction = computed(() => {
-  if (renderedAuthStatus.value === 'authenticated')
-    return profileAction
-  if (renderedAuthStatus.value === 'guest')
-    return page.hero.links[1]
-  return null
-})
-
 onMounted(() => {
-  if (authReady.value) {
-    clientMounted.value = true
-  }
-  else {
-    const stop = watch(authReady, (ready) => {
-      if (!ready)
-        return
-      clientMounted.value = true
-      stop()
-    })
-  }
-
   if (window.scrollY > 0) {
     activateHeroMotion()
   }
@@ -133,54 +90,32 @@ onBeforeUnmount(() => {
   <div class="home-page">
     <section
       ref="hero"
-      class="ylf-home-hero relative isolate overflow-hidden"
+      class="ylf-home-hero relative z-10"
       :class="{ 'is-paused': !heroVisible }"
     >
-      <AppContainer class="ylf-home-hero__inner pointer-events-none relative z-[6] pt-20 pb-24 sm:py-28 lg:py-32">
-        <div class="max-w-2xl">
-          <span class="ylf-glass ylf-hero-shadow home-hero__badge inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-white">
-            <Icon name="i-lucide-cloud-sun" class="size-4" aria-hidden="true" />
-            {{ page.headline }}
-          </span>
-          <h1 class="ylf-display ylf-hero-shadow mt-5 text-white">
-            <span>云之彼端，</span>
-            <span class="ylf-home-hero__accent">
-              <span class="ylf-gradient-text home-hero__accent-char">乐</span>
-              <span class="ylf-gradient-text home-hero__accent-char">趣</span>
+      <AppContainer class="ylf-home-hero__inner pointer-events-none relative z-[6] pt-26 pb-40 text-white sm:pt-28 md:pb-36 lg:pt-32">
+        <h1 class="ylf-display">
+          云之彼端<span class="home-hero__comma">，</span>乐趣无限
+        </h1>
+        <p class="home-hero__intro mt-4 text-base/7 sm:mt-5 sm:text-lg/8">
+          用<NuxtLink to="/apps/cook">云食册</NuxtLink>找菜谱，用<NuxtLink to="/apps/todo">云待办</NuxtLink>列清单。<br>
+          想玩一局？约朋友来<NuxtLink to="/apps/play">云乐坊间</NuxtLink>。
+        </p>
+        <div class="home-hero__actions mt-7 flex items-center gap-4 sm:mt-8">
+          <NuxtLink
+            :to="page.hero.action.to"
+            data-cloud-link
+            class="home-ticket"
+          >
+            {{ page.hero.action.label }}
+            <span class="home-ticket__stub" aria-hidden="true">
+              <Icon name="i-lucide-arrow-right" class="size-[1.125rem]" />
             </span>
-            <span>无限</span>
-          </h1>
-          <p class="ylf-hero-shadow mt-5 max-w-xl text-base/relaxed text-white/90 sm:text-lg/relaxed">
-            <template v-for="example in page.hero.examples" :key="example.to">
-              {{ example.prefix }}<NuxtLink :to="example.to" class="pointer-events-auto underline decoration-white/50 underline-offset-4 hover:decoration-white">{{ example.name }}</NuxtLink>{{ example.suffix }}
-            </template>
-          </p>
-          <div class="home-hero__actions pointer-events-auto mt-7 flex flex-wrap items-center gap-2.5 sm:mt-8">
-            <NuxtLink
-              :to="page.hero.links[0]?.to"
-              data-cloud-link
-              data-slot="button"
-              data-variant="hero"
-              data-size="xl"
-              class="ylf-hero-btn inline-flex h-14 shrink-0 items-center justify-center gap-2.5 rounded-[var(--ylf-radius)] border border-transparent bg-clip-padding px-7 text-base font-semibold whitespace-nowrap transition-all duration-150 outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 has-data-[icon=inline-end]:pr-6 has-data-[icon=inline-start]:pl-6 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-5"
-            >
-              <Icon v-if="page.hero.links[0]?.icon && !page.hero.links[0]?.trailing" :name="page.hero.links[0].icon" data-icon="inline-start" aria-hidden="true" />
-              {{ page.hero.links[0]?.label }}
-              <Icon v-if="page.hero.links[0]?.trailing && page.hero.links[0]?.icon" :name="page.hero.links[0].icon" data-icon="inline-end" aria-hidden="true" />
-            </NuxtLink>
-            <NuxtLink
-              v-if="accountAction"
-              :to="accountAction.to"
-              data-slot="button"
-              data-variant="outline"
-              data-size="xl"
-              class="ylf-glass-btn inline-flex h-14 shrink-0 items-center justify-center gap-2.5 rounded-[var(--ylf-radius)] border border-input bg-background bg-clip-padding px-7 text-base font-medium whitespace-nowrap transition-all duration-150 outline-none select-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 active:translate-y-px has-data-[icon=inline-end]:pr-6 has-data-[icon=inline-start]:pl-6 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-5"
-            >
-              <Icon v-if="accountAction.icon" :name="accountAction.icon" data-icon="inline-start" aria-hidden="true" />
-              {{ accountAction.label }}
-            </NuxtLink>
-          </div>
-          <LazyHomeHeroAppsStrip :hydrate-on-interaction="['pointerdown', 'click', 'focusin', 'touchstart']" class="pointer-events-auto" :apps="page.hero.balloons" @explore="scrollToApps" />
+          </NuxtLink>
+          <NuxtLink v-if="account.status === 'authenticated'" :to="account.to" class="inline-flex min-h-11 items-center text-sm hover:underline">
+            个人中心
+          </NuxtLink>
+          <span v-else class="text-[0.8125rem] tracking-wide sm:text-sm">无需注册</span>
         </div>
       </AppContainer>
       <div ref="parallaxScene" class="ylf-home-hero__scene">
@@ -188,10 +123,11 @@ onBeforeUnmount(() => {
         <LazyHomeHeroBalloons :hydrate-on-interaction="['pointerenter', 'focusin']" :balloons="page.hero.balloons" :paused="!heroVisible" />
       </div>
       <div class="ylf-home-hero__fade pointer-events-none absolute inset-x-0 bottom-0 z-[5]" aria-hidden="true" />
-      <LazyHomeSkyPhaseDial :hydrate-on-interaction="['pointerdown', 'pointerenter', 'click', 'focusin', 'touchstart']" />
+      <LazyHomeSkyPhaseDial hydrate-on-visible />
     </section>
 
     <div class="home-page__body">
+      <HomeQuickApps />
       <LazyHomeAppShowcase :hydrate-on-visible="{ threshold: 0.35 }" />
 
       <LazyHomeJourney hydrate-on-visible :journey="page.journey" />
@@ -204,28 +140,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.ylf-home-hero__accent {
-  position: relative;
-  display: inline-block;
-  /* Transparent gradient glyphs also expose an inherited text shadow. */
-  text-shadow: none;
-}
-
-.home-hero__accent-char {
-  display: inline-block;
-  background-image: linear-gradient(115deg, var(--ylf-atmo-accent-from), var(--ylf-atmo-accent-to));
-  text-shadow: none;
-  cursor: default;
-}
-
-.home-hero__actions {
-  min-height: 3.5rem;
-}
-
-.home-hero__badge {
-  animation: home-rise 900ms var(--ylf-ease-spring) backwards;
-}
-
 /* 首屏天空不在页面边缘戛然而止：hero 先淡入与天色相接的余晖，
    正文区从同一颜色开始，再慢慢回到页面底色。 */
 .home-page {
@@ -253,18 +167,6 @@ onBeforeUnmount(() => {
   background-repeat: no-repeat;
 }
 
-@media (max-width: 639px) {
-  .ylf-home-hero__inner {
-    padding-bottom: 6.25rem;
-  }
-
-  .home-hero__actions :is(.ylf-hero-btn, .ylf-glass-btn) {
-    height: 3rem;
-    padding-inline: 1.25rem;
-    font-size: 0.9375rem;
-  }
-}
-
 .ylf-home-hero {
   /* 小数像素高度可能露出一条细缝，向下多盖 1px。 */
   margin-bottom: -1px;
@@ -274,25 +176,136 @@ onBeforeUnmount(() => {
   position: absolute;
   z-index: 0;
   inset: 0;
+  overflow: hidden;
   pointer-events: none;
   contain: layout style;
 }
 
 .ylf-home-hero__fade {
-  height: 9rem;
+  height: 5.75rem;
   background: linear-gradient(to bottom, transparent, var(--home-page-top));
 }
 
-@keyframes home-rise {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
-  }
+/* 只加深文字后方的天空，保留右侧日月与云朵的亮度。 */
+.ylf-home-hero::before {
+  --shade: #083970;
+  --extent: 66% 72% at 16% 48%;
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    var(--home-nav-scrim, linear-gradient(transparent, transparent)),
+    radial-gradient(
+      ellipse var(--extent),
+      color-mix(in srgb, var(--shade) 67%, transparent) 6%,
+      color-mix(in srgb, var(--shade) 42%, transparent) 54%,
+      transparent 88%
+    );
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .home-hero__badge {
-    animation: none !important;
+.dark .ylf-home-hero::before {
+  --shade: #0b1d3a;
+}
+
+.ylf-home-hero__inner {
+  container-type: inline-size;
+  text-shadow: 0 1px 5px rgb(4 30 63 / 22%);
+}
+
+.ylf-home-hero h1 {
+  font-size: clamp(2.625rem, 4.3vw, 4rem);
+  letter-spacing: 0.022em;
+  line-height: 1.2;
+}
+
+.home-hero__comma {
+  margin-inline: -0.19em -0.13em;
+}
+
+.home-hero__intro a,
+.home-hero__actions a {
+  pointer-events: auto;
+  outline-offset: 4px;
+}
+
+.home-hero__intro a {
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 60%);
+  text-underline-offset: 0.24em;
+}
+
+.home-hero__intro a:hover {
+  text-decoration-color: currentColor;
+}
+
+.home-ticket {
+  --stub: 3rem;
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  height: 3.125rem;
+  align-items: center;
+  gap: 1.25rem;
+  padding-inline-start: 1.5rem;
+  border-radius: 0.625rem;
+  color: #153453;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+  text-shadow: none;
+}
+
+/* 只裁底纸，保留完整的点击区域和焦点环。 */
+.home-ticket::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: #ffde75;
+  mask:
+    radial-gradient(circle 4.5px at calc(100% - var(--stub)) top, transparent 92%, #000 108%) top / 100% 51% no-repeat,
+    radial-gradient(circle 4.5px at calc(100% - var(--stub)) bottom, transparent 92%, #000 108%) bottom / 100% 51%
+      no-repeat;
+  transition: background-color 150ms ease;
+}
+
+.home-ticket:hover::before {
+  background: #ffe795;
+}
+
+.home-ticket:active::before {
+  background: #fbd05a;
+}
+
+.home-ticket:focus-visible {
+  outline: 2px solid white;
+}
+
+.home-ticket__stub {
+  display: grid;
+  width: var(--stub);
+  height: 68%;
+  place-items: center;
+  border-inline-start: 1px dashed rgb(21 52 83 / 40%);
+}
+
+@media (max-width: 767px) {
+  .ylf-home-hero::before {
+    --shade: #042854;
+    --extent: 138% 54% at 26% 53%;
+  }
+
+  .ylf-home-hero h1 {
+    font-size: clamp(1.75rem, 9vw, 2.75rem);
+    font-size: clamp(1.75rem, 10.5cqi, 2.75rem);
+  }
+
+  .home-ticket {
+    height: 3rem;
+    font-size: 0.9375rem;
   }
 }
 </style>

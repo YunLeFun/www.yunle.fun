@@ -1,5 +1,11 @@
 <script setup lang="ts">
-const props = withDefaults(defineProps<{ section?: keyof typeof sets }>(), { section: 'apps' })
+const props = withDefaults(defineProps<{
+  section?: keyof typeof sets
+  menu?: boolean
+}>(), { section: 'apps' })
+
+defineEmits<{ select: [] }>()
+
 const sets = {
   apps: ['home', 'recent', 'weekly', 'apps', 'workshops', 'reports'],
   profile: ['home', 'recent', 'accounts', 'scan', 'console', 'reports'],
@@ -26,8 +32,8 @@ function current(path: string) {
 </script>
 
 <template>
-  <nav aria-label="应用服务" class="market-nav">
-    <NuxtLink v-for="[path, label, icon] in links" :key="path" :to="path" :aria-current="current(path)" :class="{ 'is-selected': current(path) }">
+  <nav aria-label="应用服务" class="market-nav" :class="{ 'market-nav--menu': menu }">
+    <NuxtLink v-for="[path, label, icon] in links" :key="path" :to="path" :aria-current="current(path)" :class="{ 'is-selected': current(path) }" @click="$emit('select')">
       <Icon :name="icon" aria-hidden="true" class="size-4 shrink-0" />
       {{ label }}
     </NuxtLink>
@@ -83,5 +89,28 @@ function current(path: string) {
     font-size: 0.8rem;
     min-height: 54px;
   }
+}
+
+.market-nav--menu {
+  grid-template-columns: 1fr;
+  width: 9rem;
+  gap: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  container-type: normal;
+}
+
+.market-nav--menu a {
+  justify-content: flex-start;
+  gap: 0.75rem;
+  padding: 0 0.75rem;
+  border-radius: 0.625rem;
+  color: var(--ui-text);
+  font-weight: 500;
+}
+
+.market-nav--menu a:hover {
+  background: var(--ylf-c-bg-soft);
 }
 </style>

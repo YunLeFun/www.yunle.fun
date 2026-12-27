@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SsoAccountState, SsoExplorerApp } from '~/types/app-explorer'
-import { ArrowLeftRightIcon, ShuffleIcon } from '@lucide/vue'
+import { ArrowLeftRightIcon } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import HomeAppCard from './HomeAppCard.vue'
 
@@ -153,23 +153,37 @@ function pickRandomApp() {
 
       <div class="home-app-gallery__controls" aria-label="应用浏览控制">
         <span class="sr-only" aria-live="polite" data-testid="gallery-random-announcement">{{ randomAnnouncement }}</span>
-        <button
-          type="button"
-          class="home-app-gallery__shuffle"
+        <AppButton
           data-testid="gallery-random-app"
           aria-label="手气不错，随机逛一朵云"
           title="手气不错，随机逛一朵云"
+          icon="i-lucide-shuffle"
+          class="max-md:size-11 max-md:px-0"
+          size="lg"
+          color="neutral"
+          variant="outline"
           @click="pickRandomApp"
         >
-          <ShuffleIcon aria-hidden="true" />
-          <span>手气不错</span>
-        </button>
-        <button type="button" aria-label="浏览前面的应用" :disabled="arrivedLeft" @click="scrollApps(-1)">
-          <Icon name="i-lucide-arrow-left" aria-hidden="true" />
-        </button>
-        <button type="button" aria-label="浏览后面的应用" :disabled="arrivedRight" @click="scrollApps(1)">
-          <Icon name="i-lucide-arrow-right" aria-hidden="true" />
-        </button>
+          <span class="hidden md:inline">手气不错</span>
+        </AppButton>
+        <AppButton
+          aria-label="浏览前面的应用"
+          icon="i-lucide-arrow-left"
+          color="neutral"
+          variant="outline"
+          size="icon-lg"
+          :disabled="arrivedLeft"
+          @click="scrollApps(-1)"
+        />
+        <AppButton
+          aria-label="浏览后面的应用"
+          icon="i-lucide-arrow-right"
+          color="neutral"
+          variant="outline"
+          size="icon-lg"
+          :disabled="arrivedRight"
+          @click="scrollApps(1)"
+        />
       </div>
     </footer>
   </div>
@@ -235,14 +249,10 @@ function pickRandomApp() {
   align-items: center;
   gap: 0.65rem;
   border: 1px solid var(--ui-border-muted);
-  border-radius: 1rem;
+  border-radius: 0.75rem;
   padding: 0.6rem 0.85rem;
   background: var(--ui-bg-elevated);
-  box-shadow: var(--ylf-paper-shadow-sm);
-  transition:
-    border-color var(--ylf-duration-fast) var(--ylf-ease-standard),
-    box-shadow var(--ylf-duration-fast) var(--ylf-ease-standard),
-    translate var(--ylf-duration-fast) var(--ylf-ease-standard);
+  transition: border-color var(--ylf-duration-fast) var(--ylf-ease-standard);
 }
 
 .home-app-gallery__account > img {
@@ -280,19 +290,8 @@ function pickRandomApp() {
   color: var(--ui-text-muted);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .home-app-gallery__account:hover {
-    border-color: var(--ylf-ring);
-    box-shadow: var(--ylf-paper-card-shadow-hover);
-    translate: 0 -1px;
-  }
-}
-
-.home-app-gallery__account:active {
-  box-shadow: var(--ylf-paper-card-shadow-active);
-  translate: -1px 1.5px;
-  transition-duration: 90ms;
-  transition-timing-function: ease-out;
+.home-app-gallery__account:hover {
+  border-color: var(--ylf-ring);
 }
 
 .home-app-gallery__apps {
@@ -382,60 +381,6 @@ function pickRandomApp() {
   gap: 0.5rem;
 }
 
-.home-app-gallery__controls button {
-  display: grid;
-  width: 2.75rem;
-  height: 2.75rem;
-  place-items: center;
-  border: 1px solid var(--ui-border);
-  border-radius: 50%;
-  background: var(--ui-bg-elevated);
-  box-shadow: var(--ylf-paper-shadow-sm);
-  color: var(--ui-text-highlighted);
-  transition:
-    background-color 180ms ease,
-    border-color 180ms ease,
-    box-shadow var(--ylf-duration-fast) var(--ylf-ease-standard),
-    translate var(--ylf-duration-fast) var(--ylf-ease-standard);
-}
-
-.home-app-gallery__controls .home-app-gallery__shuffle {
-  display: inline-flex;
-  width: auto;
-  gap: 0.35rem;
-  padding-inline: 0.9rem;
-  border-radius: 999px;
-  color: var(--ui-primary);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .home-app-gallery__controls button:hover:not(:disabled) {
-    border-color: var(--ylf-ring);
-    background: var(--ylf-surface-hover);
-    box-shadow: -2px 5px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 28%, transparent);
-    translate: 0 -1px;
-  }
-}
-
-.home-app-gallery__controls button:active:not(:disabled) {
-  box-shadow: 0 1px 1px color-mix(in srgb, var(--ylf-paper-ui-shadow) 24%, transparent);
-  translate: -1px 1.5px;
-  transition-duration: 90ms;
-  transition-timing-function: ease-out;
-}
-
-.home-app-gallery__controls button:disabled {
-  box-shadow: none;
-  opacity: 0.35;
-}
-
-.home-app-gallery__controls :deep(svg) {
-  width: 1rem;
-  height: 1rem;
-}
-
 @media (min-width: 768px) {
   .home-app-gallery__progress {
     display: block;
@@ -490,30 +435,12 @@ function pickRandomApp() {
     max-width: 11.5rem;
     font-size: 0.75rem;
   }
-
-  .home-app-gallery__controls .home-app-gallery__shuffle span {
-    display: none;
-  }
-
-  .home-app-gallery__controls .home-app-gallery__shuffle {
-    width: 2.75rem;
-    padding-inline: 0;
-    justify-content: center;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .home-app-gallery__account,
-  .home-app-gallery__controls button,
   .home-app-gallery__progress span {
     transition: none;
-  }
-
-  .home-app-gallery__account:hover,
-  .home-app-gallery__account:active,
-  .home-app-gallery__controls button:hover,
-  .home-app-gallery__controls button:active {
-    translate: none;
   }
 }
 </style>

@@ -85,7 +85,7 @@ useSeoMeta({
             icon="i-ri-github-fill"
             trailing-icon="i-lucide-arrow-up-right"
             label="GitHub Releases"
-            class="ylf-glass-btn shrink-0 rounded-full"
+            class="ylf-glass-btn shrink-0"
           />
         </template>
       </SubpageHero>

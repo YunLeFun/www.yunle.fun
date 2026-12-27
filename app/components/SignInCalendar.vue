@@ -149,7 +149,7 @@ onBeforeUnmount(() => {
           </p>
         </div>
       </div>
-      <SignInButton class="rounded-full" />
+      <SignInButton />
     </div>
 
     <div v-if="status" class="space-y-2">

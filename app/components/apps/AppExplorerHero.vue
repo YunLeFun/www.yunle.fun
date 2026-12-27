@@ -28,7 +28,7 @@ const accountState = useSsoAccountState('/explore')
           浏览应用
         </h1>
         <p class="app-explorer-hero__lead">
-          搭上云海列车，点选车厢打开应用。
+          点一节车厢，直接打开应用。
         </p>
       </div>
       <dl class="app-explorer-hero__stats" aria-label="应用统计" aria-live="polite" :aria-busy="loading">
@@ -70,8 +70,8 @@ const accountState = useSsoAccountState('/explore')
   letter-spacing: 0.04em;
 }
 .app-explorer-hero__lead {
-  margin-top: 0.8rem;
-  font-size: 0.95rem;
+  margin-top: 0.375rem;
+  font-size: 0.875rem;
 }
 .app-explorer-hero__stats,
 .app-explorer-hero__stats div {
@@ -93,5 +93,10 @@ const accountState = useSsoAccountState('/explore')
   font-size: 1.1rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
+}
+@media (max-width: 767px) {
+  .app-explorer-hero__stats {
+    display: none;
+  }
 }
 </style>

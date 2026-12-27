@@ -54,6 +54,19 @@ describe('app explorer data', () => {
     expect(filterExplorerApps(apps, '', 'play').map(item => item.slug)).toEqual(['fc'])
   })
 
+  it('searches the visible task copy only on official public listings', () => {
+    const apps = normalizeExplorerApps([
+      makeApp('cook', { marketShortName: 'cook' }),
+      makeApp('cook'),
+      makeApp('cook', { marketShortName: 'cook', ownerLogin: 'someone-else' }),
+      makeApp('cook', { marketShortName: 'cook', isPublic: false }),
+    ])
+
+    expect(apps[0]?.tagline).toContain('食材')
+    expect(filterExplorerApps(apps, '食材', 'all')).toEqual([apps[0]])
+    expect(filterExplorerApps(apps, '食材', 'play')).toHaveLength(0)
+  })
+
   it('returns only categories present in the current result set', () => {
     const apps = normalizeExplorerApps([
       makeApp('ai-sfc'),

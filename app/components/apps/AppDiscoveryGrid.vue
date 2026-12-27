@@ -1,26 +1,19 @@
 <script setup lang="ts">
 import type { ExplorerApp } from '~/types/app-explorer'
 import YlfCloud from '@yunlefun/vue/components/YlfCloud.vue'
-import { computed } from 'vue'
 import AppDiscoveryCard from './AppDiscoveryCard.vue'
 
-const props = withDefaults(defineProps<{
+defineProps<{
   apps: ExplorerApp[]
   loading: boolean
   error: string | null
   hasFilters: boolean
-  animateEntrance?: boolean
-}>(), {
-  animateEntrance: true,
-})
+}>()
 
 defineEmits<{
   retry: []
   clear: []
 }>()
-
-// 结果集合变化时重建网格，让卡片按顺序重新飘入。
-const listKey = computed(() => props.apps.map(app => app._id || app.slug).join('|'))
 </script>
 
 <template>
@@ -32,10 +25,11 @@ const listKey = computed(() => props.apps.map(app => app._id || app.slug).join('
         data-testid="app-skeleton"
         class="app-discovery-grid__skeleton"
       >
-        <AppSkeleton class="h-13 w-13 rounded-2xl" />
-        <AppSkeleton class="mt-5 h-5 w-2/3" />
-        <AppSkeleton class="mt-4 h-3 w-full" />
-        <AppSkeleton class="mt-2 h-3 w-4/5" />
+        <AppSkeleton class="size-12 rounded-[12px]" />
+        <div class="flex-1">
+          <AppSkeleton class="h-4 w-1/2" />
+          <AppSkeleton class="mt-2 h-3 w-4/5" />
+        </div>
       </div>
     </div>
 
@@ -70,13 +64,11 @@ const listKey = computed(() => props.apps.map(app => app._id || app.slug).join('
       </template>
     </div>
 
-    <div v-else :key="listKey" class="app-discovery-grid">
+    <div v-else class="app-discovery-grid">
       <AppDiscoveryCard
-        v-for="(app, index) in apps"
+        v-for="app in apps"
         :key="app._id || app.slug"
         :app="app"
-        :animate-entrance="animateEntrance"
-        :style="{ '--i': index }"
       />
     </div>
   </section>
@@ -85,16 +77,16 @@ const listKey = computed(() => props.apps.map(app => app._id || app.slug).join('
 <style scoped>
 .app-discovery-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+  column-gap: clamp(1.5rem, 3vw, 2.5rem);
 }
 
 .app-discovery-grid__skeleton {
-  min-height: 19rem;
-  border: 1px solid var(--ui-border);
-  border-radius: 1.5rem;
-  padding: 1.35rem;
-  background: color-mix(in srgb, var(--ui-bg) 86%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-height: 5rem;
+  border-bottom: 1px solid var(--ui-border-muted);
 }
 
 .app-discovery-grid__state {
@@ -147,12 +139,6 @@ const listKey = computed(() => props.apps.map(app => app._id || app.slug).join('
 @media (prefers-reduced-motion: reduce) {
   .app-discovery-grid__state-cloud {
     animation: none;
-  }
-}
-
-@media (min-width: 768px) {
-  .app-discovery-grid {
-    gap: 1.25rem;
   }
 }
 </style>

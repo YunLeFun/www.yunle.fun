@@ -165,7 +165,7 @@ function leaveFocus(event: FocusEvent) {
       <div class="cloud-train__links">
         <NuxtLink :to="account.to" class="cloud-train__ticket">
           <Icon name="i-lucide-ticket" aria-hidden="true" />
-          {{ account.status === 'authenticated' ? account.displayName : '统一账号' }}
+          <span>{{ account.status === 'authenticated' ? account.displayName : '统一账号' }}</span>
         </NuxtLink>
         <button class="cloud-train__all" type="button" @click="$emit('scrollToGrid')">
           浏览全部应用 <Icon name="i-lucide-arrow-down" aria-hidden="true" />
@@ -182,7 +182,7 @@ function leaveFocus(event: FocusEvent) {
 }
 .cloud-train__view {
   position: relative;
-  height: clamp(14rem, 23vw, 21rem);
+  height: clamp(11.5rem, 16vw, 14rem);
 }
 .cloud-train__bounds {
   position: absolute;
@@ -207,6 +207,7 @@ function leaveFocus(event: FocusEvent) {
   width: 210vw;
   height: calc(1.5 * var(--pitch));
   overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 48%, transparent 72%);
   pointer-events: none;
   color: color-mix(in srgb, var(--cloud-rail) 85%, var(--cloud-deep));
   opacity: 0.86;
@@ -247,20 +248,23 @@ function leaveFocus(event: FocusEvent) {
   background-position: right;
 }
 .cloud-train__steam {
+  /* 从烟囱上方到介绍文字之间逐渐消散，静态和动态的蒸汽共用这段空间。 */
+  --steam-rise: 4rem;
   position: absolute;
   z-index: 1;
-  top: 10%;
-  left: 64%;
-  width: 0;
-  height: 0;
+  top: calc(10% - var(--steam-rise));
+  left: calc(64% - 2 * var(--pitch));
+  width: calc(2.5 * var(--pitch));
+  height: calc(var(--steam-rise) + 2rem);
+  mask-image: linear-gradient(transparent, #000 calc(var(--steam-rise) * 0.7));
   pointer-events: none;
 }
 .cloud-train__puff {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: calc(0.48 * var(--pitch));
-  height: calc(0.48 * var(--pitch));
+  top: var(--steam-rise);
+  left: calc(2 * var(--pitch));
+  width: calc(0.34 * var(--pitch));
+  height: calc(0.34 * var(--pitch));
   border-radius: 50%;
   background: radial-gradient(circle, var(--cloud-light) 0 35%, transparent 70%);
   opacity: 0;
@@ -270,7 +274,8 @@ function leaveFocus(event: FocusEvent) {
 .cloud-train__fog {
   position: absolute;
   z-index: 1;
-  inset: 52% -16% -45%;
+  inset: 52% -16% -25%;
+  mask-image: linear-gradient(to bottom, black 48%, transparent);
   overflow: hidden;
   pointer-events: none;
 }
@@ -407,9 +412,29 @@ function leaveFocus(event: FocusEvent) {
   position: relative;
   z-index: 3;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  font-size: 0.8rem;
+  gap: 0.5rem;
+  color: var(--ui-text-highlighted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.cloud-train__footer :deep(svg) {
+  width: 1.0625rem;
+  height: 1.0625rem;
+  flex-shrink: 0;
+}
+.cloud-train__controls,
+.cloud-train__all {
+  flex: none;
+}
+.cloud-train__links,
+.cloud-train__ticket {
+  min-width: 0;
+}
+.cloud-train__ticket span {
+  display: block;
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .cloud-train__controls button,
 .cloud-train__links > * {
@@ -438,7 +463,7 @@ function leaveFocus(event: FocusEvent) {
 }
 .cloud-train__position {
   font-variant-numeric: tabular-nums;
-  min-width: 3.1em;
+  width: 4.1em;
   text-align: center;
 }
 .cloud-train.is-paused *,
@@ -491,16 +516,16 @@ function leaveFocus(event: FocusEvent) {
     left: 50%;
   }
   .cloud-train__view {
-    height: 14rem;
+    height: 10rem;
+  }
+  .cloud-train__steam {
+    --steam-rise: 3.25rem;
   }
   .cloud-train__fg-wrap {
     height: 3rem;
   }
-  .cloud-train__footer {
-    font-size: 0.75rem;
-  }
-  .cloud-train__links {
-    margin-left: auto;
+  .cloud-train__links .cloud-train__all {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -102,7 +102,6 @@ async function toggle() {
     :variant="relation.isFollowing && hovering ? 'soft' : (relation.isFollowing ? 'outline' : 'solid')"
     :size="size"
     :loading="submitting"
-    class="rounded-full"
     @click="toggle"
     @mouseenter="hovering = true"
     @mouseleave="hovering = false"

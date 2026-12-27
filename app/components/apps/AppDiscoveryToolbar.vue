@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ExplorerCategory, ExplorerCategoryFilter } from '~/types/app-explorer'
-import { computed, shallowRef, useId } from 'vue'
+import { computed, useId, useTemplateRef } from 'vue'
 
 const props = defineProps<{
   query: string
@@ -15,13 +15,17 @@ const emit = defineEmits<{
 }>()
 
 const searchId = `app-search-${useId()}`
-// 选中动效只在访客点过分类后播放，首屏默认选中的「全部」保持静止。
-const touched = shallowRef(false)
+const filters = useTemplateRef('filters')
+const { arrivedState, measure } = useScroll(filters)
+useResizeObserver(filters, measure)
+watch(() => props.categories, measure, { flush: 'post' })
+watch(() => props.selectedCategory, () => {
+  const row = filters.value
+  if (row && row.scrollWidth > row.clientWidth)
+    row.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+}, { flush: 'post' })
 
-function selectCategory(value: ExplorerCategoryFilter) {
-  touched.value = true
-  emit('update:category', value)
-}
+const choices = computed(() => [{ id: 'all' as const, label: '全部' }, ...props.categories])
 const hasActiveFilter = computed(() => Boolean(props.query) || props.selectedCategory !== 'all')
 
 function updateQuery(value: string | number | null | undefined) {
@@ -44,36 +48,30 @@ function clearFilters() {
         type="search"
         icon="i-lucide-search"
         size="xl"
-        placeholder="搜索名称、介绍或标签"
-        class="w-full"
+        placeholder="搜索应用或用途"
+        class="h-11 w-full rounded-[12px] bg-[var(--ylf-c-surface-raised)]"
         @update:model-value="updateQuery"
       />
     </div>
 
-    <div class="app-discovery-toolbar__filters" :class="{ 'is-touched': touched }" aria-label="应用分类">
-      <AppButton
-        data-category="all"
-        label="全部"
-        :aria-pressed="selectedCategory === 'all'"
-        :variant="selectedCategory === 'all' ? 'solid' : 'soft'"
-        color="neutral"
-        size="sm"
-        class="app-discovery-toolbar__chip"
-        @click="selectCategory('all')"
-      />
-      <AppButton
-        v-for="category in categories"
+    <div
+      ref="filters"
+      class="app-discovery-toolbar__filters"
+      :class="{ 'has-more': !arrivedState.right, 'has-previous': !arrivedState.left }"
+      role="group"
+      aria-label="应用分类"
+    >
+      <button
+        v-for="category in choices"
         :key="category.id"
+        type="button"
         :data-category="category.id"
-        :label="category.label"
-        :icon="category.icon"
         :aria-pressed="selectedCategory === category.id"
-        :variant="selectedCategory === category.id ? 'solid' : 'soft'"
-        color="neutral"
-        size="sm"
-        class="app-discovery-toolbar__chip"
-        @click="selectCategory(category.id)"
-      />
+        class="app-discovery-toolbar__category"
+        @click="emit('update:category', category.id)"
+      >
+        {{ category.label }}
+      </button>
     </div>
 
     <div v-if="hasActiveFilter" class="app-discovery-toolbar__status">
@@ -83,7 +81,7 @@ function clearFilters() {
         icon="i-lucide-x"
         color="neutral"
         variant="ghost"
-        size="xs"
+        size="sm"
         @click="clearFilters"
       />
     </div>
@@ -93,44 +91,55 @@ function clearFilters() {
 <style scoped>
 .app-discovery-toolbar {
   display: grid;
-  gap: 0.875rem;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.app-discovery-toolbar__search {
-  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.625rem;
+  border-bottom: 1px solid var(--ui-border-muted);
 }
 
 .app-discovery-toolbar__filters {
+  --start: 0px;
+  --end: 0px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: clamp(0.875rem, 2vw, 1.5rem);
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-padding-inline: 1rem;
+  mask-image: linear-gradient(to right, transparent, black var(--start), black calc(100% - var(--end)), transparent);
 }
 
-.app-discovery-toolbar__chip[aria-pressed='true'] {
-  background: var(--ylf-ink-bg);
-  color: var(--ylf-ink-fg);
-  box-shadow: var(--ylf-ink-chip-shadow);
+.app-discovery-toolbar__filters.has-more {
+  --end: 1.25rem;
 }
 
-@media (max-width: 639px) {
-  .app-discovery-toolbar__filters {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 0.125rem;
-    scrollbar-width: none;
-  }
+.app-discovery-toolbar__filters.has-previous {
+  --start: 1.25rem;
+}
 
-  .app-discovery-toolbar__filters::-webkit-scrollbar {
-    display: none;
-  }
+.app-discovery-toolbar__category {
+  flex: none;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.125rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ui-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
 
-  .app-discovery-toolbar__chip {
-    flex: none;
-  }
+.app-discovery-toolbar__category:hover,
+.app-discovery-toolbar__category[aria-pressed='true'] {
+  color: var(--ui-primary);
+}
+
+.app-discovery-toolbar__category[aria-pressed='true'] {
+  font-weight: 600;
+  box-shadow: inset 0 -2px currentColor;
+}
+
+.app-discovery-toolbar__category:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: -2px;
 }
 
 .app-discovery-toolbar__status {
@@ -143,46 +152,31 @@ function clearFilters() {
   font-size: 0.875rem;
 }
 
-.app-discovery-toolbar__filters.is-touched .app-discovery-toolbar__chip[aria-pressed='true'] {
-  animation: discovery-chip-pop 480ms var(--ylf-ease-spring);
-}
-
-@keyframes discovery-chip-pop {
-  from {
-    scale: 0.88;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-discovery-toolbar__filters.is-touched .app-discovery-toolbar__chip[aria-pressed='true'] {
-    animation: none;
-  }
-}
-
 @media (min-width: 768px) {
-  /* 浏览长列表时筛选栏贴在页头下方，随时可以换分类。 */
   .app-discovery-toolbar {
     position: sticky;
     z-index: 10;
     top: 4rem;
-    grid-template-columns: minmax(17rem, 0.9fr) minmax(0, 1.6fr);
-    align-items: center;
-    padding: 0.75rem 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--ui-border) 60%, transparent);
-    background-color: var(--ylf-glass-bg);
-    box-shadow: var(--ylf-header-rim);
-    backdrop-filter: var(--ylf-liquid-blur);
-    -webkit-backdrop-filter: var(--ylf-liquid-blur);
-  }
-
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .app-discovery-toolbar {
-      background-color: var(--ylf-c-bg);
-    }
+    padding-block: 0.5rem 0;
+    background-color: var(--ui-bg);
   }
 
   .app-discovery-toolbar__status {
     grid-column: 1 / -1;
+    padding-bottom: 0.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-discovery-toolbar {
+    grid-template-columns: minmax(16rem, 1fr) auto;
+    align-items: center;
+    column-gap: 2rem;
+    padding-block: 0.75rem;
+  }
+
+  .app-discovery-toolbar__status {
+    padding-bottom: 0;
   }
 }
 </style>

@@ -82,13 +82,27 @@ const aiSfcApp: AppRecord = {
   updatedAt: 1786219250579,
 } as AppRecord
 
+const generatorApp: AppRecord = {
+  _id: 'everything-generator',
+  name: 'Everything Generator',
+  slug: 'everything-generator',
+  marketShortName: 'everything-generator',
+  githubRepo: 'YunYouJun/everything-generator',
+  ownerLogin: 'admin',
+  isOfficial: true,
+  isPublic: true,
+  publicationStatus: 'published',
+  createdAt: 0,
+  updatedAt: 0,
+}
+
 function mountDetailPage() {
   return mountSuspended(AppDetailPage, {
     global: {
       stubs: {
         AppContainer: { template: '<div><slot /></div>' },
         MemberAvatar: { props: ['alt'], template: '<span data-testid="creator-avatar">{{ alt }}</span>' },
-        FollowButton: { props: ['targetId'], template: '<button type="button" data-testid="follow-creator">关注</button>' },
+        FollowButton: { props: ['targetId'], template: '<button type="button" data-testid="follow-creator" :data-target-id="targetId">关注</button>' },
         AppDiscoveryCard: { props: ['app'], template: '<article data-testid="related-card">{{ app.name }}</article>' },
         AppModal: { props: ['open'], template: '<div v-if="open" data-testid="delete-modal"><slot name="content" /></div>' },
         AppSeparator: { template: '<hr>' },
@@ -171,7 +185,12 @@ describe('appDetailPage', () => {
     expect(wrapper.text()).toContain('@YunYouJun')
     expect(wrapper.text()).toContain('12 云币')
     expect(wrapper.text()).toContain('5 位支持者')
-    expect(wrapper.text()).toContain('投币')
+    const more = wrapper.get('.app-detail-hero details')
+    expect(more.attributes('open')).toBeUndefined()
+    expect(more.get('summary').attributes('aria-label')).toBe('更多操作')
+    expect(more.text()).toContain('投币')
+    expect(more.text()).toContain('分享链接')
+    expect(more.get('a[href="https://github.com/YunYouJun/ai-sfc"]').attributes('rel')).toContain('noopener')
     expect(wrapper.text()).not.toContain('可见范围')
 
     const launchLink = wrapper.get('a[href="https://ai-sfc.yunle.fun/"]')
@@ -182,6 +201,36 @@ describe('appDetailPage', () => {
     expect(wrapper.find('a[href="/apps"]').exists()).toBe(false)
 
     expect(wrapper.findAll('[data-testid="related-card"]').map(node => node.text())).toEqual(['Pixi Painter'])
+  })
+
+  it('requests the credited creator directly and uses the same profile in both Everything Generator links', async () => {
+    h.route.path = '/apps/everything-generator'
+    h.route.params = { slug: 'everything-generator' }
+    h.ssrApp.value = generatorApp
+
+    const wrapper = await mountDetailPage()
+    await flushPromises()
+
+    expect(h.getCachedPublicProfileDirect).toHaveBeenCalledTimes(1)
+    expect(h.getCachedPublicProfileDirect).toHaveBeenCalledWith({ login: 'YunYouJun' }, expect.anything())
+    expect(wrapper.get('.app-detail-hero a[href="/u/YunYouJun"]').text()).toBe('@YunYouJun')
+    expect(wrapper.get('[aria-labelledby="creator-title"] a[href="/u/YunYouJun"]').text()).toContain('云游君')
+    expect(wrapper.find('a[href="/u/admin"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="follow-creator"]').attributes('data-target-id')).toBe('owner-uid-1')
+    expect(h.ssrApp.value.ownerLogin).toBe('admin')
+  })
+
+  it('does not follow the listing owner when the credited creator profile is unavailable', async () => {
+    h.route.path = '/apps/everything-generator'
+    h.route.params = { slug: 'everything-generator' }
+    h.getAppBySlug.mockResolvedValue({ ...generatorApp, ownerUid: 'listing-owner' })
+    h.getCachedPublicProfileDirect.mockResolvedValue(null)
+
+    const wrapper = await mountDetailPage()
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="creator-avatar"]').text()).toBe('YunYouJun')
+    expect(wrapper.find('[data-testid="follow-creator"]').exists()).toBe(false)
   })
 
   it('shows not-found state with explore CTA when app is missing', async () => {
@@ -271,7 +320,7 @@ describe('appDetailPage', () => {
     expect(wrapper.text()).toContain('全端体验一览')
     expect(wrapper.text()).toContain('使用说明')
     expect(wrapper.text()).not.toContain('找不到这个应用')
-    expect(wrapper.get('a[href="https://todo.yunle.fun/"]').text()).toContain('打开应用')
+    expect(wrapper.get('a[href="https://todo.yunle.fun/"]').text()).toContain('打开云待办')
     expect(wrapper.find('a[href="https://github.com/YunLeFun/todo/releases"]').exists()).toBe(true)
     expect(wrapper.find('a[href="https://docs.yunle.fun/apps/todo"]').exists()).toBe(true)
     expect(h.getAppSupport).not.toHaveBeenCalled()
@@ -427,6 +476,11 @@ describe('appDetailPage', () => {
     await flushPromises()
 
     expect(wrapper.get('h1').text()).toBe('云食册')
+    const hero = wrapper.get('.app-detail-hero')
+    expect(hero.get('.app-detail-hero__cta').text()).toContain('打开云食册')
+    expect(hero.get('a[href="#downloads"]').text()).toContain('下载客户端')
+    expect(hero.get('details a[href="/apps/cook/changelog"]').text()).toContain('更新日志')
+    expect(hero.get('details').text()).not.toContain('投币')
     expect(wrapper.find('#downloads [data-platform="web"]').exists()).toBe(true)
     expect(wrapper.find('#downloads [data-platform="ios"]').exists()).toBe(true)
     expect(wrapper.find('#downloads [data-platform="android"]').exists()).toBe(false)

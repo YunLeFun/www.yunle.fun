@@ -22,7 +22,7 @@ function chooseAppearance(value: typeof options[number]['value'], trigger: HTMLE
 </script>
 
 <template>
-  <HeaderDisclosure :label="label" align="end" icon-only>
+  <AppDisclosure :label="label" align="end" icon-only>
     <template #trigger>
       <component :is="current?.icon ?? MonitorIcon" class="size-5" aria-hidden="true" />
     </template>
@@ -43,5 +43,5 @@ function chooseAppearance(value: typeof options[number]['value'], trigger: HTMLE
         </button>
       </div>
     </template>
-  </HeaderDisclosure>
+  </AppDisclosure>
 </template>

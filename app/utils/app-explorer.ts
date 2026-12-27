@@ -9,6 +9,7 @@ import {
   explorerAccentPalette,
   explorerCategories,
 } from '~/config/app-explorer'
+import { getPublicOfficialSlug } from '~/config/apps'
 
 const categoryMap = new Map(explorerCategories.map(category => [category.id, category]))
 
@@ -29,10 +30,12 @@ function getFallbackAccent(slug: string) {
 export function normalizeExplorerApps(apps: AppRecord[]): ExplorerApp[] {
   return apps.map((app) => {
     const meta = appExplorerMeta[app.slug]
+    const officialSlug = getPublicOfficialSlug(app)
     const category = meta?.category ?? 'other'
 
     return {
       ...app,
+      tagline: officialSlug ? appExplorerMeta[officialSlug]?.tagline : undefined,
       category,
       categoryLabel: categoryMap.get(category)?.label ?? '其他云朵',
       tags: [...(meta?.tags ?? [])],
@@ -59,6 +62,7 @@ export function filterExplorerApps(
     return [
       app.name,
       app.slug,
+      app.tagline,
       app.description,
       app.categoryLabel,
       ...app.tags,

@@ -11,7 +11,7 @@ const menuItems = [
 </script>
 
 <template>
-  <HeaderDisclosure label="官网">
+  <AppDisclosure label="官网">
     <template #trigger>
       官网
       <ChevronDownIcon class="size-3.5 text-[var(--ylf-c-text-3)] transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
@@ -34,5 +34,5 @@ const menuItems = [
         </ul>
       </nav>
     </template>
-  </HeaderDisclosure>
+  </AppDisclosure>
 </template>

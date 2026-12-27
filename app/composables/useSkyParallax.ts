@@ -149,7 +149,7 @@ export function useSkyParallax(
       schedule()
   })
 
-  onBeforeUnmount(() => {
+  onScopeDispose(() => {
     cancelAnimationFrame(frame)
     cachedBox = null
   })

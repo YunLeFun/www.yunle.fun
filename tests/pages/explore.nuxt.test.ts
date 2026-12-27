@@ -79,6 +79,26 @@ describe('explore page', () => {
     expect(wrapper.get('.cloud-train__carriage[data-app-id="saier"]').exists()).toBe(true)
   })
 
+  it('keeps all service links in a disclosure separate from app filters', async () => {
+    const wrapper = await mountSuspended(ExplorePage)
+    await flushPromises()
+    const services = wrapper.get('.app-explorer-page__section-header details')
+    expect(services.attributes('open')).toBeUndefined()
+    expect(services.get('summary').attributes('aria-label')).toBe('应用服务')
+    expect(services.findAll('a').map(link => link.attributes('href'))).toEqual([
+      '/home',
+      '/recent',
+      '/charts/weekly',
+      '/apps',
+      '/workshops',
+      '/reports',
+    ])
+    const summary = services.get('summary')
+    ;(services.element as HTMLDetailsElement).open = true
+    await summary.trigger('keydown', { key: 'Escape' })
+    expect(services.attributes('open')).toBeUndefined()
+  })
+
   it('keeps the cloud train stable while filtering the public app grid', async () => {
     const wrapper = await mountSuspended(ExplorePage)
     await flushPromises()
@@ -123,7 +143,7 @@ describe('explore page', () => {
   })
 
   it('uses the public atlas as the homepage exploration entry', () => {
-    expect(homePage.hero.links[0]).toMatchObject({ to: '/explore' })
-    expect(homePage.hero.links[0]).not.toHaveProperty('target')
+    expect(homePage.hero.action).toMatchObject({ to: '/explore' })
+    expect(homePage.hero.action).not.toHaveProperty('target')
   })
 })

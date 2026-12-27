@@ -1,3 +1,5 @@
+import type { AppRecord } from '~/types/app'
+
 /**
  * 应用上架相关配置。
  *
@@ -32,6 +34,15 @@ export function isOfficialOwner(login?: string | null): boolean {
     return false
   const lower = login.toLowerCase()
   return OFFICIAL_OWNER_LOGINS.some(l => l.toLowerCase() === lower)
+}
+
+/** 仅给公开上架的官方短名展示编辑文案，避免与用户空间里的同名作品混用。 */
+export function getPublicOfficialSlug(app: AppRecord) {
+  if (!app.marketShortName || !app.isPublic || (app.audience && app.audience !== 'public')
+    || (app.publicationStatus && app.publicationStatus !== 'published') || (!app.isOfficial && !isOfficialOwner(app.ownerLogin))) {
+    return null
+  }
+  return app.marketShortName
 }
 
 /** 可用于官方判定的用户信息（login 或 email 命中其一即为官方） */

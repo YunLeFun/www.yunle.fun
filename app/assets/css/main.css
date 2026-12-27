@@ -437,11 +437,7 @@ body {
 .ylf-brand-btn:is([data-slot='base'], [data-slot='button']) {
   background: var(--ylf-c-brand);
   color: var(--ylf-c-text-on-accent);
-  border-color: var(--ylf-c-edge);
-  box-shadow: var(--ylf-shadow-control);
-  transition:
-    background-color var(--ylf-duration-fast) var(--ylf-ease-standard),
-    transform var(--ylf-duration-fast) var(--ylf-ease-standard);
+  border-color: transparent;
 }
 
 .ylf-brand-btn:is([data-slot='base'], [data-slot='button']):hover:not(:disabled, [aria-disabled='true']) {
@@ -450,77 +446,23 @@ body {
 
 .ylf-brand-btn:is([data-slot='base'], [data-slot='button']):active:not(:disabled, [aria-disabled='true']) {
   background: var(--ylf-c-brand-active);
-  transform: translateY(1px);
 }
 
-/* Design hero variant: thick cardstock tactile edge over clear-sky brand gradient. */
-.ylf-hero-btn[data-slot='button'] {
-  background: var(--ylf-hero-background, linear-gradient(115deg, #2563eb, #0f74b8 58%, #0369a1));
-  color: var(--ylf-hero-foreground, #fff);
-  border-color: var(--ylf-hero-border, rgb(255 255 255 / 0.2));
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.28),
-    0 3px 0 color-mix(in srgb, #0b4a7a 82%, transparent),
-    0 12px 24px -14px color-mix(in srgb, var(--ylf-paper-shadow-color) 65%, transparent);
-  transition:
-    box-shadow var(--ylf-duration-fast) var(--ylf-ease-standard),
-    transform var(--ylf-duration-fast) var(--ylf-ease-standard);
-}
-
-.ylf-hero-btn[data-slot='button']:hover:not(:disabled, [aria-disabled='true']) {
-  background: var(--ylf-hero-background-hover, linear-gradient(115deg, #1d4ed8, #096ba9 58%, #075985));
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.34),
-    0 4px 0 color-mix(in srgb, #083d66 86%, transparent),
-    0 16px 30px -14px color-mix(in srgb, var(--ylf-paper-shadow-color) 72%, transparent);
-  transform: translateY(-1px);
-}
-
-.ylf-hero-btn[data-slot='button']:active:not(:disabled, [aria-disabled='true']) {
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.2),
-    0 1px 0 color-mix(in srgb, #0b4a7a 82%, transparent),
-    0 6px 14px -10px color-mix(in srgb, var(--ylf-paper-shadow-color) 55%, transparent);
-  transform: translateY(2px);
-}
-
-.ylf-hero-btn[data-slot='button']:focus-visible {
-  outline: 2px solid var(--ylf-hero-foreground, #fff);
-  outline-offset: 3px;
-  box-shadow: 0 0 0 5px var(--ylf-hero-end, #0369a1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ylf-hero-btn[data-slot='button'] {
-    transition: none;
-  }
-
-  .ylf-hero-btn[data-slot='button']:is(:hover, :active):not(:disabled, [aria-disabled='true']) {
-    transform: none;
-  }
-}
-
-/* 晴空上的次级 CTA：沿用 Liquid Glass 高光材质和明暗前景。 */
+/* 天空背景的次级操作保留一层半透明底色，描边不占用按钮尺寸。 */
 .ylf-glass-btn:is([data-slot='base'], [data-slot='button']) {
   background-color: var(--ylf-glass-bg);
-  background-image: var(--ylf-liquid-sheen);
   color: var(--ylf-c-text);
   border: 0;
-  box-shadow:
-    inset 0 0 0 1px var(--ylf-glass-border),
-    inset 0 1px 0 0 var(--ylf-liquid-specular-top),
-    inset 0 -1px 0 0 var(--ylf-liquid-specular-bottom);
-  backdrop-filter: var(--ylf-liquid-blur);
-  -webkit-backdrop-filter: var(--ylf-liquid-blur);
-  transition:
-    background-color 160ms ease,
-    box-shadow 160ms ease,
-    transform 160ms ease;
+  box-shadow: inset 0 0 0 1px var(--ylf-glass-border);
 }
 
 .ylf-glass-btn:is([data-slot='base'], [data-slot='button']):hover:not(:disabled, [aria-disabled='true']) {
   background-color: var(--ylf-c-surface-raised);
-  transform: translateY(-1px);
+}
+
+.ylf-glass-btn:is([data-slot='base'], [data-slot='button']):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 /* 浅色玻璃药丸 / 卡片 —— 叠在晴空背景上 */
@@ -758,31 +700,6 @@ body {
   color: var(--ui-primary);
   background: color-mix(in srgb, var(--ui-primary) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--ui-primary) 24%, transparent);
-}
-
-/* Gradient-outlined button — playful accent for secondary CTAs */
-.ylf-gradient-border {
-  position: relative;
-  border-color: transparent !important;
-  background:
-    linear-gradient(var(--ylf-surface), var(--ylf-surface)) padding-box,
-    var(--ylf-gradient-brand) border-box !important;
-  border-width: 1.5px !important;
-  border-style: solid !important;
-  transition:
-    transform 200ms ease,
-    box-shadow 200ms ease;
-}
-
-.ylf-gradient-border:hover {
-  box-shadow: 0 8px 24px -8px color-mix(in srgb, var(--ylf-c-brand) 42%, transparent);
-  transform: translateY(-1px);
-}
-
-.dark .ylf-gradient-border {
-  background:
-    linear-gradient(var(--ylf-surface-muted), var(--ylf-surface-muted)) padding-box,
-    var(--ylf-gradient-brand) border-box !important;
 }
 
 /* Soft multi-color sky wash behind the closing CTA */
@@ -1398,7 +1315,7 @@ header.ylf-header + main.site-main--home-bleed {
 }
 
 header.ylf-header + main.site-main--home-bleed .ylf-home-hero__inner {
-  padding-top: calc(5rem + 4rem);
+  padding-top: calc(6.5rem + 4rem);
 }
 
 @media (min-width: 640px) {
@@ -1414,33 +1331,49 @@ header.ylf-header + main.site-main--home-bleed .ylf-home-hero__inner {
 }
 
 header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) {
-  border-bottom-color: rgb(255 255 255 / 14%);
-  background: linear-gradient(to bottom, rgb(12 28 58 / 68%), rgb(12 28 58 / 54%));
-  backdrop-filter: blur(8px) saturate(135%);
-  -webkit-backdrop-filter: blur(8px) saturate(135%);
+  border-bottom-color: transparent;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+header.ylf-header + main.site-main--home-bleed .ylf-home-hero {
+  --home-nav-scrim: linear-gradient(to bottom, rgb(12 28 58 / 68%), transparent 9rem);
+}
+
+/* 滚动后，避免车票或快捷入口的图标透到导航文字下面。 */
+header.ylf-header:not([data-surface='sky']):has(+ main.site-main--home-bleed) {
+  background: var(--ylf-c-bg);
+}
+
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .auth-action--signup {
+  border-color: rgb(255 255 255 / 58%);
 }
 
 header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .ylf-header__brand,
 header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .ylf-header__link,
-header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .header-disclosure__trigger {
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .auth-action,
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .app-disclosure__trigger {
   color: #fff;
   text-shadow: 0 1px 6px rgb(0 20 50 / 36%);
 }
 
 header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .ylf-header__brand svg,
-header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .header-disclosure__trigger svg {
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .app-disclosure__trigger svg {
   color: currentColor;
 }
 
 header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .ylf-header__link:hover,
-header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .header-disclosure__trigger:hover,
-header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) details[open] > .header-disclosure__trigger {
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .auth-action:hover,
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .app-disclosure__trigger:hover,
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) details[open] > .app-disclosure__trigger {
   background: rgb(12 28 58 / 36%);
   color: #fff;
 }
 
 header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .ylf-header__link:focus-visible,
-header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .header-disclosure__trigger:focus-visible {
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .auth-action:focus-visible,
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed) .app-disclosure__trigger:focus-visible {
   outline-color: #fff;
 }
 
@@ -1472,7 +1405,7 @@ header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed)
 
 header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed)
   .ylf-header__actions
-  [data-slot='button'][aria-label]:not(.header-disclosure__trigger):focus-visible {
+  [data-slot='button'][aria-label]:not(.app-disclosure__trigger):focus-visible {
   border-color: transparent;
   outline: 2px solid #fff;
   outline-offset: -2px;

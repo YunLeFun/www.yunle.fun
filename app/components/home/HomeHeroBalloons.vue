@@ -16,11 +16,11 @@ withDefaults(defineProps<{
 
 // 每只气球有自己的位置、深度与摆动节奏，避免整齐划一地上下跳，并与主云气泡及文案区错开。
 const layout = [
-  { x: 58, y: 12, depth: 0.55, duration: 6.4, delay: -1.2, size: 3.6 },
-  { x: 75, y: 8, depth: 0.35, duration: 7.2, delay: -3.4, size: 3 },
-  { x: 91, y: 22, depth: 0.5, duration: 5.8, delay: -0.4, size: 3.3 },
-  { x: 67, y: 58, depth: 0.9, duration: 6.8, delay: -2.6, size: 3.9 },
-  { x: 56, y: 44, depth: 0.7, duration: 7.6, delay: -4.8, size: 3.2 },
+  { x: 55, y: 21, depth: 0.55, duration: 6.4, delay: -1.2, size: 3.6 },
+  { x: 78, y: 15, depth: 0.35, duration: 7.2, delay: -3.4, size: 3 },
+  { x: 89, y: 23, depth: 0.5, duration: 5.8, delay: -0.4, size: 3.3 },
+  { x: 69, y: 62, depth: 0.9, duration: 6.8, delay: -2.6, size: 3.9 },
+  { x: 54, y: 53, depth: 0.7, duration: 7.6, delay: -4.8, size: 3.2 },
 ]
 </script>
 

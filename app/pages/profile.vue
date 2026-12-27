@@ -258,7 +258,7 @@ function workshopInitial(name?: string) {
                 data-vt-link="avatar page-header"
                 label="编辑资料"
                 icon="i-lucide-pencil"
-                class="ylf-glass-btn shrink-0 rounded-full max-sm:hidden"
+                class="ylf-glass-btn shrink-0 max-sm:hidden"
               />
               <AppButton
                 to="/settings?edit=profile"
@@ -266,7 +266,7 @@ function workshopInitial(name?: string) {
                 icon="i-lucide-pencil"
                 size="icon-lg"
                 aria-label="编辑资料"
-                class="ylf-glass-btn shrink-0 rounded-full sm:hidden"
+                class="ylf-glass-btn shrink-0 sm:hidden"
               />
               <AppButton
                 to="/settings"
@@ -275,7 +275,7 @@ function workshopInitial(name?: string) {
                 size="icon-lg"
                 aria-label="账户与安全"
                 title="账户与安全"
-                class="ylf-glass-btn shrink-0 rounded-full"
+                class="ylf-glass-btn shrink-0"
               />
             </div>
           </div>

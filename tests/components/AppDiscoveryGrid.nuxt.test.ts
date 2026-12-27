@@ -54,6 +54,32 @@ describe('appDiscoveryGrid', () => {
     expect(filtered.emitted('clear')).toHaveLength(1)
   })
 
+  it('separates details from direct launches and skips unavailable web clients', async () => {
+    const wrapper = await mountSuspended(AppDiscoveryGrid, {
+      props: {
+        apps: [
+          makeApp('cook', { name: '云食册', marketShortName: 'cook', websiteUrl: 'https://cook.yunle.fun/' }),
+          makeApp('life', { marketShortName: 'life', websiteUrl: 'https://life.yunle.fun/' }),
+          makeApp('native', { clients: { web: false }, websiteUrl: 'https://example.com/info' }),
+          makeApp('backup', { websiteUrl: 'invalid', backupUrl: 'https://example.com/backup' }),
+        ],
+        loading: false,
+        error: null,
+        hasFilters: false,
+      },
+    })
+
+    expect(wrapper.get('a[href="/apps/cook"]').text()).toContain('食材')
+    const launch = wrapper.get('a[href="https://cook.yunle.fun/"]')
+    expect(launch.attributes('target')).toBe('_blank')
+    expect(launch.attributes('rel')).toContain('noopener')
+    expect(launch.attributes('aria-label')).toContain('云食册')
+    expect(wrapper.find('a[href="/apps/life"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="https://life.yunle.fun/"]').exists()).toBe(false)
+    expect(wrapper.find('a[href="https://example.com/info"]').exists()).toBe(false)
+    expect(wrapper.find('a[href="https://example.com/backup"]').exists()).toBe(true)
+  })
+
   it('links to application details and falls back from an image to emoji', async () => {
     const app = makeApp('ai-sfc', { icon: '/broken.png', emoji: '🪄' })
     const wrapper = await mountSuspended(AppDiscoveryGrid, {

@@ -424,7 +424,7 @@ onMounted(() => {
           <p class="text-sm text-muted">
             {{ rewardError }}
           </p>
-          <AppButton class="ylf-liquid-control rounded-full" variant="outline" color="neutral" size="sm" :loading="rewardLoading" @click="loadRewards()">
+          <AppButton variant="outline" color="neutral" size="sm" :loading="rewardLoading" @click="loadRewards()">
             重试
           </AppButton>
         </div>
@@ -466,7 +466,7 @@ onMounted(() => {
           </div>
         </div>
         <div v-if="!rewardRestricted && !rewardError && rewardHasMore" class="text-center">
-          <AppButton class="ylf-liquid-control rounded-full" variant="outline" color="neutral" size="sm" :loading="rewardLoading" @click="loadRewards()">
+          <AppButton variant="outline" color="neutral" size="sm" :loading="rewardLoading" @click="loadRewards()">
             加载更多
           </AppButton>
         </div>

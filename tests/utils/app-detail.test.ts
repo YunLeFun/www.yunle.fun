@@ -64,6 +64,31 @@ describe('app-detail utilities', () => {
   })
 
   describe('resolveAppDetailMeta', () => {
+    it('corrects only the public Everything Generator placeholder attribution, preserving actual ownership', () => {
+      const app = makeApp('everything-generator', {
+        marketShortName: 'everything-generator',
+        isOfficial: true,
+        ownerLogin: 'admin',
+        githubRepo: 'YunYouJun/everything-generator',
+      })
+
+      expect(resolveAppDetailMeta(app).creatorLogin).toBe('YunYouJun')
+      expect(app.ownerLogin).toBe('admin')
+      for (const fields of [
+        { ownerLogin: 'updated-author' },
+        { isOfficial: false },
+        { marketShortName: undefined },
+        { marketShortName: 'other' },
+        { githubRepo: 'someone/everything-generator' },
+        { isPublic: false },
+        { audience: 'workshop' },
+        { publicationStatus: 'suspended' },
+      ] as Partial<AppRecord>[]) {
+        const other = { ...app, ...fields }
+        expect(resolveAppDetailMeta(other).creatorLogin).toBe(other.ownerLogin)
+      }
+    })
+
     it('enriches ai-sfc with explorer taxonomy, SSO status, official status, icon fallback chain, and safe links', () => {
       const app = makeApp('ai-sfc', {
         name: 'AI 春联',

@@ -13,35 +13,21 @@ vi.mock('~/composables/auth/useAuthSession', () => ({
 }))
 
 const globalStubs = {
-  SkyScene: {
-    template: '<div />',
-  },
+  LazyHomeHeroSky: true,
+  LazyHomeHeroBalloons: true,
+  LazyHomeSkyPhaseDial: true,
+  LazyHomeJourney: true,
+  LazyHomeCta: true,
   LazyHomeAppShowcase: {
     template: '<div />',
   },
   AppContainer: {
     template: '<div><slot /></div>',
   },
-  UIcon: {
-    template: '<span />',
-  },
-  AppButton: {
-    props: ['to', 'label'],
-    template: '<a v-if="to" :href="to">{{ label }}</a>',
-  },
+  Icon: true,
   NuxtLink: {
     props: ['to'],
     template: '<a :href="to"><slot /></a>',
-  },
-  AppPageCta: {
-    props: ['title', 'description', 'links'],
-    template: `
-      <section>
-        <h2>{{ title }}</h2>
-        <p>{{ description }}</p>
-        <a v-for="link in links" :key="link.to" :href="link.to">{{ link.label }}</a>
-      </section>
-    `,
   },
 }
 
@@ -52,7 +38,23 @@ describe('homepage account actions', () => {
     useState<{ id?: string } | null>('auth_user', () => null).value = null
   })
 
-  it('replaces signup links with the profile entry for authenticated users', async () => {
+  it('has one ticket to explore and four direct task links before the gallery loads', async () => {
+    const wrapper = await mountSuspended(IndexPage, {
+      global: { stubs: globalStubs },
+    })
+
+    const hero = wrapper.get('.home-hero__actions')
+    expect(hero.findAll('a')).toHaveLength(1)
+    expect(hero.get('a[data-cloud-link]').attributes('href')).toBe('/explore')
+    expect(hero.text()).toContain('无需注册')
+    expect(wrapper.findAll('.quick-apps li a')).toHaveLength(4)
+    for (const link of wrapper.findAll('.quick-apps li a')) {
+      expect(link.attributes('target')).toBe('_blank')
+      expect(link.attributes('rel')).toContain('noopener')
+    }
+  })
+
+  it('keeps the ticket stable while switching between the profile link and guest hint', async () => {
     useState<boolean>('auth_ready').value = true
     useState<{ id: string } | null>('auth_user').value = { id: 'user-1' }
 
@@ -76,7 +78,9 @@ describe('homepage account actions', () => {
     useState<boolean>('auth_ready').value = true
     await nextTick()
 
-    expect(wrapper.findAll('a[href="/signup"]').length).toBeGreaterThan(0)
-    expect(wrapper.text()).toContain('创建账号')
+    const hero = wrapper.get('.home-hero__actions')
+    expect(hero.find('a[href="/signup"]').exists()).toBe(false)
+    expect(hero.get('a[data-cloud-link]').text()).toContain('浏览应用')
+    expect(hero.text()).toContain('无需注册')
   }, 15_000)
 })

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 
 type LegacyColor = 'primary' | 'secondary' | 'neutral' | 'error' | 'success' | 'info' | 'warning'
-type LegacyVariant = 'solid' | 'soft' | 'subtle' | 'outline' | 'ghost' | 'link' | 'hero'
+type LegacyVariant = 'solid' | 'soft' | 'subtle' | 'outline' | 'ghost' | 'link'
 type LegacySize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg'
 
 const props = withDefaults(defineProps<{
@@ -56,9 +56,6 @@ const designAppearance = computed<YlfColorAppearance | undefined>(() => {
 })
 
 const buttonVariant = computed<ButtonVariants['variant']>(() => {
-  if (props.variant === 'hero')
-    return 'hero'
-
   if (props.color === 'error')
     return 'destructive'
 

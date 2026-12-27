@@ -3,11 +3,11 @@ import { homePage } from '../../app/config/home'
 
 describe('homepage content', () => {
   it('keeps application discovery as the primary journey', () => {
-    expect(homePage.hero.links[0]).toMatchObject({
+    expect(homePage.hero.action).toMatchObject({
       label: '浏览应用',
       to: '/explore',
     })
-    expect(homePage.hero.links[1]).toMatchObject({
+    expect(homePage.cta.links[1]).toMatchObject({
       label: '创建账号',
       to: '/signup',
     })

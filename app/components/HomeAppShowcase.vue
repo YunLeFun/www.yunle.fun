@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { defineAsyncComponent, shallowRef } from 'vue'
-import HomeMarquee from '~/components/home/HomeMarquee.vue'
 import { vReveal } from '~/composables/useReveal'
 import { useSsoAccountState } from '~/composables/useSsoAccountState'
 import { ssoExplorerApps } from '~/config/sso-explorer'
@@ -49,8 +48,6 @@ const { stop: stopObservingGallery } = useIntersectionObserver(
 
 <template>
   <section id="home-apps" class="home-app-showcase" tabindex="-1" aria-labelledby="home-app-showcase-title">
-    <HomeMarquee :apps="ssoExplorerApps" />
-
     <AppContainer>
       <header v-reveal class="home-app-showcase__header">
         <div>

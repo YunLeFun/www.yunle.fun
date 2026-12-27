@@ -242,8 +242,7 @@ onBeforeUnmount(() => {
                 :label="isMember ? '续费会员' : '选择方案'"
                 :icon="isMember ? 'i-lucide-refresh-ccw' : 'i-lucide-arrow-down'"
                 size="lg"
-                variant="hero"
-                class="rounded-[var(--ylf-radius)] font-semibold"
+                class="font-semibold"
                 @click="scrollToSection('plans')"
               />
               <AppButton
@@ -254,7 +253,7 @@ onBeforeUnmount(() => {
                 size="lg"
                 color="neutral"
                 variant="outline"
-                class="ylf-glass-btn rounded-[var(--ylf-radius)]"
+                class="ylf-glass-btn"
               />
               <AppButton
                 v-else
@@ -263,7 +262,7 @@ onBeforeUnmount(() => {
                 size="lg"
                 color="neutral"
                 variant="outline"
-                class="ylf-glass-btn rounded-[var(--ylf-radius)]"
+                class="ylf-glass-btn"
                 @click="scrollToSection('benefits')"
               />
             </div>

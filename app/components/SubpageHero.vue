@@ -34,7 +34,7 @@ withDefaults(defineProps<{
         as-child
         variant="ghost"
         size="icon-lg"
-        class="ylf-glass-btn shrink-0 rounded-full"
+        class="ylf-glass-btn shrink-0"
       >
         <NuxtLink :to="back" :aria-label="backLabel">
           <ArrowLeftIcon />

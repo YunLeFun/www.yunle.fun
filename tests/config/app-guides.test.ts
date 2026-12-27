@@ -24,6 +24,8 @@ describe('public app guides', () => {
       expect(guide.related[0]).not.toBe(slug)
       expect(Object.hasOwn(appGuides, guide.related[0])).toBe(true)
       expect(guide.summary.length).toBeGreaterThan(45)
+      expect(guide.intro.length).toBeLessThan(guide.summary.length)
+      expect(appExplorerMeta[slug]?.tagline).toBeTruthy()
       expect(guide.answer).not.toContain(guide.summary)
     }
   })

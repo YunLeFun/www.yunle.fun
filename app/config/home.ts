@@ -1,42 +1,31 @@
+// 两处首页入口共用正式域名和本地图标，首屏无需等待应用目录接口。
+const cook = { appId: 'cook', name: '云食册', href: 'https://cook.yunle.fun' }
+const play = { appId: 'play', name: '云乐坊间', href: 'https://play.yunle.fun' }
+const drive = { appId: 'drive', name: '云乐盘', href: 'https://drive.yunle.fun' }
+const wenta = { appId: 'wenta', name: '问 TA', href: 'https://wenta.yunle.fun' }
+
 export const homePage = {
-  title: '云之彼端，[乐趣]{class="ylf-gradient-text ylf-gradient-text--sun"}无限',
-  headline: '云端应用集合',
+  title: '云之彼端，乐趣无限',
   seo: {
     title: '云乐坊 YunLeFun｜在线工具、创作应用与小游戏',
     description: '在云乐坊发现在线工具、创作应用和小游戏。用云食册按食材查菜谱，用云待办管理跨端任务，或在云乐坊间和好友联机。无需注册即可浏览应用。',
   },
   hero: {
-    examples: [
-      { prefix: '用', name: '云食册', to: '/apps/cook', suffix: '按食材找菜谱，' },
-      { prefix: '用', name: '云待办', to: '/apps/todo', suffix: '安排今天的任务，' },
-      { prefix: '或去', name: '云乐坊间', to: '/apps/play', suffix: '和朋友玩一局小游戏。' },
-    ],
-    links: [
-      {
-        label: '浏览应用',
-        icon: 'i-lucide-arrow-right',
-        trailing: true,
-        to: '/explore',
-        size: 'xl' as const,
-      },
-      {
-        label: '创建账号',
-        icon: 'i-lucide-user-plus',
-        size: 'xl' as const,
-        color: 'neutral' as const,
-        variant: 'outline' as const,
-        to: '/signup',
-      },
-    ],
-    // 首屏漂浮的应用气球只取自带本地图标的官方应用，避免首屏等待远程图片。
+    action: { label: '浏览应用', to: '/explore' },
     balloons: [
-      { appId: 'play', name: '云乐坊间', href: 'https://play.yunle.fun' },
-      { appId: 'wenta', name: '问 TA', href: 'https://wenta.yunle.fun' },
-      { appId: 'cook', name: '云食册', href: 'https://cook.yunle.fun' },
-      { appId: 'drive', name: '云乐盘', href: 'https://drive.yunle.fun' },
+      play,
+      wenta,
+      cook,
+      drive,
       { appId: 'cms', name: '云栈', href: 'https://cms.yunle.fun' },
     ],
   },
+  quickApps: [
+    { ...cook, task: '按冰箱里的食材找菜谱' },
+    { ...play, task: '和朋友开一局小游戏' },
+    { ...drive, task: '整理照片和文件' },
+    { ...wenta, task: '和朋友聊个新话题' },
+  ],
   journey: {
     headline: '从这里开始',
     title: '先逛应用，再决定是否创建账号',

@@ -136,7 +136,7 @@ const removalReason = ref<string | null>(ssrRemovalReason.value)
 const deleting = ref(false)
 const showDeleteConfirm = ref(false)
 
-const ownerProfile = ref<UserProfile | null>(null)
+const creatorProfile = ref<UserProfile | null>(null)
 const relatedApps = ref<ExplorerApp[]>([])
 const supportStats = ref<AppSupport | null>(null)
 const supportLoading = ref(true)
@@ -161,13 +161,12 @@ watch(() => appData.value?._id, () => {
 
 const isFallbackRecord = computed(() => Boolean(appData.value && isFallbackAppRecord(appData.value)))
 
+const ownerId = computed(() => appData.value?.ownerUid || appData.value?.ownerId)
 const isOwner = computed(() => {
   if (!user.value || !appData.value || isFallbackRecord.value)
     return false
-  return user.value.id === (appData.value.ownerUid || appData.value.ownerId)
+  return user.value.id === ownerId.value
 })
-const ownerId = computed(() => appData.value?.ownerUid || appData.value?.ownerId)
-const resolvedOwnerId = computed(() => ownerProfile.value?.userId || ownerId.value)
 
 const runtimeClientOverrides = computed<AppClientDownloads | undefined>(() => {
   if (!appData.value)
@@ -223,10 +222,14 @@ const detailMeta = computed(() =>
     : null,
 )
 
+const creatorId = computed(() =>
+  creatorProfile.value?.userId
+  || (detailMeta.value?.creatorLogin === appData.value?.ownerLogin ? ownerId.value : undefined),
+)
 const creatorDisplayName = computed(() =>
   appData.value?.developerName?.trim()
-  || ownerProfile.value?.nickname?.trim()
-  || appData.value?.ownerLogin
+  || creatorProfile.value?.nickname?.trim()
+  || detailMeta.value?.creatorLogin
   || '云乐坊创作者',
 )
 
@@ -451,9 +454,9 @@ async function loadApp(options: { silent?: boolean, bypassCache?: boolean, maxRe
 }
 
 let profileSequence = 0
-watch(() => appData.value?.ownerLogin, async (login) => {
+watch(() => detailMeta.value?.creatorLogin, async (login) => {
   const sequence = ++profileSequence
-  ownerProfile.value = null
+  creatorProfile.value = null
   if (!import.meta.client || !login || !apiOrigin)
     return
   try {
@@ -462,11 +465,11 @@ watch(() => appData.value?.ownerLogin, async (login) => {
       { apiOrigin },
     )
     if (sequence === profileSequence)
-      ownerProfile.value = profile
+      creatorProfile.value = profile
   }
   catch {
     if (sequence === profileSequence)
-      ownerProfile.value = null
+      creatorProfile.value = null
   }
 }, { immediate: true })
 
@@ -653,9 +656,8 @@ async function handleDelete() {
         <!-- 无框产品发布主舞台 -->
         <AppDetailHero
           :app="appData"
-          :summary="guide?.summary"
+          :summary="guide?.intro ?? guide?.summary"
           :meta="detailMeta"
-          :is-owner="isOwner"
           :show-support="!isFallbackRecord"
           @support-change="supportStats = $event"
           @loading-change="supportLoading = $event"
@@ -767,27 +769,27 @@ async function handleDelete() {
               </h2>
               <div class="flex items-center justify-between gap-3">
                 <NuxtLink
-                  :to="`/u/${encodeURIComponent(appData.ownerLogin)}`"
+                  :to="`/u/${encodeURIComponent(detailMeta.creatorLogin)}`"
                   class="group flex min-w-0 flex-1 items-center gap-3"
                 >
                   <MemberAvatar
-                    :src="ownerProfile?.avatar"
+                    :src="creatorProfile?.avatar"
                     :alt="creatorDisplayName"
                     size="md"
-                    :is-member="ownerProfile?.isMember"
+                    :is-member="creatorProfile?.isMember"
                   />
                   <div class="min-w-0">
                     <p class="truncate text-sm font-medium text-highlighted transition-colors group-hover:text-primary">
                       {{ creatorDisplayName }}
                     </p>
                     <p class="truncate text-xs text-dimmed">
-                      @{{ appData.ownerLogin }}
+                      @{{ detailMeta.creatorLogin }}
                     </p>
                   </div>
                 </NuxtLink>
                 <FollowButton
-                  v-if="!isOwner && resolvedOwnerId"
-                  :target-id="resolvedOwnerId"
+                  v-if="!isOwner && creatorId"
+                  :target-id="creatorId"
                   size="xs"
                 />
               </div>
@@ -901,13 +903,12 @@ async function handleDelete() {
             </NuxtLink>
           </div>
 
-          <div class="grid gap-4 md:grid-cols-3">
+          <div class="grid gap-x-6 lg:grid-cols-3">
             <AppDiscoveryCard
               v-for="item in relatedApps"
               :key="item._id"
               :app="item"
               compact
-              :animate-entrance="false"
             />
           </div>
         </section>
@@ -955,7 +956,7 @@ async function handleDelete() {
 
 <style scoped>
 .app-detail-page {
-  /* clip 不会创建滚动容器，桌面端右侧栏 sticky 才能生效，同时裁剪头图光晕在视口两侧的溢出。 */
+  /* clip 不会创建滚动容器，保留桌面端侧栏的 sticky 行为。 */
   overflow-x: clip;
 }
 

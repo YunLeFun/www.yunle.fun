@@ -19,6 +19,7 @@ export interface ExplorerCategory {
 }
 
 export interface ExplorerApp extends AppRecord {
+  tagline?: string
   category: ExplorerCategoryId
   categoryLabel: string
   tags: string[]
@@ -27,6 +28,7 @@ export interface ExplorerApp extends AppRecord {
 }
 
 export interface AppExplorerMeta {
+  tagline?: string
   category: ExplorerCategoryId
   tags?: string[]
   featured?: boolean

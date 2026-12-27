@@ -143,7 +143,8 @@ const items = computed(() => [
         <NuxtLink to="/" class="ylf-header__brand inline-flex min-h-11 shrink-0 items-center" aria-label="云乐坊首页">
           <AppLogo class="h-6 w-auto shrink-0 sm:h-7 [&_svg]:h-full [&_svg]:w-auto" />
         </NuxtLink>
-        <LazyYlfSiteMenu :hydrate-on-interaction="['pointerdown', 'pointerenter', 'click', 'focusin', 'touchstart']" />
+        <!-- 原生 details 已响应第一次点击，按交互唤醒再重放点击会立刻合上菜单。 -->
+        <LazyYlfSiteMenu hydrate-on-visible />
       </div>
 
       <nav class="hidden flex-none md:block" aria-label="主导航">
@@ -162,7 +163,7 @@ const items = computed(() => [
       </nav>
 
       <div class="ylf-header__actions ml-auto flex items-center gap-1.5">
-        <LazyAppColorModeButton :hydrate-on-interaction="['pointerdown', 'click', 'focusin', 'touchstart']" />
+        <LazyAppColorModeButton hydrate-on-visible />
         <!--
         首页保持可预渲染；认证区域在服务端与客户端均预留相同最小尺寸，
         内容变宽时自然扩展且不参与 flex 压缩，避免控件溢出或互相遮挡。
@@ -185,7 +186,7 @@ const items = computed(() => [
           data-slot="button"
           data-variant="ghost"
           data-size="icon-lg"
-          class="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--ylf-radius)] border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-colors duration-150 outline-none select-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 md:hidden dark:hover:bg-muted/50"
+          class="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[12px] border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-colors duration-150 outline-none select-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 md:hidden dark:hover:bg-muted/50"
           aria-label="打开主导航"
           :aria-expanded="mobileOpen"
           aria-haspopup="dialog"

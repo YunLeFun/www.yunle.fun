@@ -348,7 +348,7 @@ onMounted(() => {
             target="_blank"
             rel="noopener noreferrer"
             size="sm"
-            class="min-h-10 sm:min-h-9"
+            class="min-h-11 sm:min-h-9"
             :color="action.color || (detectedPlatform === card.id ? 'primary' : 'neutral')"
             :variant="action.variant || (detectedPlatform === card.id ? 'solid' : 'outline')"
             :icon="action.icon"

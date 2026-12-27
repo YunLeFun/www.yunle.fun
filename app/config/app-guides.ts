@@ -1,8 +1,9 @@
 import type { AppRecord } from '../types/app'
-import { isOfficialOwner } from './apps'
+import { getPublicOfficialSlug } from './apps'
 
 interface AppGuide {
   focus: string
+  intro: string
   summary: string
   question: string
   answer: string
@@ -12,6 +13,7 @@ interface AppGuide {
 // 仅给官方市场页补充编辑内容。下载、价格、版本和可用状态仍由应用目录提供。
 export const appGuides: Record<string, AppGuide> = {
   'cook': {
+    intro: '冰箱里只剩鸡蛋和番茄？选好食材、厨具和忌口，看看今天能做什么。',
     focus: '按冰箱食材、厨具和忌口查菜谱',
     summary: '冰箱里只剩鸡蛋和番茄，今天能做什么？云食册（原食用手册）按现有食材、厨具和忌口筛选菜谱。网页版可以直接查菜，iOS 版还能管理冰箱库存、整理私人菜谱。',
     question: '只有一口锅，怎么缩小菜谱范围？',
@@ -19,6 +21,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['todo', '用云待办整理买菜清单'],
   },
   'todo': {
+    intro: '把今天要做的事列进「我的一天」。每周例会、每月缴费，都可以设为重复任务。',
     focus: '离线待办清单、重复任务与跨端同步',
     summary: '用云待办把今天要做的事放进「我的一天」，给每周例会和定期缴费设置重复任务。支持离线使用、跨端同步、桌面小组件、微软 To Do 导入和自建部署。',
     question: '怎么把一份很长的清单变成今天的计划？',
@@ -26,6 +29,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['life', '用云生记录完成计划的那一天'],
   },
   'life': {
+    intro: '第一次独自旅行，读完一本长篇小说。记下这些小事，给自己颁一枚纪念章。',
     focus: '日常瞬间记录、微成就纪念章与本地归档',
     summary: '用云生记下第一次独自旅行、读完一本长篇小说等生活瞬间，把微成就做成纪念章。支持离线记录、想做清单和本地归档迁移，可在这里查看各平台的体验入口。',
     question: '一枚纪念章可以记录什么？',
@@ -33,6 +37,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['todo', '用云待办安排下一步计划'],
   },
   'saier': {
+    intro: '用矢量笔刷勾线，用栅格笔刷上色。画完还可以把创作过程导出成延时录像。',
     focus: '在线绘画、矢量与栅格笔刷及桌面版下载',
     summary: '云绘 Saier 是支持网页和桌面端的绘画工作室。用矢量笔刷勾线、栅格笔刷铺色，还可以使用压感笔刷、延时录像和水印工具，通过本地工程文件或多端同步继续创作。',
     question: '勾线和铺色分别适合哪种笔刷？',
@@ -40,6 +45,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['color-dust', '用 Color Dust 从参考图提取配色'],
   },
   'play': {
+    intro: '开一间房，发个邀请码，约朋友下五子棋、玩飞行棋。也可以同屏对战或挑战电脑。',
     focus: '单人、同屏双人与好友联机小游戏合集',
     summary: '在云乐坊间玩五子棋、斗兽棋、飞行棋和贪吃蛇。一个人可以挑战电脑，两个人可以同屏对局，异地好友可以通过房间邀请码联机。想练操作也可以试试星纸和云乐弹珠。',
     question: '两个人玩五子棋，需要各自登录吗？',
@@ -47,6 +53,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['paper-star', '打开星纸，练习纸飞机飞行'],
   },
   'paper-star': {
+    intro: '驾驶纸飞机穿过星球、黑洞与虫洞。跟着教程学会转向，再去寻找自己的航线。',
     focus: '纸飞机飞行游戏、互动教程与自由练习',
     summary: '在星纸里驾驶一架纸飞机，穿过星球、黑洞和虫洞。先用互动教程熟悉转向和路线，再进自由练习反复尝试同一段航线，也可以选择本地人机对战。',
     question: '第一次飞行，怎么练习绕过星球？',
@@ -54,6 +61,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['smap', '在 SMAP 星际导航中规划一条星际航线'],
   },
   'pachinko': {
+    intro: '拉动发射杆，松手，看弹珠一路撞过钉阵，最后落在哪个倍率口。',
     focus: '仿真弹珠机的本地体验与拉杆玩法',
     summary: '云乐弹珠把街机弹珠台搬到浏览器里。拉动发射杆，观察弹珠在钉阵间反弹、落入不同倍率口的过程。这里提供本地体验入口，可以先熟悉机台和落点。',
     question: '怎样看清弹珠的运动路线？',
@@ -61,6 +69,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['play', '回到云乐坊间挑选同屏小游戏'],
   },
   'dayun-kicker': {
+    intro: '骑上电动车，在城市车流里加速和闪避，找准时机把大云汽车踹出赛道。',
     focus: '第一视角电动车街机游戏与城市闪避挑战',
     summary: '暴力电驴是一款第一视角的电动车街机游戏。在虚拟城市的车流里骑车加速、寻找空隙，避开迎面而来的障碍，抓住时机把大云汽车踹出赛道。',
     question: '车流密集时，先练速度还是方向？',
@@ -68,6 +77,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['pachinko', '换个节奏，体验云乐弹珠机'],
   },
   'fc': {
+    intro: '打开本地 NES 游戏，在浏览器里重温红白机。用键盘约朋友双人对战，或用手机触控游玩。',
     focus: '在线 FC 与 NES 模拟器、双人键位和本地存档',
     summary: '在浏览器里用 FC 红白机模拟器运行 NES 游戏。电脑支持双人键盘操作，手机可以使用触摸手柄和连发键。支持全屏、静音，以及按游戏分别保存和读取本地进度。',
     question: '为什么换一台设备后找不到原来的进度？',
@@ -75,6 +85,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['play', '浏览云乐坊间的双人对战游戏'],
   },
   'smap': {
+    intro: '选一颗想去的星球，打开地图规划航线，跟着模拟导航出发。',
     focus: '在线星际地图、航线规划与模拟导航',
     summary: 'SMAP 星际导航用熟悉的手机地图交互来探索星际空间。选一个想去的目的地，规划一条航线，再通过模拟导航看看从出发地到目的地的旅程。',
     question: '怎么设计一趟虚拟星际旅行？',
@@ -82,6 +93,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['go-far-away', '回到地球，找出离你最远的地点'],
   },
   'wenta': {
+    intro: '从初次见面的破冰问题，到一起生活前的认真讨论。选一个话题，轮流说说自己的答案。',
     focus: '约会破冰、情侣问答与婚前深聊清单',
     summary: '问 TA 把适合两个人聊的问题整理成清单。从初次约会的轻松话题，到长期相处中的生活习惯和未来打算，可以按关系阶段挑选问题，轮流分享各自的答案。',
     question: '怎样开始一次不尴尬的深聊？',
@@ -89,6 +101,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['birthday', '为对方做一张专属生日祝福页'],
   },
   'yunjian': {
+    intro: '在一个工作台里写文章、整理媒体素材，通过 Git 发布到 Valaxy 或 VitePress 站点。',
     focus: '面向 Valaxy 和 VitePress 的 Git 内容管理工具',
     summary: '云栈为使用 Valaxy、VitePress 等工具搭建的网站提供内容工作台。集中编辑文章、整理草稿和媒体素材，通过 Git 管理发布内容，适合维护个人博客和文档站。',
     question: '接入已有博客前，先确认哪些信息？',
@@ -96,6 +109,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['web-resume', '用 Web Resume 整理个人项目经历'],
   },
   'advjs-studio': {
+    intro: '写下第一句对白，给读者两个选择。用可视化编辑器把不同结局串成一个互动故事。',
     focus: '可视化互动故事编辑与分支叙事创作',
     summary: '在 ADV.JS Studio 里把角色对白、场景和读者选择串成互动故事。可视化编辑器支持本地创作、云端同步和 AI 辅助，适合先做一段带分支的短篇原型。',
     question: '第一个分支故事可以怎么写？',
@@ -103,6 +117,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['saier', '用云绘绘制故事里的角色和场景'],
   },
   'ai-sfc': {
+    intro: '写下想送出的祝福，生成上联、下联和横批，挑一副贴在家门口。',
     focus: '在线生成春节对联、上下联和横批',
     summary: '用 AI 春联为新家、店铺或家人写一副春节对联。把想表达的祝愿和场景写进主题，生成上联、下联和横批，再对照字数和寓意挑选适合张贴的一副。',
     question: '怎样让春联更贴合自家门口？',
@@ -110,6 +125,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['everything-generator', '看看万物生成器里的其他创意工具'],
   },
   'everything-generator': {
+    intro: '想给朋友编个玩笑式的借口，或是生成一朵云？来这里挑个小工具试试。',
     focus: '万物生成器与在线创意生成工具合集',
     summary: '万物生成器（Everything Generator）收集了多种在线创意工具。从给朋友写一句玩笑式的借口，到生成一朵云，可以按主题挑选生成器，把零散的想法变成文字或图像。',
     question: '已有一个点子，怎么选生成器？',
@@ -117,6 +133,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['ai-sfc', '用 AI 春联把新年愿望写成对联'],
   },
   'color-dust': {
+    intro: '选一张喜欢的照片或插画，提取画面里的主要颜色，做成自己的配色方案。',
     focus: '在线提取图片主题色与配色方案',
     summary: '把照片或插画交给 Color Dust，用 K-Means 色彩聚类找出画面里的主要颜色。可以从风景照里挑一组网页配色，也可以比较几张参考图的色彩倾向。',
     question: '为什么提取出来的颜色几乎都是背景色？',
@@ -124,6 +141,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['saier', '在云绘里试用这组配色'],
   },
   'char-dust': {
+    intro: '把一张图片换成疏密不同的文字和符号，看看退后几步还能不能认出原图。',
     focus: '在线图片转字符画与文字图案制作',
     summary: '用 Char Dust 把照片、头像或图标转换成由字符组成的图案。不同疏密的字符表现画面的明暗，适合制作纯文字签名、终端装饰和项目说明里的字符画。',
     question: '为什么字符画粘贴后变形了？',
@@ -131,6 +149,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['color-dust', '用 Color Dust 查看原图的主题色'],
   },
   'pixi-painter': {
+    intro: '在浏览器里用画笔勾勒草图，看看 AI 会怎样接着画。',
     focus: '基于 PixiJS 的在线绘图与 AI LCM 实验',
     summary: 'Pixi Painter 把 PixiJS 网页画布和 AI LCM 绘图实验放在一起。可以先画出简单的色块和轮廓，再探索草图如何影响生成结果，适合快速尝试不同构图。',
     question: '怎么比较两种草图的效果？',
@@ -138,6 +157,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['saier', '用云绘继续细化草图'],
   },
   'web-resume': {
+    intro: '写下项目经历和个人技能，在浏览器里编辑自己的简历。',
     focus: '在线编辑个人简历与项目经历',
     summary: 'Web Resume 是一款在线简历编辑工具。把个人介绍、技能和项目经历整理成适合网页阅读的简历，针对不同岗位调整内容顺序，突出和目标职位有关的工作成果。',
     question: '怎样把项目经历写得更具体？',
@@ -145,6 +165,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['yunjian', '用云栈维护项目博客与技术文档'],
   },
   'ak-ui': {
+    intro: '浏览明日方舟风格的界面组件，查看它们在网页里的样式和交互。',
     focus: '明日方舟风格的前端界面组件库',
     summary: 'AK UI 是一套以明日方舟界面为灵感的前端组件库。适合做游戏风格网页原型，观察斜切轮廓、深浅色块与信息排版怎样共同突出界面里的主要操作。',
     question: '怎样判断这类组件适不适合自己的页面？',
@@ -152,6 +173,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['augma', '对比 AUGMA 的增强现实界面风格'],
   },
   'augma': {
+    intro: '试用《刀剑神域 序列之争》风格的 Vue 组件，看看科幻界面如何在网页上呈现。',
     focus: '刀剑神域序列之争风格的 Vue 界面组件库',
     summary: 'AUGMA 是以《刀剑神域：序列之争》中的增强现实界面为灵感的 Vue 组件库。适合研究悬浮信息、半透明面板和现实背景之间的层次，制作科幻风网页原型。',
     question: '半透明界面怎么测试可读性？',
@@ -159,6 +181,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['ak-ui', '查看 AK UI 的游戏界面组件'],
   },
   'explosions': {
+    intro: '看看文字、图形和光影怎么动起来，找一个喜欢的网页动效拆开研究。',
     focus: '前端动画与网页交互动效示例集',
     summary: 'Explosions 收集网页动效的前端实现，名字来自惠惠的爆裂魔法。适合寻找按钮反馈、元素入场和视觉特效的设计灵感，也可以拿来练习拆解动画节奏。',
     question: '看到喜欢的动效，应该从哪里拆解？',
@@ -166,6 +189,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['electric-fan', '观察纯 CSS 风扇的旋转动画'],
   },
   'air-conditioner': {
+    intro: '拿起虚拟遥控器，调低温度，听一声熟悉的「滴」。真实室温当然不会变。',
     focus: '在线模拟空调遥控、调温与开关音效',
     summary: '在浏览器里打开一台云空调，用虚拟遥控器切换制冷和制热、调整温度，也可以关闭音效。它模拟空调的操作反馈，适合开个夏日玩笑，无法改变真实室温。',
     question: '可以把云空调放到自己的网页上吗？',
@@ -173,6 +197,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['electric-fan', '再给桌面配一台云风扇'],
   },
   'electric-fan': {
+    intro: '给桌面添一台小风扇。扇叶在网罩后面转个不停，整台风扇都是用 CSS 画的。',
     focus: '纯 CSS 电风扇动画与在线桌面小风扇',
     summary: '云风扇是一台用纯 CSS 绘制的网页电风扇，也是云空调的前身。打开页面看看扇叶如何在网罩后旋转，既能当作桌面上的夏日玩具，也能用来观察 CSS 动画。',
     question: '为什么旋转的扇叶看起来仍在网罩里面？',
@@ -180,6 +205,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['air-conditioner', '试试带遥控器和音效的云空调'],
   },
   'go-far-away': {
+    intro: '从家乡出发，穿过地心，另一边会是海洋还是陆地？输入经纬度就能找到答案。',
     focus: '通过经纬度查找地球另一端的对跖点',
     summary: 'Go Far Away（去远方）根据当前位置或手动输入的经纬度，估算地球上离出发地最远的地点。试着找一找家乡的对跖点，看看地球另一端是陆地还是海洋。',
     question: '不想开启定位，可以自己算吗？',
@@ -187,6 +213,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['smap', '从地球地图出发，尝试星际导航'],
   },
   'birthday': {
+    intro: '写上寿星的名字，把专属的生日祝福页发给朋友。',
     focus: '自定义姓名的在线生日祝福网页',
     summary: '用 Birthday 给朋友做一个带名字的生日祝福页。替换链接参数里的寿星名称，预览称呼是否正确，再把专属网址发给对方，让朋友在浏览器里打开这份生日惊喜。',
     question: '发给朋友之前要检查什么？',
@@ -194,6 +221,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['wenta', '和朋友一起回答问 TA 的破冰问题'],
   },
   'chat-generator': {
+    intro: '给角色排练对白，或是编一段有两种结局的聊天记录。分享时记得标明故事纯属虚构。',
     focus: '在线模拟聊天记录与虚构对话创作',
     summary: 'Chat Generator 提供聊天记录生成和经典对话展示，可以用来构思聊天体短篇、排练角色对白，或体验不同结局的对话。分享创作时请标明内容为虚构。',
     question: '怎样把一段对白写出两个结局？',
@@ -201,6 +229,7 @@ export const appGuides: Record<string, AppGuide> = {
     related: ['advjs-studio', '用 ADV.JS Studio 把对白写成分支故事'],
   },
   'give-me-money': {
+    intro: '“我很可爱，请给我钱！”一句玩笑就撑起了一整个网页，适合发给懂这个梗的朋友。',
     focus: '一句话玩笑与趣味互动网页',
     summary: '“我很可爱，请给我钱！”把一句直白的玩笑做成了独立网页。适合和熟悉的朋友分享一个轻松的梗，也可以作为极简网页案例，看看一句话怎样撑起整个页面。',
     question: '怎么分享这个玩笑才不会让人误会？',
@@ -210,10 +239,6 @@ export const appGuides: Record<string, AppGuide> = {
 }
 
 export function getAppGuide(app: AppRecord) {
-  const slug = app.marketShortName
-  if (!slug || !Object.hasOwn(appGuides, slug) || !app.isPublic || (app.audience && app.audience !== 'public')
-    || (app.publicationStatus && app.publicationStatus !== 'published') || (!app.isOfficial && !isOfficialOwner(app.ownerLogin))) {
-    return null
-  }
-  return appGuides[slug] ?? null
+  const slug = getPublicOfficialSlug(app)
+  return slug && Object.hasOwn(appGuides, slug) ? appGuides[slug] ?? null : null
 }

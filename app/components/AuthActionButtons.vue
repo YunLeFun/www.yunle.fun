@@ -6,6 +6,11 @@ withDefaults(defineProps<{
   presentation: 'responsive',
   layout: 'row',
 })
+
+const actions = [
+  { label: '登录', to: '/login', icon: 'i-ri-login-box-line', variant: 'ghost' },
+  { label: '注册', to: '/signup', icon: 'i-lucide-user-plus', variant: 'outline' },
+]
 </script>
 
 <template>
@@ -14,58 +19,39 @@ withDefaults(defineProps<{
       ? 'grid w-full grid-cols-2 gap-2.5'
       : 'flex items-center gap-2'"
   >
-    <NuxtLink
-      to="/login"
-      data-slot="button"
-      data-variant="outline"
-      data-size="default"
-      class="ylf-liquid-control shrink-0 items-center justify-center gap-2 border bg-clip-padding px-4 text-sm font-medium whitespace-nowrap text-foreground transition-all duration-150 outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 active:translate-y-px"
-      :class="[
-        presentation === 'labeled' ? 'inline-flex' : 'hidden lg:inline-flex',
-        layout === 'grid' && presentation === 'labeled'
-          ? 'h-11 w-full rounded-[12px]'
-          : 'h-10 rounded-[var(--ylf-radius)]',
-      ]"
-    >
-      登录
-    </NuxtLink>
-    <NuxtLink
-      to="/login"
-      aria-label="登录"
-      data-slot="button"
-      data-variant="ghost"
-      data-size="icon-lg"
-      class="size-11 shrink-0 items-center justify-center rounded-[var(--ylf-radius)] border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all duration-150 outline-none select-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 active:translate-y-px dark:hover:bg-muted/50 [&_svg:not([class*=size-])]:size-5"
-      :class="presentation === 'labeled' ? 'hidden' : 'inline-flex lg:hidden'"
-    >
-      <Icon name="i-ri-login-box-line" data-icon="inline-start" aria-hidden="true" />
-    </NuxtLink>
-    <NuxtLink
-      to="/signup"
-      aria-label="注册"
-      data-slot="button"
-      data-variant="ghost"
-      data-size="icon-lg"
-      class="size-11 shrink-0 items-center justify-center rounded-[var(--ylf-radius)] border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all duration-150 outline-none select-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 active:translate-y-px dark:hover:bg-muted/50 [&_svg:not([class*=size-])]:size-5"
-      :class="presentation === 'labeled' ? 'hidden' : 'inline-flex lg:hidden'"
-    >
-      <Icon name="i-lucide-user-plus" data-icon="inline-start" aria-hidden="true" />
-    </NuxtLink>
-    <NuxtLink
-      to="/signup"
-      data-slot="button"
-      data-variant="secondary"
-      data-size="default"
-      class="ylf-ink-control shrink-0 items-center justify-center gap-2 border border-transparent bg-clip-padding px-4 pr-3.5 text-sm font-medium whitespace-nowrap transition-all duration-150 outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 active:translate-y-px [&_svg:not([class*=size-])]:size-4"
-      :class="[
-        presentation === 'labeled' ? 'inline-flex' : 'hidden lg:inline-flex',
-        layout === 'grid' && presentation === 'labeled'
-          ? 'h-11 w-full rounded-[12px]'
-          : 'h-10 rounded-[var(--ylf-radius)]',
-      ]"
-    >
-      注册
-      <Icon name="i-lucide-arrow-right" data-icon="inline-end" aria-hidden="true" />
-    </NuxtLink>
+    <template v-for="action in actions" :key="action.to">
+      <NuxtLink
+        :to="action.to"
+        data-slot="button"
+        :data-variant="action.variant"
+        data-size="default"
+        class="auth-action shrink-0 items-center justify-center rounded-[12px] border px-4 text-sm font-medium whitespace-nowrap text-foreground transition-colors hover:bg-muted"
+        :class="[
+          action.variant === 'outline' ? 'auth-action--signup border-input' : 'border-transparent',
+          presentation === 'labeled' ? 'inline-flex' : 'hidden lg:inline-flex',
+          layout === 'grid' && presentation === 'labeled' ? 'h-11 w-full' : 'h-10',
+        ]"
+      >
+        {{ action.label }}
+      </NuxtLink>
+      <NuxtLink
+        :to="action.to"
+        :aria-label="action.label"
+        data-slot="button"
+        data-variant="ghost"
+        data-size="icon-lg"
+        class="auth-action size-11 shrink-0 items-center justify-center rounded-[12px] transition-colors hover:bg-muted"
+        :class="presentation === 'labeled' ? 'hidden' : 'inline-flex lg:hidden'"
+      >
+        <Icon :name="action.icon" class="size-5" aria-hidden="true" />
+      </NuxtLink>
+    </template>
   </div>
 </template>
+
+<style scoped>
+.auth-action:focus-visible {
+  outline: 2px solid var(--ylf-c-brand);
+  outline-offset: 2px;
+}
+</style>
