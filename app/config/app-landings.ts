@@ -2,7 +2,7 @@ import type { AppClientDownloads, AppRecord } from '../types/app'
 import { todoWindowsFallback } from '../../shared/utils/todo-windows'
 import { saierMacosFallback, saierWindowsFallback } from '../utils/saier-release'
 
-export type AppLandingShowcaseId = 'todo-multiplatform' | 'saier-studio' | 'cook-kitchen' | 'life-moments'
+export type AppLandingShowcaseId = 'todo-multiplatform' | 'saier-studio' | 'cook-kitchen' | 'life-moments' | 'yunbox-workflow'
 
 export interface AppClientRuntimeConfigKeys {
   iosAppStoreUrl?: string
@@ -68,6 +68,8 @@ const COOK_LANDING_CREATED_AT = 1719792000000
 const COOK_LANDING_UPDATED_AT = 1796601600000
 const LIFE_LANDING_CREATED_AT = 1759276800000
 const LIFE_LANDING_UPDATED_AT = 1796601600000
+const YUNBOX_LANDING_CREATED_AT = 1798416000000
+const YUNBOX_LANDING_UPDATED_AT = 1798416000000
 
 const APP_LANDINGS: Record<string, AppLandingConfig> = {
   todo: {
@@ -577,6 +579,119 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
       },
     ],
     customShowcase: 'life-moments',
+  },
+  yunbox: {
+    slug: 'yunbox',
+    tagline: '代码交给 Git，素材交给云匣 — 兼容 Git LFS 的素材托管与推送保护',
+    eyebrowTag: 'macOS + Windows 原生客户端 · CLI 开源',
+    accent: '#2563eb',
+    clientsSubtitle: 'macOS 通用版已提供直接下载，Windows 客户端将从下个 Release 起随包附带',
+    docsUrl: 'https://yunbox.yunle.fun/',
+    docsLinkLabel: '查看官网与完整文档',
+    runtimeConfigKeys: {
+      macosDmgUrl: 'yunboxMacosDmgUrl',
+      windowsInstallerUrl: 'yunboxWindowsInstallerUrl',
+    },
+    clients: {
+      web: false,
+      macos: {
+        minimumVersion: 'macOS 14+',
+        dmgUrl: 'https://github.com/YunLeFun/yunbox/releases/latest/download/YunBox-macOS.zip',
+        actionLabel: '下载通用版 ZIP',
+        description: '原生 SwiftUI 客户端（Apple Silicon 与 Intel 通用），已签名公证并支持 Sparkle 自动更新。',
+      },
+      windows: {
+        minimumVersion: 'Windows 10 / 11 · x64',
+        installerUrl: 'https://github.com/YunLeFun/yunbox/releases',
+        actionLabel: '前往 Releases 下载',
+        description: '原生 WinUI 3 自包含桌面端（支持托盘冻结管理、推送检查与历史回看）。下个 Release 起将自动附带 YunBox-Windows-x64.zip。',
+      },
+      linux: {
+        minimumVersion: 'npm · 跨平台 CLI',
+        packageUrl: 'https://yunbox.yunle.fun/guide/',
+        statusLabel: 'CLI 支持',
+        actionLabel: '查看 CLI 安装指南',
+        description: '通过 npm 安装 yunbox CLI 与 Git LFS 自定义传输代理，支持 macOS、Windows 与 Linux。',
+      },
+      githubReleasesUrl: 'https://github.com/YunLeFun/yunbox/releases',
+      releasesDescription: '查看版本更新日志、macOS 与 Windows 客户端安装包及 Sparkle 更新源。',
+    },
+    fallbackRecord: {
+      _id: 'official-yunbox',
+      marketShortName: 'yunbox',
+      ownerLogin: 'YunLeFun',
+      developerName: '云乐坊',
+      name: '云匣 YunBox',
+      slug: 'yunbox',
+      description: '代码交给 Git，素材交给云匣。兼容 Git LFS 的素材托管与推送保护工具，直连腾讯云 COS、Cloudflare R2 或 S3/MinIO，提供 macOS SwiftUI、Windows WinUI 3 原生客户端与开源 CLI。',
+      githubRepo: 'YunLeFun/yunbox',
+      websiteUrl: 'https://yunbox.yunle.fun',
+      supportUrl: 'https://support.yunle.fun/feedback?product=yunbox',
+      privacyPolicyUrl: 'https://www.yunle.fun/docs/privacy-policy',
+      emoji: '📦',
+      themeColor: '#2563eb',
+      category: 'developer',
+      tags: ['Git LFS', '素材托管', '推送保护', '开源'],
+      isOfficial: true,
+      isPublic: true,
+      audience: 'public',
+      publicationStatus: 'published',
+      status: 'approved',
+      createdAt: YUNBOX_LANDING_CREATED_AT,
+      updatedAt: YUNBOX_LANDING_UPDATED_AT,
+    },
+    highlights: [
+      {
+        icon: 'i-lucide-shield-check',
+        title: '推送前预算体检与拦截',
+        description: '自动检测 Git pack、LFS 增量与单文件体积预算，拦截超限大文件误入 Git 历史，并支持原生确认弹窗与历史回看。',
+      },
+      {
+        icon: 'i-lucide-hard-drive-upload',
+        title: '直连自有对象存储',
+        description: '兼容 Git LFS 自定义传输协议，直连腾讯云 COS、Cloudflare R2、AWS S3 或 MinIO，凭据仅保存在本机系统钥匙串。',
+      },
+      {
+        icon: 'i-lucide-laptop',
+        title: 'macOS & Windows 双端原生',
+        description: 'macOS 采用 SwiftUI 打造并已签名公证；Windows 采用 WinUI 3 + .NET 10 自包含构建，轻快无浏览器套壳。',
+      },
+      {
+        icon: 'i-lucide-terminal',
+        title: 'CLI 与冻结时段保护',
+        description: '开源命令行支持跨平台仓库初始化、钩子挂载与冻结时段管理，可防止工作日或发布窗口误推送大素材。',
+      },
+    ],
+    guides: [
+      {
+        title: '安装桌面客户端',
+        summary: 'macOS 用户可直接下载已公证的通用版 ZIP；Windows 用户可在 Release 发布后解压即用。',
+        steps: [
+          'macOS 点击上方「下载通用版 ZIP」，解压后将 YunBox.app 拖入「应用程序」，后续可通过 Sparkle 自动更新。',
+          'Windows 用户关注 GitHub Releases 的下个版本，下载并完整解压 YunBox-Windows-x64.zip 后运行 YunBox.Desktop.exe。',
+          '打开客户端后选择需要托管的 Git 仓库，即可查看体检报告与钩子状态。',
+        ],
+      },
+      {
+        title: '通过 CLI 快速接入仓库与对象存储',
+        summary: '安装开源 CLI 后即可在 macOS、Windows 与 Linux 上配置 LFS 直连与推送保护。',
+        steps: [
+          '运行 npm install -g yunbox 安装命令行工具与 Git LFS 传输代理（需已安装 git 与 git-lfs）。',
+          '在仓库目录配置腾讯云 COS、Cloudflare R2 或 S3/MinIO 凭据与存储前缀。',
+          '执行 yunbox hook install --confirm 开启推送前原生确认弹窗，或使用 yunbox inspect --push 随时手动体检。',
+        ],
+      },
+      {
+        title: '设置冻结窗口与排查拦截',
+        summary: '在关键时段限制大素材推送，并保留完整的本地拦截历史方便排查。',
+        steps: [
+          '使用 yunbox freeze set "Mo-Fr 09:00-18:00" 或在桌面端托盘菜单中快速开启、暂停冻结窗口。',
+          '推送被拦截时，在报告页或历史窗口查看具体超限文件、Git 包大小与 LFS 增量详情。',
+          '更多参数与 CI 集成方式请点击下方「查看官网与完整文档」。',
+        ],
+      },
+    ],
+    customShowcase: 'yunbox-workflow',
   },
 }
 

@@ -727,4 +727,25 @@ describe('appDetailPage', () => {
     expect(html).not.toContain('云乐坊账号实时同步')
     expect(html).not.toContain('打开网页版')
   })
+
+  it('renders official YunBox fallback landing with desktop downloads, CLI guide, showcase, and links', async () => {
+    h.route.path = '/apps/yunbox'
+    h.route.params = { slug: 'yunbox' }
+    h.getAppBySlug.mockResolvedValue(null)
+
+    const wrapper = await mountDetailPage()
+    await flushPromises()
+
+    expect(wrapper.get('h1').text()).toBe('云匣 YunBox')
+    expect(wrapper.find('#downloads [data-platform="web"]').exists()).toBe(false)
+    expect(wrapper.get('#downloads [data-platform="macos"] a[href="https://github.com/YunLeFun/yunbox/releases/latest/download/YunBox-macOS.zip"]').text()).toContain('下载通用版 ZIP')
+    expect(wrapper.get('#downloads [data-platform="windows"] a[href="https://github.com/YunLeFun/yunbox/releases"]').text()).toContain('前往 Releases 下载')
+    expect(wrapper.get('#downloads [data-platform="linux"] a[href="https://yunbox.yunle.fun/guide/"]').text()).toContain('查看 CLI 安装指南')
+    expect(wrapper.find('a[href="https://github.com/YunLeFun/yunbox/releases"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="https://yunbox.yunle.fun/"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('超限已拦截')
+
+    await wrapper.get('[data-testid="yunbox-inspect-ok"]').trigger('click')
+    expect(wrapper.text()).toContain('允许推送')
+  })
 })

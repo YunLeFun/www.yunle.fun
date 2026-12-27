@@ -48,6 +48,7 @@ export const explorerCategories: ExplorerCategory[] = [
 export const appExplorerMeta: Record<string, AppExplorerMeta> = {
   'everything-generator': { tagline: '试试文字和图像生成工具', category: 'inspiration', tags: ['万物生成器', '创意', 'AI'] },
   'yunjian': { tagline: '用 Git 管理博客和文档', category: 'developer', tags: ['Git', '博客', 'Valaxy', 'VitePress'] },
+  'yunbox': { tagline: '代码交给 Git，素材交给云匣', category: 'developer', tags: ['Git LFS', '素材托管', '推送保护', '开源'], featured: true },
   'wenta': { tagline: '和朋友聊个新话题', category: 'life', tags: ['问答', '破冰', '关系'] },
   'play': { tagline: '和朋友开一局小游戏', category: 'play', tags: ['联机', '同屏', '五子棋', '飞行棋'] },
   'paper-star': { tagline: '驾驶纸飞机穿越星球', category: 'play', tags: ['纸飞机', '飞行', '练习'] },

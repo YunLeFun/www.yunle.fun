@@ -108,6 +108,14 @@ export const appGuides: Record<string, AppGuide> = {
     answer: '在仓库中找一篇已发布的文章，记下它所在的分支、目录和文件头字段。先用一篇短草稿检查标题、日期、图片路径和站点预览，再开始整理其他文章。',
     related: ['web-resume', '用 Web Resume 整理个人项目经历'],
   },
+  'yunbox': {
+    intro: '代码继续交给 Git，大素材直传你自己的 COS、R2 或 S3/MinIO。推送前自动体检，避免大文件误入仓库历史。',
+    focus: '兼容 Git LFS 的素材托管、推送体积体检与直连对象存储',
+    summary: '云匣 YunBox 把大素材从 Git 历史里分离出来：代码继续交给 Git，图片、音频和视频等素材直传你自己的 COS、R2 或 S3/MinIO。提供 macOS 与 Windows 原生客户端和开源 CLI，在推送前帮你把好体积关。',
+    question: '已经误把大文件提交进 Git，云匣能帮上什么忙？',
+    answer: '先运行 yunbox inspect 查看推送包与超限文件明细，再配置需要交给 LFS 的扩展名规则和对象存储前缀。推送前启用确认弹窗和冻结窗口，可以避免新的大素材继续落进代码历史。',
+    related: ['saier', '搭配云绘 Saier 管理画稿与素材仓库'],
+  },
   'advjs-studio': {
     intro: '写下第一句对白，给读者两个选择。用可视化编辑器把不同结局串成一个互动故事。',
     focus: '可视化互动故事编辑与分支叙事创作',

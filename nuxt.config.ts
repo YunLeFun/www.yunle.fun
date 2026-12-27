@@ -168,6 +168,8 @@ export default defineNuxtConfig({
       lifeAndroidApkUrl: process.env.NUXT_PUBLIC_LIFE_ANDROID_APK_URL || '',
       lifeIosAppStoreUrl: process.env.NUXT_PUBLIC_LIFE_IOS_APP_STORE_URL || '',
       lifeIosTestFlightUrl: process.env.NUXT_PUBLIC_LIFE_IOS_TESTFLIGHT_URL || '',
+      yunboxMacosDmgUrl: process.env.NUXT_PUBLIC_YUNBOX_MACOS_DMG_URL || '',
+      yunboxWindowsInstallerUrl: process.env.NUXT_PUBLIC_YUNBOX_WINDOWS_INSTALLER_URL || '',
     },
   },
 

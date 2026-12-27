@@ -6,6 +6,7 @@ import CookShowcase from '~/components/apps/showcases/CookShowcase.vue'
 import LifeShowcase from '~/components/apps/showcases/LifeShowcase.vue'
 import SaierShowcase from '~/components/apps/showcases/SaierShowcase.vue'
 import TodoShowcase from '~/components/apps/showcases/TodoShowcase.vue'
+import YunBoxShowcase from '~/components/apps/showcases/YunBoxShowcase.vue'
 
 const props = defineProps<{
   landing: AppLandingConfig
@@ -18,6 +19,7 @@ const showcaseRegistry: Record<AppLandingShowcaseId, Component> = {
   'saier-studio': SaierShowcase,
   'cook-kitchen': CookShowcase,
   'life-moments': LifeShowcase,
+  'yunbox-workflow': YunBoxShowcase,
 }
 
 const activeShowcase = computed(() =>
