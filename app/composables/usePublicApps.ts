@@ -1,6 +1,5 @@
 import type { AppRecord } from '~/types/app'
 import { isOfficialOwner } from '~/config'
-import { withPublicDescription } from '~/utils/public-app-description'
 import { getCachedOfficialApps } from '~/utils/public-apps-client'
 import { resolveFinanceOrigin } from '~/utils/yunle-finance-http'
 
@@ -28,7 +27,7 @@ export function usePublicApps() {
             retry: 1,
           })
         : await requestFetch<{ items: AppRecord[] }>('/api/apps-platform/public')
-      return response.items.filter(app => app.isOfficial === true || isOfficialOwner(app.ownerLogin)).map(withPublicDescription)
+      return response.items.filter(app => app.isOfficial === true || isOfficialOwner(app.ownerLogin))
     }
 
     if (import.meta.client)

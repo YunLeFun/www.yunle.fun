@@ -82,20 +82,6 @@ const aiSfcApp: AppRecord = {
   updatedAt: 1786219250579,
 } as AppRecord
 
-const generatorApp: AppRecord = {
-  _id: 'everything-generator',
-  name: 'Everything Generator',
-  slug: 'everything-generator',
-  marketShortName: 'everything-generator',
-  githubRepo: 'YunYouJun/everything-generator',
-  ownerLogin: 'admin',
-  isOfficial: true,
-  isPublic: true,
-  publicationStatus: 'published',
-  createdAt: 0,
-  updatedAt: 0,
-}
-
 function mountDetailPage() {
   return mountSuspended(AppDetailPage, {
     global: {
@@ -203,34 +189,17 @@ describe('appDetailPage', () => {
     expect(wrapper.findAll('[data-testid="related-card"]').map(node => node.text())).toEqual(['Pixi Painter'])
   })
 
-  it('requests the credited creator directly and uses the same profile in both Everything Generator links', async () => {
-    h.route.path = '/apps/everything-generator'
-    h.route.params = { slug: 'everything-generator' }
-    h.ssrApp.value = generatorApp
+  it('uses the catalog login for the profile and both author links, independent of the repository', async () => {
+    h.ssrApp.value = { ...aiSfcApp, ownerUid: undefined, ownerId: undefined, ownerLogin: 'new-author' }
+    h.getCachedPublicProfileDirect.mockResolvedValue({ userId: 'author-id', login: 'new-author', nickname: '新作者' })
 
     const wrapper = await mountDetailPage()
     await flushPromises()
 
-    expect(h.getCachedPublicProfileDirect).toHaveBeenCalledTimes(1)
-    expect(h.getCachedPublicProfileDirect).toHaveBeenCalledWith({ login: 'YunYouJun' }, expect.anything())
-    expect(wrapper.get('.app-detail-hero a[href="/u/YunYouJun"]').text()).toBe('@YunYouJun')
-    expect(wrapper.get('[aria-labelledby="creator-title"] a[href="/u/YunYouJun"]').text()).toContain('云游君')
-    expect(wrapper.find('a[href="/u/admin"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="follow-creator"]').attributes('data-target-id')).toBe('owner-uid-1')
-    expect(h.ssrApp.value.ownerLogin).toBe('admin')
-  })
-
-  it('does not follow the listing owner when the credited creator profile is unavailable', async () => {
-    h.route.path = '/apps/everything-generator'
-    h.route.params = { slug: 'everything-generator' }
-    h.getAppBySlug.mockResolvedValue({ ...generatorApp, ownerUid: 'listing-owner' })
-    h.getCachedPublicProfileDirect.mockResolvedValue(null)
-
-    const wrapper = await mountDetailPage()
-    await flushPromises()
-
-    expect(wrapper.get('[data-testid="creator-avatar"]').text()).toBe('YunYouJun')
-    expect(wrapper.find('[data-testid="follow-creator"]').exists()).toBe(false)
+    expect(h.getCachedPublicProfileDirect).toHaveBeenCalledExactlyOnceWith({ login: 'new-author' }, expect.anything())
+    expect(wrapper.get('.app-detail-hero a[href="/u/new-author"]').text()).toBe('@new-author')
+    expect(wrapper.get('[aria-labelledby="creator-title"] a[href="/u/new-author"]').text()).toContain('新作者')
+    expect(wrapper.get('[data-testid="follow-creator"]').attributes('data-target-id')).toBe('author-id')
   })
 
   it('shows not-found state with explore CTA when app is missing', async () => {

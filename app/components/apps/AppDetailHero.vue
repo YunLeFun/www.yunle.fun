@@ -124,8 +124,8 @@ function handleLaunchClick() {
         <span class="hidden max-w-full font-mono break-all sm:inline">{{ primaryDomain }}</span>
         <span class="hidden sm:inline" aria-hidden="true">·</span>
       </template>
-      <NuxtLink :to="`/u/${encodeURIComponent(meta.creatorLogin)}`" class="break-all transition-colors hover:text-highlighted">
-        @{{ meta.creatorLogin }}
+      <NuxtLink :to="`/u/${encodeURIComponent(app.ownerLogin)}`" class="break-all transition-colors hover:text-highlighted">
+        @{{ app.ownerLogin }}
       </NuxtLink>
       <span aria-hidden="true">·</span>
       <span class="tabular-nums">更新于 {{ formatAppDate(app.updatedAt) }}</span>

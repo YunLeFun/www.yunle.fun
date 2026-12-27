@@ -222,14 +222,11 @@ const detailMeta = computed(() =>
     : null,
 )
 
-const creatorId = computed(() =>
-  creatorProfile.value?.userId
-  || (detailMeta.value?.creatorLogin === appData.value?.ownerLogin ? ownerId.value : undefined),
-)
+const creatorId = computed(() => creatorProfile.value?.userId || ownerId.value)
 const creatorDisplayName = computed(() =>
   appData.value?.developerName?.trim()
   || creatorProfile.value?.nickname?.trim()
-  || detailMeta.value?.creatorLogin
+  || appData.value?.ownerLogin
   || '云乐坊创作者',
 )
 
@@ -454,7 +451,7 @@ async function loadApp(options: { silent?: boolean, bypassCache?: boolean, maxRe
 }
 
 let profileSequence = 0
-watch(() => detailMeta.value?.creatorLogin, async (login) => {
+watch(() => appData.value?.ownerLogin, async (login) => {
   const sequence = ++profileSequence
   creatorProfile.value = null
   if (!import.meta.client || !login || !apiOrigin)
@@ -769,7 +766,7 @@ async function handleDelete() {
               </h2>
               <div class="flex items-center justify-between gap-3">
                 <NuxtLink
-                  :to="`/u/${encodeURIComponent(detailMeta.creatorLogin)}`"
+                  :to="`/u/${encodeURIComponent(appData.ownerLogin)}`"
                   class="group flex min-w-0 flex-1 items-center gap-3"
                 >
                   <MemberAvatar
@@ -783,7 +780,7 @@ async function handleDelete() {
                       {{ creatorDisplayName }}
                     </p>
                     <p class="truncate text-xs text-dimmed">
-                      @{{ detailMeta.creatorLogin }}
+                      @{{ appData.ownerLogin }}
                     </p>
                   </div>
                 </NuxtLink>

@@ -3,7 +3,7 @@ import type { AppLandingConfig } from '~/config/app-landings'
 import type { AppClientDownloads, AppRecord } from '~/types/app'
 import type { ExplorerApp, ExplorerCategoryId } from '~/types/app-explorer'
 import { isValidReleasePrefix } from '#shared/utils/client-release-manifest'
-import { getPublicOfficialSlug, isOfficialOwner } from '~/config'
+import { isOfficialOwner } from '~/config'
 import { appExplorerMeta } from '~/config/app-explorer'
 import { appIcons, resolveAppIconSrc } from '~/config/app-icons'
 import { getAppLandingConfig } from '~/config/app-landings'
@@ -69,7 +69,6 @@ export interface ResolvedAppClients {
 
 /** Resolved presentation metadata for an app detail page. */
 export interface AppDetailMeta {
-  creatorLogin: string
   category: ExplorerCategoryId
   categoryLabel: string
   tags: string[]
@@ -340,12 +339,6 @@ export function resolveAppDetailMeta(
     = resolveSafeUrl(app.privacyPolicyUrl)
       ?? (isOfficial ? resolveSafeUrl(landing?.fallbackRecord.privacyPolicyUrl) : null)
   const githubUrl = normalizeGithubUrl(app.githubRepo)
-  // 万物生成器的公开测试记录仍署名 admin。只纠正该作品的展示署名，不改所有权。
-  const creatorLogin = app.ownerLogin === 'admin'
-    && getPublicOfficialSlug(app) === 'everything-generator'
-    && githubUrl?.toLowerCase() === 'https://github.com/yunyoujun/everything-generator'
-    ? 'YunYouJun'
-    : app.ownerLogin
   const docsUrl = resolveSafeUrl(app.docsUrl) ?? resolveSafeUrl(landing?.docsUrl)
 
   const trustedManifest = candidatePrefix && options.releaseManifest?.product === candidatePrefix
@@ -552,7 +545,6 @@ export function resolveAppDetailMeta(
   const isPublicListing = Boolean(app.isPublic && (!app.audience || app.audience === 'public'))
 
   return {
-    creatorLogin,
     category: isOfficial ? explorerWithoutTheme.category : 'other',
     categoryLabel: isOfficial ? explorerWithoutTheme.categoryLabel : '其他云朵',
     tags,

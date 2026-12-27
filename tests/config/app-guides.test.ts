@@ -2,7 +2,6 @@ import type { AppRecord } from '../../app/types/app'
 import { describe, expect, it } from 'vitest'
 import { appExplorerMeta } from '../../app/config/app-explorer'
 import { appGuides, getAppGuide } from '../../app/config/app-guides'
-import { withPublicDescription } from '../../app/utils/public-app-description'
 
 const listing: AppRecord = {
   _id: 'test',
@@ -43,14 +42,5 @@ describe('public app guides', () => {
     ] as Partial<AppRecord>[]) {
       expect(getAppGuide({ ...listing, ...fields })).toBeNull()
     }
-  })
-
-  it('replaces only the synthetic catalog description without mutating the record', () => {
-    const test = { ...listing, isOfficial: true, marketShortName: 'everything-generator', description: '生产合成测试' }
-    expect(withPublicDescription(test).description).toContain('万物生成器')
-    expect(test.description).toBe('生产合成测试')
-    const corrected = { ...test, description: '新介绍' }
-    expect(withPublicDescription(corrected)).toBe(corrected)
-    expect(withPublicDescription({ ...test, isOfficial: false }).description).toBe('生产合成测试')
   })
 })
