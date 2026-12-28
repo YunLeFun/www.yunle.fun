@@ -262,7 +262,7 @@ const { copiedKey, failedKey, copy } = useCopyFeedback<'install' | 'inspect' | '
           class="space-y-1.5 rounded-[var(--ylf-radius-xs)] border border-[var(--ui-border-muted)] bg-[var(--ui-bg-elevated)]/60 p-2.5 text-[11px]"
         >
           <div class="flex items-center justify-between">
-            <span class="font-semibold text-highlighted">云匣 YunBox</span>
+            <span class="font-semibold text-highlighted">云匣</span>
             <span class="font-mono text-[10px] text-dimmed">Mica · .NET 10</span>
           </div>
           <p class="leading-relaxed text-muted">
@@ -274,7 +274,7 @@ const { copiedKey, failedKey, copy } = useCopyFeedback<'install' | 'inspect' | '
           class="space-y-1.5 rounded-[var(--ylf-radius-xs)] border border-[var(--ui-border-muted)] bg-[var(--ui-bg-elevated)]/60 p-2.5 text-[11px]"
         >
           <div class="flex items-center justify-between">
-            <span class="font-semibold text-highlighted">云匣 YunBox</span>
+            <span class="font-semibold text-highlighted">云匣</span>
             <span class="font-mono text-[10px] text-dimmed">Universal · Sparkle</span>
           </div>
           <p class="leading-relaxed text-muted">

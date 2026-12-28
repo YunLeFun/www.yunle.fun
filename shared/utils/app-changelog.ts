@@ -52,14 +52,14 @@ export const APP_CHANGELOG_SOURCES: Record<string, AppChangelogSource> = {
   },
   saier: {
     slug: 'saier',
-    appName: '赛儿绘',
+    appName: '云绘',
     githubRepo: 'YunYouJun/saier',
     githubReleasesUrl: 'https://github.com/YunYouJun/saier/releases',
     changelogFileUrl: 'https://github.com/YunYouJun/saier/blob/main/CHANGELOG.md',
   },
   yunmerch: {
     slug: 'yunmerch',
-    appName: '云造 YunMerch',
+    appName: '云造',
     githubRepo: 'YunYouJun/saier',
     githubReleasesUrl: 'https://github.com/YunYouJun/saier/releases',
     changelogFileUrl: 'https://github.com/YunYouJun/saier/blob/main/CHANGELOG.md',
@@ -73,7 +73,7 @@ export const APP_CHANGELOG_SOURCES: Record<string, AppChangelogSource> = {
   },
   yunbox: {
     slug: 'yunbox',
-    appName: '云匣 YunBox',
+    appName: '云匣',
     githubRepo: 'YunLeFun/yunbox',
     githubReleasesUrl: 'https://github.com/YunLeFun/yunbox/releases',
     changelogFileUrl: 'https://github.com/YunLeFun/yunbox/blob/main/docs/changelog.md',

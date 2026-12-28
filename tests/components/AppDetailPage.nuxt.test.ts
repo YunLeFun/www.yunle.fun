@@ -326,7 +326,7 @@ describe('appDetailPage', () => {
     const wrapper = await mountDetailPage()
     await flushPromises()
 
-    expect(wrapper.get('h1').text()).toBe('云绘 Saier')
+    expect(wrapper.get('h1').text()).toBe('云绘')
     expect(wrapper.text()).toContain('客户端下载')
     expect(wrapper.find('#downloads [data-platform="web"]').exists()).toBe(true)
     expect(wrapper.find('#downloads [data-platform="macos"]').exists()).toBe(true)
@@ -341,7 +341,7 @@ describe('appDetailPage', () => {
     expect(wrapper.text()).toContain('使用说明')
     expect(wrapper.text()).not.toContain('AI 协同')
     expect(wrapper.text()).not.toContain('找不到这个应用')
-    expect(wrapper.get('a[href="https://saier.yunle.fun/"]').text()).toContain('打开应用')
+    expect(wrapper.get('a[href="https://saier.yunle.fun/"]').text()).toContain('打开云绘')
     expect(wrapper.find('a[href="https://github.com/YunYouJun/saier/releases"]').exists()).toBe(true)
     expect(wrapper.find('a[href="https://docs.saier.yunle.fun/"]').exists()).toBe(true)
     expect(h.getAppSupport).not.toHaveBeenCalled()
@@ -736,7 +736,7 @@ describe('appDetailPage', () => {
     const wrapper = await mountDetailPage()
     await flushPromises()
 
-    expect(wrapper.get('h1').text()).toBe('云匣 YunBox')
+    expect(wrapper.get('h1').text()).toBe('云匣')
     expect(wrapper.find('#downloads [data-platform="web"]').exists()).toBe(false)
     expect(wrapper.get('#downloads [data-platform="macos"] a[href="https://github.com/YunLeFun/yunbox/releases/latest/download/YunBox-macOS.zip"]').text()).toContain('下载通用版 ZIP')
     expect(wrapper.get('#downloads [data-platform="windows"] a[href="https://github.com/YunLeFun/yunbox/releases"]').text()).toContain('前往 Releases 下载')

@@ -159,7 +159,7 @@ describe('app-detail utilities', () => {
     it('resolves saier desktop clients, runtime overrides, docsUrl, and rejects unsafe download URLs', () => {
       const app = makeApp('saier', {
         marketShortName: 'saier',
-        name: '云绘 Saier',
+        name: '云绘',
         githubRepo: 'YunYouJun/saier',
         websiteUrl: 'https://saier.yunle.fun',
         themeColor: '#2563eb',

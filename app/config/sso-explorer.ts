@@ -34,7 +34,7 @@ export const firstPartyAuthClients: readonly PublicAuthClient[] = [
   { clientId: 'cook-web', appId: 'cook', name: '云食册', applicationType: 'web', origins: ['https://cook.yunle.fun', 'https://cook.yunyoujun.cn'] },
   { clientId: 'advjs-studio-web', appId: 'advjs-studio', name: 'ADV.JS Studio', applicationType: 'web', origins: ['https://advjs.yunle.fun', 'https://studio.advjs.org'] },
   { clientId: 'web-resume-web', appId: 'web-resume', name: 'Web Resume', applicationType: 'web', origins: ['https://resume.yunle.fun'] },
-  { clientId: 'saier-web', appId: 'saier', name: '云绘 Saier', applicationType: 'web', origins: ['https://saier.yunle.fun'] },
+  { clientId: 'saier-web', appId: 'saier', name: '云绘', applicationType: 'web', origins: ['https://saier.yunle.fun'] },
   { clientId: 'life-ios', appId: 'life', name: '云生 iOS', applicationType: 'native', origins: [] },
   { clientId: 'cook-ios', appId: 'cook', name: '云食册 iOS', applicationType: 'native', origins: [] },
   { clientId: 'cook-android', appId: 'cook', name: '云食册 Android', applicationType: 'native', origins: [] },

@@ -32,7 +32,7 @@ describe('sso explorer configuration', () => {
     expect(ssoExplorerApps.find(app => app.appId === 'drive')?.name)
       .toBe('云乐盘')
     expect(ssoExplorerApps.find(app => app.appId === 'saier')).toMatchObject({
-      name: '云绘 Saier',
+      name: '云绘',
       description: '在线绘画、云端工程与协作房间',
       logoUrl: `${catalogAppIconBase}v1/pixi-painter.webp`,
     })
