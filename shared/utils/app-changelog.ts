@@ -64,6 +64,13 @@ export const APP_CHANGELOG_SOURCES: Record<string, AppChangelogSource> = {
     githubReleasesUrl: 'https://github.com/YunYouJun/cook/releases',
     changelogFileUrl: 'https://github.com/YunYouJun/cook/blob/main/CHANGELOG.md',
   },
+  yunbox: {
+    slug: 'yunbox',
+    appName: '云匣 YunBox',
+    githubRepo: 'YunLeFun/yunbox',
+    githubReleasesUrl: 'https://github.com/YunLeFun/yunbox/releases',
+    changelogFileUrl: 'https://github.com/YunLeFun/yunbox/blob/main/docs/changelog.md',
+  },
   life: {
     slug: 'life',
     appName: '云生',
@@ -287,7 +294,7 @@ export function parseGitHubReleasesAtom(
 
 export function parseChangelogMarkdownUpcoming(
   markdown: string,
-  options: { githubRepo: string },
+  options: { githubRepo: string, changelogFileUrl?: string },
 ): AppChangelogEntry[] {
   const { githubRepo } = options
   const cleaned = markdown.replace(/<!--[\s\S]*?-->/g, '').replace(/\r\n?/g, '\n')
@@ -312,7 +319,7 @@ export function parseChangelogMarkdownUpcoming(
   if (current)
     sections.push(current)
 
-  const changelogFileUrl = `https://github.com/${githubRepo}/blob/main/CHANGELOG.md`
+  const changelogFileUrl = options.changelogFileUrl ?? `https://github.com/${githubRepo}/blob/main/CHANGELOG.md`
   const entries: AppChangelogEntry[] = []
 
   for (const section of sections) {
