@@ -238,8 +238,8 @@ catalogs:
       specifier: ^15.1.0
       version: 15.1.0
     '@yunlefun/auth':
-      specifier: 0.7.0
-      version: 0.7.0
+      specifier: 0.7.1
+      version: 0.7.1
     '@yunlefun/icons':
       specifier: ^0.3.1
       version: 0.3.1
@@ -377,7 +377,7 @@ importers:
         version: 15.1.0(f7175483b471180c3eb23584548ed885)
       '@yunlefun/auth':
         specifier: 'catalog:'
-        version: 0.7.0
+        version: 0.7.1
       '@yunlefun/icons':
         specifier: 'catalog:'
         version: 0.3.1
@@ -3642,8 +3642,8 @@ packages:
     peerDependencies:
       vue: ^3.5.0
 
-  '@yunlefun/auth@0.7.0':
-    resolution: {integrity: sha512-jdQZnS8TBTRb/rjpJ+3xUuupFAS7+fBFevRnMx9hNRWbjuJVMtxDujfKoyZ3xAuKZsbyf4IViU4gjaA7Laj1XQ==}
+  '@yunlefun/auth@0.7.1':
+    resolution: {integrity: sha512-MXhFCOl82INhCxTSxuK3ewy2e29A4vzZfpJnyQc0iBCjHNbX7bjH3IPO/y1z3KCt6Zt7gbHyvA5nXq3L4e1Oow==}
 
   '@yunlefun/icons@0.3.1':
     resolution: {integrity: sha512-X+Ut79gegUVAK8T48AYxkK6lkOgHuFPbxUTr+CXDZRTqEFEofZuf4fFlDKR0PX67GoYyV2d5HOZbtLONQjzRAw==}
@@ -11024,7 +11024,7 @@ snapshots:
     dependencies:
       vue: 3.5.47(typescript@6.0.3)
 
-  '@yunlefun/auth@0.7.0':
+  '@yunlefun/auth@0.7.1':
     dependencies:
       '@yunlefun/types': 0.2.2
       jose: 6.2.18
