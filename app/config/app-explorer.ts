@@ -58,6 +58,7 @@ export const appExplorerMeta: Record<string, AppExplorerMeta> = {
   'advjs-studio': { tagline: '创作有分支的互动故事', category: 'creative', tags: ['互动故事', '分支叙事', 'ADV.JS'] },
   'ai-sfc': { tagline: '为新年写一副春联', category: 'inspiration', tags: ['AI', 'Vue', '生成器'], featured: true },
   'saier': { tagline: '用压感笔刷画画', category: 'creative', tags: ['绘画', '压感笔刷', '延时录像', '快速水印', '开源'], featured: true },
+  'yunmerch': { tagline: '吧唧、立牌与同人周边印前 3D 工坊', category: 'creative', tags: ['同人周边', '谷子', '刀模', '3D 样机', '印前检查'], featured: true },
   'pixi-painter': { tagline: '试试带 AI 辅助的画板', category: 'inspiration', tags: ['绘画', 'PixiJS'], featured: true },
   'explosions': { tagline: '看看网页交互动效', category: 'creative', tags: ['动画', '实验'] },
   'normal-puppy': { category: 'creative', tags: ['互动', '创意'], featured: true },

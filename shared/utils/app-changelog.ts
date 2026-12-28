@@ -57,6 +57,13 @@ export const APP_CHANGELOG_SOURCES: Record<string, AppChangelogSource> = {
     githubReleasesUrl: 'https://github.com/YunYouJun/saier/releases',
     changelogFileUrl: 'https://github.com/YunYouJun/saier/blob/main/CHANGELOG.md',
   },
+  yunmerch: {
+    slug: 'yunmerch',
+    appName: '云造 YunMerch',
+    githubRepo: 'YunYouJun/saier',
+    githubReleasesUrl: 'https://github.com/YunYouJun/saier/releases',
+    changelogFileUrl: 'https://github.com/YunYouJun/saier/blob/main/CHANGELOG.md',
+  },
   cook: {
     slug: 'cook',
     appName: '云食册',

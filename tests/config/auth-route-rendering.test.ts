@@ -95,7 +95,8 @@ describe('edgeOne client route rendering', () => {
       },
     })
 
-    expect(CURATED_APP_LANDING_SLUGS).toEqual(expect.arrayContaining(['todo', 'saier', 'cook', 'life']))
+    expect(CURATED_APP_LANDING_SLUGS).toEqual(expect.arrayContaining(['todo', 'saier', 'yunmerch', 'cook', 'life']))
+    expect(routeRules['/apps/merch']).toEqual({ redirect: { to: '/apps/yunmerch', statusCode: 301 } })
     for (const slug of CURATED_APP_LANDING_SLUGS) {
       expect(routeRules[`/apps/${slug}`]).toMatchObject({
         ssr: true,

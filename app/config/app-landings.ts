@@ -64,6 +64,8 @@ const TODO_LANDING_CREATED_AT = 1796083200000
 const TODO_LANDING_UPDATED_AT = 1796601600000
 const SAIER_LANDING_CREATED_AT = 1767225600000
 const SAIER_LANDING_UPDATED_AT = 1796601600000
+const YUNMERCH_LANDING_CREATED_AT = 1798329600000
+const YUNMERCH_LANDING_UPDATED_AT = 1798416000000
 const COOK_LANDING_CREATED_AT = 1719792000000
 const COOK_LANDING_UPDATED_AT = 1796601600000
 const LIFE_LANDING_CREATED_AT = 1759276800000
@@ -364,6 +366,132 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
       },
     ],
     customShowcase: 'saier-studio',
+  },
+  yunmerch: {
+    slug: 'yunmerch',
+    tagline: '吧唧、立牌与同人周边印前 3D 工坊，零门槛在线试玩 + 全平台原生客户端',
+    eyebrowTag: '21 套谷子模板 · iOS / macOS / Windows 原生引擎',
+    accent: '#2563eb',
+    clientsSubtitle: '先在网页免费试玩 · 原生端享 120Hz 物理手感、本地 .saiermerch 工程与硬件视频导出',
+    docsUrl: 'https://docs.saier.yunle.fun/design/merch-native',
+    docsLinkLabel: '查看云造架构与原生客户端文档',
+    runtimeConfigKeys: {
+      iosAppStoreUrl: 'yunmerchIosAppStoreUrl',
+      iosTestFlightUrl: 'yunmerchIosTestFlightUrl',
+      macosAppStoreUrl: 'yunmerchMacosAppStoreUrl',
+      macosDmgUrl: 'yunmerchMacosDmgUrl',
+      windowsStoreUrl: 'yunmerchWindowsStoreUrl',
+      windowsInstallerUrl: 'yunmerchWindowsInstallerUrl',
+    },
+    clients: {
+      web: {
+        badgeLabel: '零安装在线试玩',
+        description: '打开 saier.yunle.fun/merch/ 立即排稿、查出血、看 3D 样机、玩揭贴纸/摇挂件并导出印刷稿与展示图。',
+        actionLabel: '打开在线试玩',
+      },
+      ios: {
+        minimumVersion: 'iOS / iPadOS 26+',
+        statusLabel: 'TestFlight 准备中',
+        description: '原生 SwiftUI Liquid Glass + Metal 120Hz 舞台，支持 CoreHaptics 触感震动、VideoToolbox 硬编导出与 .saiermerch 工程管理。',
+      },
+      macos: {
+        minimumVersion: 'macOS 26+ · Apple Silicon',
+        statusLabel: '即将开放下载',
+        description: '三栏原生 macOS Liquid Glass 工作台，支持 ⌘K AI 指令操作、21 套同人模板、自动刀模与高清印前/动态视频导出。',
+      },
+      windows: {
+        minimumVersion: 'Windows 10 / 11 · x64',
+        statusLabel: '即将开放下载',
+        description: '原生 WinUI 3 Fluent 2 + DX12 自包含客户端（免装 .NET），支持 Media Foundation 音画硬编与 Ctrl+K AI 助手。',
+      },
+      githubReleasesUrl: 'https://github.com/YunYouJun/saier/releases',
+      releasesDescription: '查看源码构建说明、发行包、SHA-256 校验值与 saier-merch-mcp 无头 AI 工具服务',
+    },
+    fallbackRecord: {
+      _id: 'official-yunmerch',
+      marketShortName: 'yunmerch',
+      ownerLogin: 'YunYouJun',
+      developerName: '云乐坊',
+      name: '云造 YunMerch',
+      slug: 'yunmerch',
+      description: '面向同人画师、约稿单主与摊主的跨端周边印前与 3D 样机工坊：内置 21 套徽章/立牌/挂件/票根/同人志模板、192×192 自动刀模线、印前检查、烫金/幻彩工艺、同人摊位图、6 秒互动试玩视频与 AI 操作。',
+      githubRepo: 'YunYouJun/saier',
+      websiteUrl: 'https://saier.yunle.fun/merch/',
+      supportUrl: 'https://docs.saier.yunle.fun/design/merch-native',
+      privacyPolicyUrl: 'https://www.yunle.fun/docs/privacy-policy',
+      emoji: '✨',
+      themeColor: '#2563eb',
+      category: 'creative',
+      tags: ['同人周边', '谷子', '刀模', '3D 样机', '印前检查', 'AI'],
+      isOfficial: true,
+      isPublic: true,
+      audience: 'public',
+      publicationStatus: 'published',
+      status: 'approved',
+      createdAt: YUNMERCH_LANDING_CREATED_AT,
+      updatedAt: YUNMERCH_LANDING_UPDATED_AT,
+    },
+    highlights: [
+      {
+        icon: 'i-lucide-layers',
+        title: '21 套同人谷子与印刷模板',
+        description: '内置吧唧徽章、亚克力立牌/挂件、流麻、票根、拍立得、明信片、色纸与可调书脊同人志封面等常用规格，支持自定义毫米尺寸。',
+      },
+      {
+        icon: 'i-lucide-scan-line',
+        title: '192×192 自动刀模与印前检查',
+        description: '从透明插画自动提取亚克力异形刀线并合并孤立区域，实时校验有效 PPI、出血覆盖、安全边距、退化刀线与立牌插脚槽宽。',
+      },
+      {
+        icon: 'i-lucide-sparkles',
+        title: '实物烫金工艺与同人摊位宣图',
+        description: '组合亮面、磨砂、幻彩材质与烫金/烫银/玫瑰金局部烫印，一键切换背卡陈列或帆布包摊位构图并导出高清展示图 PNG。',
+      },
+      {
+        icon: 'i-lucide-play-circle',
+        title: '4 种互动试玩与 6 秒硬编视频',
+        description: '支持揭贴纸、拆包装、撕卡片与摇挂件物理互动；原生端直调 VideoToolbox / Media Foundation 稳定导出带程序化音效的 6 秒 MP4。',
+      },
+      {
+        icon: 'i-lucide-folder-archive',
+        title: '.saiermerch 本地工程与统一 Rust 核心',
+        description: '自包含工程归档支持多工程保存与 40 步印刷撤销栈；iOS、iPadOS、macOS 与 Windows 共享同一套 Rust + wgpu 31 几何与渲染引擎。',
+      },
+      {
+        icon: 'i-lucide-bot',
+        title: '内置 AI 助手与 MCP 自动化',
+        description: '桌面端支持 ⌘K / Ctrl+K 中英文自然语言指令（离线规划 + 可选云端模型），另提供 saier-merch-mcp 无头 stdio 服务对接外部 Agent。',
+      },
+    ],
+    guides: [
+      {
+        title: '网页在线试玩 vs 原生客户端怎么选',
+        summary: '零门槛快速排稿与社交分享推荐直接打开网页版，长期管理多工程、追求触感与硬件视频导出推荐原生端。',
+        steps: [
+          '打开 saier.yunle.fun/merch/ 即可免安装在线试玩，本地处理图片，支持直达链接分享（如 #motion/peel、#motion/swing）。',
+          '原生客户端（iOS / iPadOS / macOS / Windows）提供 .saiermerch 本地多工程管理、120Hz 原生渲染、CoreHaptics 触感与硬件 MP4 编码。',
+          '两套入口共用同一套印刷模板契约与黄金测试集，保障出血、裁切线、刀模与印前检查结果一致。',
+        ],
+      },
+      {
+        title: '导入插画、检查出血与导出印刷稿/刀线',
+        summary: '三步完成排稿与送印前复核，避免漏出血、分辨率不足或刀线越界。',
+        steps: [
+          '选择 21 套内置模板之一（或输入工厂毫米规格），拖入或选择透明 PNG / JPG / WebP 插画。',
+          '让画面背景铺满红色出血线、关键文字与人脸保持在绿色安全线内；透明图可自动生成亚克力刀模参考。',
+          '打开「印前检查」确认有效分辨率与风险项，随后导出带 pHYs DPI 的印刷稿 PNG、成品裁切图、校对图或毫米画幅 SVG 刀线。',
+        ],
+      },
+      {
+        title: '从源码构建各平台原生端与接入 MCP',
+        summary: '官方发行包上线前，可从 YunYouJun/saier 仓库直接构建原生应用或启动 MCP 工具服务。',
+        steps: [
+          'macOS / iOS：在仓库根目录运行原生构建脚本（apps/merch-apple + saier-merch-ffi），产出 YunMerch.app 或 iOS Simulator 包。',
+          'Windows：在 Windows 环境编译 apps/merch-windows（WinUI 3 + DX12 + saier_merch_ffi.dll），打包绿色便携版 ZIP。',
+          'AI 自动化：运行 pnpm merch:mcp 启动 saier-merch-mcp stdio JSON-RPC 服务，向 Claude Desktop / Cursor / Codex CLI 暴露 8 个制品工具。',
+        ],
+      },
+    ],
   },
   cook: {
     slug: 'cook',

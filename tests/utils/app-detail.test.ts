@@ -356,6 +356,16 @@ describe('app-detail utilities', () => {
         macos: { dmgUrl: 'https://example.com/saier.dmg' },
       })
 
+      expect(resolveLandingClientOverrides('yunmerch', {
+        yunmerchIosAppStoreUrl: 'https://apps.apple.com/app/id999',
+        yunmerchMacosDmgUrl: 'https://example.com/yunmerch.dmg',
+        yunmerchWindowsInstallerUrl: 'https://example.com/yunmerch-setup.exe',
+      })).toEqual({
+        ios: { appStoreUrl: 'https://apps.apple.com/app/id999' },
+        macos: { dmgUrl: 'https://example.com/yunmerch.dmg' },
+        windows: { installerUrl: 'https://example.com/yunmerch-setup.exe' },
+      })
+
       expect(resolveLandingClientOverrides('cook', {
         cookAndroidApkUrl: 'https://example.com/cook.apk',
       })).toEqual({
