@@ -12,7 +12,10 @@ const loadAppChangelog = defineCachedFunction(async (slug: string): Promise<AppC
     throw createError({ statusCode: 404, statusMessage: 'App changelog not found' })
 
   const atomUrl = `https://github.com/${source.githubRepo}/releases.atom`
-  const changelogUrl = `https://raw.githubusercontent.com/${source.githubRepo}/main/CHANGELOG.md`
+  const changelogUrl = source.changelogFileUrl.replace(
+    `https://github.com/${source.githubRepo}/blob/main/`,
+    `https://raw.githubusercontent.com/${source.githubRepo}/main/`,
+  )
 
   const [atomResult, markdownResult] = await Promise.allSettled([
     $fetch<string>(atomUrl, {
@@ -40,7 +43,7 @@ const loadAppChangelog = defineCachedFunction(async (slug: string): Promise<AppC
     ? parseGitHubReleasesAtom(atomResult.value, { githubRepo: source.githubRepo })
     : []
   const upcoming = markdownResult.status === 'fulfilled'
-    ? parseChangelogMarkdownUpcoming(markdownResult.value, { githubRepo: source.githubRepo })
+    ? parseChangelogMarkdownUpcoming(markdownResult.value, source)
     : []
 
   return {

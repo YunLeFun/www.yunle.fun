@@ -22,6 +22,11 @@ describe('app-changelog utilities', () => {
     }
   })
 
+  it('links upcoming YunBox entries to its documented changelog path', () => {
+    const [entry] = parseChangelogMarkdownUpcoming('## 未发布\n\n- 改进推送检查', APP_CHANGELOG_SOURCES.yunbox!)
+    expect(entry?.url).toBe('https://github.com/YunLeFun/yunbox/blob/main/docs/changelog.md')
+  })
+
   it('decodes HTML entities with &amp; last', () => {
     expect(decodeHtmlEntities('&lt;code&gt;A &amp; B&lt;/code&gt; &quot;ok&quot; &#39;hi&#39; &#x2192;')).toBe('<code>A & B</code> "ok" \'hi\' →')
   })
