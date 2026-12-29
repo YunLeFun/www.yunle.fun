@@ -509,9 +509,8 @@ describe('auth session persistence & dual-layer synchronization', () => {
     }
   })
 
-  it('prefetches account access and profile in parallel with OIDC userinfo and does not block on upsertMyProfile', async () => {
+  it('fetches account access and profile in parallel and never seeds public data from OIDC', async () => {
     const userinfoDeferred = createDeferred<Record<string, unknown>>()
-    const upsertDeferred = createDeferred<Record<string, unknown> | null>()
     const started: string[] = []
 
     h.auth.getSession.mockResolvedValue({
@@ -533,10 +532,6 @@ describe('auth session persistence & dual-layer synchronization', () => {
       started.push('profile')
       return null
     })
-    h.upsertMyProfile.mockImplementationOnce(() => {
-      started.push('upsert')
-      return upsertDeferred.promise as never
-    })
     vi.mocked(fetchOidcUserInfo).mockImplementationOnce(() => {
       started.push('userinfo')
       return userinfoDeferred.promise as never
@@ -552,8 +547,23 @@ describe('auth session persistence & dual-layer synchronization', () => {
     const fetched = await fetchPromise
 
     expect(fetched?.id).toBe('uid-9')
-    expect(started).toContain('upsert')
-    upsertDeferred.resolve({ userId: 'uid-9', login: 'u_9', nickname: 'ParallelUser', avatar: null, description: '' })
+    expect(fetched?.nickname).toMatch(/^云游者_/)
+    expect(core.needsOnboarding.value).toBe(true)
+    expect(h.upsertMyProfile).not.toHaveBeenCalled()
+  })
+
+  it('does not revive a deleted avatar or overwrite a newer nickname with OIDC values', async () => {
+    h.auth.getSession.mockResolvedValue({
+      data: { session: { access_token: 'access-profile', user: { id: 'uid-9' } } },
+      error: null,
+    })
+    h.userInfo = { sub: 'uid-9', name: '旧昵称', picture: 'https://assets.yunle.fun/avatars/stale.webp' }
+    h.getProfile.mockResolvedValueOnce({ userId: 'uid-9', login: 'alice', nickname: '新昵称', avatar: null })
+    const core = useTcbAuthCore()
+    const fetched = await core.fetchUser()
+    expect(fetched?.nickname).toBe('新昵称')
+    expect(fetched?.avatar).toBeFalsy()
+    expect(h.upsertMyProfile).not.toHaveBeenCalled()
   })
 
   it('skips upsertMyProfile and onboarding when getProfile throws a non-404 error', async () => {
@@ -568,7 +578,7 @@ describe('auth session persistence & dual-layer synchronization', () => {
       },
       error: null,
     })
-    h.userInfo = { sub: 'uid-10', name: '', email: null, phone_number: null, picture: null }
+    h.userInfo = { sub: 'uid-10', name: '旧昵称', picture: 'https://assets.yunle.fun/avatars/stale.webp' }
     h.getProfile.mockRejectedValueOnce(new Error('network error'))
 
     const core = useTcbAuthCore()
@@ -576,6 +586,8 @@ describe('auth session persistence & dual-layer synchronization', () => {
 
     expect(fetched?.id).toBe('uid-10')
     expect(fetched?.login).toBeNull()
+    expect(fetched?.nickname).toMatch(/^云游者_/)
+    expect(fetched?.avatar).toBeFalsy()
     expect(core.profileLoadFailed.value).toBe(true)
     expect(h.upsertMyProfile).not.toHaveBeenCalled()
     expect(core.needsOnboarding.value).toBe(false)

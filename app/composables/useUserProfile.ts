@@ -9,9 +9,8 @@ import { resolveFinanceOrigin } from '~/utils/yunle-finance-http'
  * 用户公开资料 composable。
  *
  * - 浏览器端直连 `api.yunle.fun`（含内存缓存 + 单飞去重 + 写入穿透），绕开 EdgeOne 云函数冷启/跨区回源；
- * - 服务端（SSR）保留同源 `/api/profile` 路径（带进程内 SWR 缓存），账号云函数处理本人资料同步。
- * - 资料是 Auth 的去规范化缓存，用于关注 / 粉丝等需要展示「他人身份」的场景
- *   （Auth 资料前端只能取自己，故落一张公开资料表）
+ * - 服务端（SSR）保留同源 `/api/profile` 路径（带进程内 SWR 缓存）。
+ * - 公开资料服务是昵称、头像和简介的唯一来源，用户编辑时只提交变更的字段。
  */
 export function useUserProfile() {
   const callRest = useYunleRest()

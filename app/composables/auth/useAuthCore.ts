@@ -27,7 +27,7 @@ export function useTcbAuthCore() {
   const router = useRouter()
   const toast = useAppToast()
   const callRest = useYunleRest()
-  const { getProfile, upsertMyProfile, syncRestricted, markSyncRestricted } = useUserProfile()
+  const { getProfile, syncRestricted, markSyncRestricted } = useUserProfile()
   const { refresh: refreshAccountAccess, clear: clearAccountAccess } = useAccountAccess()
   const authOrigin = String(config.public.authOrigin || 'https://auth.yunle.fun').replace(/\/+$/, '')
   // cookie 会话编排（开关 cookieSession 开启时生效）
@@ -57,7 +57,7 @@ export function useTcbAuthCore() {
   )
   // 认证代次（登出 / 清理时递增），用于阻止在途 fetchUser/setServerSession 晚归后复活已退出状态
   const authEpoch = useState<number>('auth_epoch', () => 0)
-  // 新手机号用户首次登录时置位，由全局 OnboardingModal 接住弹一次引导（localStorage 按 uid 防重）
+  // 没有公开昵称时由全局 OnboardingModal 提供一次引导（localStorage 按 uid 防重）
   const needsOnboarding = useState<boolean>('needs_onboarding', () => false)
   const profileLoadFailed = useState<boolean>('auth_profile_load_failed', () => false)
 
@@ -124,20 +124,30 @@ export function useTcbAuthCore() {
 
       const oidcEmail = isPlaceholderAuthEmail(info.email) ? null : (info.email || null)
       const oidcPhone = info.phone_number || null
-      const infoName = info.name?.trim() || ''
 
       const previousLogin = user.value?.id === info.sub ? (user.value.login?.trim() || null) : null
       const preservedFinalizedLogin = previousLogin && !isTemporaryUsername(previousLogin) ? previousLogin : null
 
-      // Seed provisional identity so useUserProfile sees user.value.id during upsertMyProfile.
+      const [accountAccess, profileLookup] = (knownUserId === info.sub && prefetchedContext)
+        ? await prefetchedContext
+        : await loadUserContext(info.sub)
+      if (!current())
+        return null
+
+      // OIDC identifies the account. Only the profile service supplies public display fields.
+      const available = !accountAccess.restricted && !profileLookup.failed
+      const profile = available ? profileLookup.profile : null
+      const nickname = profile?.nickname?.trim()
+      profileLoadFailed.value = !accountAccess.restricted && profileLookup.failed && !preservedFinalizedLogin
+      needsOnboarding.value = available && !nickname
       user.value = {
         id: info.sub,
-        login: preservedFinalizedLogin,
+        login: available ? (profile?.login?.trim() || generateTemporaryUsername(info.sub)) : preservedFinalizedLogin,
         email: oidcEmail,
         phone: oidcPhone,
-        nickname: (!looksLikePhone(infoName) ? infoName : '') || undefined,
-        avatar: normalizeAvatarSource(info.picture),
-        description: '',
+        nickname: nickname && !looksLikePhone(nickname) ? nickname : generateDefaultNickname(info.sub),
+        avatar: normalizeAvatarSource(profile?.avatar),
+        description: profile?.description || '',
         gender: '',
         role: 'USER',
         hasPassword: true,
@@ -145,59 +155,6 @@ export function useTcbAuthCore() {
         identities: [],
         createdAt: '',
         updatedAt: '',
-      }
-
-      const [accountAccess, profileLookup] = (knownUserId === info.sub && prefetchedContext)
-        ? await prefetchedContext
-        : await loadUserContext(info.sub)
-      if (!current())
-        return null
-      if (accountAccess.restricted)
-        return user.value
-
-      const existingProfile = profileLookup.profile
-      const unresolvedLogin = profileLookup.failed && !preservedFinalizedLogin
-      profileLoadFailed.value = unresolvedLogin
-      const resolvedLogin = profileLookup.failed
-        ? preservedFinalizedLogin
-        : (existingProfile?.login?.trim() || generateTemporaryUsername(info.sub))
-      const hasProfileNickname = Boolean(existingProfile?.nickname?.trim())
-      const resolvedNickname = existingProfile?.nickname?.trim()
-        || (!looksLikePhone(infoName) ? infoName : '')
-        || generateDefaultNickname(info.sub)
-      if (!profileLookup.failed && !hasProfileNickname && (!infoName || looksLikePhone(infoName)))
-        needsOnboarding.value = true
-
-      const resolvedAvatar = normalizeAvatarSource(existingProfile?.avatar) ?? normalizeAvatarSource(info.picture)
-      const resolvedDescription = existingProfile?.description || ''
-
-      user.value = {
-        ...user.value,
-        login: resolvedLogin,
-        nickname: resolvedNickname,
-        avatar: resolvedAvatar,
-        description: resolvedDescription,
-      }
-
-      const needsProfileSync = !profileLookup.failed && (
-        !existingProfile
-        || !existingProfile.login
-        || existingProfile.nickname !== resolvedNickname
-        || existingProfile.avatar !== resolvedAvatar
-      )
-      if (needsProfileSync) {
-        // Best-effort background sync so route recovery never waits on public-profile writes.
-        void upsertMyProfile({
-          login: resolvedLogin,
-          nickname: resolvedNickname,
-          avatar: resolvedAvatar,
-          description: resolvedDescription,
-        }).then((syncedProfile) => {
-          if (!current())
-            return
-          if (!syncedProfile && !syncRestricted.value)
-            console.warn('[auth] 公开资料同步未完成，将在下次登录重试')
-        }).catch(() => {})
       }
       return user.value
     }

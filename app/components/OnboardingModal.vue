@@ -10,9 +10,8 @@ import {
 /**
  * 新用户首次引导弹层。
  *
- * 手机 OTP 注册的用户默认昵称是手机号，登录时已在 useAuthCore 换成品牌默认名并写回 auth，
- * 同时置位 needsOnboarding。这里接住该信号弹一次，预填默认名引导用户改昵称 / 传头像，
- * 也可「以后再说」。按 uid 写 localStorage 防重复打扰；保留脱敏层兜历史用户。
+ * 公开资料尚无昵称时，useAuthCore 提供展示用的默认名并置位 needsOnboarding。
+ * 仅当用户编辑时保存变更，按 UID 记录已引导状态，避免重复打扰。
  */
 const { user, fetchUser, needsOnboarding } = useTcbAuth()
 const { uploadAvatar } = useAvatarUpload()
@@ -126,8 +125,8 @@ async function persistPendingProfileChanges(): Promise<boolean> {
     return true
 
   const synced = await upsertMyProfile({
-    nickname,
-    avatar: form.avatar || user.value?.avatar || null,
+    ...(hasNicknameChange && { nickname }),
+    ...(hasAvatarChange && { avatar: form.avatar }),
   })
   if (!synced)
     throw new Error('保存资料失败，请稍后重试')

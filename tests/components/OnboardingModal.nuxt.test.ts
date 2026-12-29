@@ -38,6 +38,7 @@ mockNuxtImport('useTcbAuth', () => () => ({
   fetchUser: h.s.fetchUser,
 }))
 mockNuxtImport('useUserProfile', () => () => ({ upsertMyProfile: h.s.upsertMyProfile }))
+mockNuxtImport('useAvatarUpload', () => () => ({ uploadAvatar: h.s.uploadAvatar }))
 mockNuxtImport('useAppToast', () => () => ({ add: h.s.toastAdd }))
 
 function bodyText() {
@@ -49,11 +50,12 @@ function queryAll<T extends Element>(sel: string): T[] {
 
 describe('onboardingModal', () => {
   beforeEach(() => {
-    // 模拟「已被 useAuthCore 写回默认名」后的用户态：昵称已是 云游者_xxx，置位 needsOnboarding
+    // 未设置公开资料时，客户端展示默认昵称并引导用户编辑。
     h.s.user = ref({ id: 'u-test-1', nickname: '云游者_abcd', avatar: null })
     h.s.needsOnboarding = ref(true)
     h.s.fetchUser = vi.fn().mockResolvedValue(undefined)
     h.s.upsertMyProfile = vi.fn().mockResolvedValue({ userId: 'u-test-1', nickname: '我的新昵称' })
+    h.s.uploadAvatar = vi.fn()
     h.s.toastAdd = vi.fn()
     localStorage.clear()
     document.body.innerHTML = ''
@@ -101,10 +103,26 @@ describe('onboardingModal', () => {
     finishBtn!.click()
     await flushPromises()
 
-    expect(h.s.upsertMyProfile).toHaveBeenCalledWith(expect.objectContaining({ nickname: '我的新昵称' }))
+    expect(h.s.upsertMyProfile).toHaveBeenCalledWith({ nickname: '我的新昵称' })
     expect(h.s.fetchUser).toHaveBeenCalledOnce()
     expect(localStorage.getItem('ylf_onboarded_u-test-1')).toBeTruthy()
     expect(bodyText()).not.toContain('欢迎来到云乐坊')
+  })
+
+  it('只上传头像时，不把预填的默认昵称一起保存', async () => {
+    const avatar = 'https://assets.yunle.fun/avatars/new.webp'
+    h.s.uploadAvatar.mockResolvedValue(avatar)
+    const wrapper = await mountSuspended(OnboardingModal, { global: { stubs: { AvatarCropper: true } } })
+    wrapper.getComponent({ name: 'AvatarCropper' }).vm.$emit(
+      'confirm',
+      new File(['avatar'], 'avatar.webp', { type: 'image/webp' }),
+    )
+    await flushPromises()
+    queryAll<HTMLButtonElement>('button').find(b => b.textContent?.includes('完成'))!.click()
+    await flushPromises()
+
+    expect(h.s.upsertMyProfile).toHaveBeenCalledExactlyOnceWith({ avatar })
+    expect(h.s.fetchUser).toHaveBeenCalledOnce()
   })
 
   it('「以后再说」→ 不写回、标记 localStorage、关闭', async () => {
