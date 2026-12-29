@@ -171,6 +171,8 @@ describe('appDetailPage', () => {
     expect(wrapper.text()).toContain('@YunYouJun')
     expect(wrapper.text()).toContain('12 云币')
     expect(wrapper.text()).toContain('5 位支持者')
+    expect(wrapper.get('.app-detail-hero__meta').text()).toContain('更新于')
+    expect(wrapper.find('.app-detail-hero__release').exists()).toBe(false)
     const more = wrapper.get('.app-detail-hero details')
     expect(more.attributes('open')).toBeUndefined()
     expect(more.get('summary').attributes('aria-label')).toBe('更多操作')
@@ -642,6 +644,67 @@ describe('appDetailPage', () => {
     }
   })
 
+  it('links the shared YunMerch desktop release to the product changelog and clears stale metadata', async () => {
+    h.route.path = '/apps/yunmerch'
+    h.route.params = { slug: 'yunmerch' }
+    h.ssrApp = ref({
+      ...aiSfcApp,
+      marketShortName: 'yunmerch',
+      slug: 'yunmerch',
+      name: '云造',
+      clients: { releasePrefix: 'yunmerch' },
+    })
+    const publishedAt = '2026-12-29T10:31:02.172Z'
+    h.releaseManifest.value = {
+      product: 'yunmerch',
+      updatedAt: '2026-12-30T00:00:00Z',
+      platforms: {
+        windows: { version: '0.2.1', publishedAt: '2026-12-29T10:31:01.992Z' },
+        macos: { version: '0.2.1', publishedAt },
+      },
+    }
+
+    const wrapper = await mountDetailPage()
+    const meta = wrapper.get('.app-detail-hero__meta')
+    const release = meta.get('a[href="/apps/yunmerch/changelog"]')
+    expect(release.get('[data-slot="badge"]').text()).toBe('最新 v0.2.1')
+    expect(release.get('time').attributes('datetime')).toBe(publishedAt)
+    expect(release.get('time').text()).toBe('发布于 2026-12-29 18:31')
+    expect(release.text()).toContain('更新日志')
+    expect(meta.text()).not.toContain('更新于')
+
+    h.releaseManifest.value = null
+    await flushPromises()
+    expect(meta.text()).toContain('更新于')
+    expect(meta.find('time').exists()).toBe(false)
+  })
+
+  it('shares a stable Studio release across the Saier hero and both desktop downloads', async () => {
+    h.route.path = '/apps/saier'
+    h.route.params = { slug: 'saier' }
+    h.getAppBySlug.mockResolvedValue(null)
+    const base = 'https://dl.yunle.fun/saier/studio-v0.5.5'
+    h.releaseManifest.value = {
+      version: '0.5.5',
+      publishedAt: '2026-12-22T16:03:00Z',
+      installer: `${base}/Saier-Studio-windows-x86_64-setup.exe`,
+      portable: `${base}/Saier-Studio-windows-x86_64.zip`,
+      macosDmg: `${base}/Saier-Native-macos-arm64.dmg`,
+    }
+
+    const wrapper = await mountDetailPage()
+    await flushPromises()
+    const release = wrapper.get('.app-detail-hero__meta a[href="/apps/saier/changelog"]')
+    expect(release.text()).toContain('最新 v0.5.5')
+    expect(release.get('time').text()).toBe('发布于 2026-12-23 00:03')
+    for (const platform of ['windows', 'macos']) {
+      const card = wrapper.get(`#downloads [data-platform="${platform}"]`)
+      expect(card.text()).toContain('v0.5.5')
+      expect(card.get('a').attributes('href')).toContain(base)
+      expect(card.find('time').exists()).toBe(false)
+    }
+  })
+
   it('renders manifest-driven multi-arch downloads for an official app with no curated landing', async () => {
     const padApp: AppRecord = {
       ...aiSfcApp,
@@ -687,7 +750,7 @@ describe('appDetailPage', () => {
         windows: {
           version: '0.2.0',
           tag: 'windows-v0.2.0',
-          publishedAt: '2026-12-24T04:00:00.000Z',
+          publishedAt: '2026-12-24T05:12:00.000Z',
           prerelease: false,
           checksumsUrl: 'https://dl.yunle.fun/pad/windows-v0.2.0/SHA256SUMS.txt',
           assets: [
@@ -719,6 +782,11 @@ describe('appDetailPage', () => {
     const wrapper = await mountDetailPage()
     await flushPromises()
     const html = wrapper.html()
+    const release = wrapper.get('.app-detail-hero__release')
+    expect(release.attributes('href')).toBe('https://github.com/YunLeFun/pad/releases')
+    expect(release.text()).toContain('最新 Windows v0.2.0')
+    expect(wrapper.get('[data-platform="macos"] time').text()).toBe('发布于 2026-12-24 12:00')
+    expect(wrapper.get('[data-platform="windows"] time').text()).toBe('发布于 2026-12-24 13:12')
     expect(html).toContain('https://dl.yunle.fun/pad/macos-v0.1.1/YunPadMac-0.1.1.dmg')
     expect(html).toContain('https://dl.yunle.fun/pad/windows-v0.2.0/YunPadWin-amd64.exe')
     expect(html).toContain('https://dl.yunle.fun/pad/windows-v0.2.0/YunPadWin-arm64.exe')

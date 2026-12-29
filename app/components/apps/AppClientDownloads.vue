@@ -1,10 +1,6 @@
 <script setup lang="ts">
-import type { AppDetailMeta, ClientDownloadAsset } from '~/utils/app-detail'
-import { getAppChangelogSource } from '#shared/utils/app-changelog'
+import type { AppDetailMeta, AppReleaseSummary, ClientDownloadAsset } from '~/utils/app-detail'
 import { todoWindowsDownloads, todoWindowsFallback, todoWindowsFallbackVersion } from '#shared/utils/todo-windows'
-import { useSaierWindowsRelease } from '~/composables/useSaierWindowsRelease'
-import { getAppChangelogPath } from '~/utils/appRoutes'
-import { saierMacosFallback, saierWindowsFallback } from '~/utils/saier-release'
 
 const props = defineProps<{
   meta: AppDetailMeta
@@ -28,28 +24,12 @@ interface PlatformDownloadCard {
   tag?: string
   icon: string
   topMeta?: string | null
+  release?: AppReleaseSummary
   description: string
   actions: PlatformAction[]
 }
 
 const clients = computed(() => props.meta.clients)
-const saierRelease = useSaierWindowsRelease(() =>
-  props.meta.landing?.slug === 'saier'
-  && clients.value.windowsAssets.length === 0
-  && clients.value.macosAssets.length === 0
-  && (clients.value.windowsInstallerUrl === saierWindowsFallback.installer
-    || clients.value.macosDmgUrl === saierMacosFallback),
-)
-const saierWindows = computed(() =>
-  saierRelease.value && clients.value.windowsAssets.length === 0 && clients.value.windowsInstallerUrl === saierWindowsFallback.installer
-    ? saierRelease.value
-    : null,
-)
-const saierMacos = computed(() =>
-  saierRelease.value?.macosDmg && clients.value.macosAssets.length === 0 && clients.value.macosDmgUrl === saierMacosFallback
-    ? { dmgUrl: saierRelease.value.macosDmg, version: saierRelease.value.version }
-    : null,
-)
 const officialTodo = computed(() => props.meta.landing?.slug === 'todo'
   && clients.value.windowsAssets.length === 0
   && clients.value.windowsInstallerUrl === todoWindowsFallback.installerUrl
@@ -153,7 +133,7 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
     })
   }
 
-  const windowsVersion = c.windowsVersion ?? todoWindows.value?.version ?? saierWindows.value?.version
+  const windowsVersion = c.windowsVersion ?? todoWindows.value?.version
   const desktopSpecs: Array<{
     enabled: boolean
     id: 'macos' | 'windows' | 'linux'
@@ -176,10 +156,10 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
       icon: 'i-ri-finder-fill',
       storeUrl: c.macosAppStoreUrl,
       assets: c.macosAssets,
-      url: saierMacos.value?.dmgUrl ?? c.macosDmgUrl,
+      url: c.macosDmgUrl,
       defaultActionLabel: c.macosActionLabel || '下载 macOS DMG',
       minVersion: c.macosMinimumVersion,
-      version: c.macosVersion ?? saierMacos.value?.version,
+      version: c.macosVersion,
       statusLabel: c.macosStatusLabel,
       description: c.macosDescription,
       defaultDescription: `${props.appName} 原生 macOS 客户端`,
@@ -191,7 +171,7 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
       icon: 'i-ri-windows-fill',
       storeUrl: c.windowsStoreUrl,
       assets: c.windowsAssets,
-      url: todoWindows.value?.installerUrl ?? saierWindows.value?.installer ?? c.windowsInstallerUrl,
+      url: todoWindows.value?.installerUrl ?? c.windowsInstallerUrl,
       defaultActionLabel: c.windowsActionLabel || '下载 Windows 安装包',
       minVersion: c.windowsMinimumVersion,
       version: windowsVersion,
@@ -248,9 +228,9 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
           variant: 'outline',
         })
       }
-      if (spec.id === 'windows' && saierWindows.value) {
+      if (spec.id === 'windows' && c.windowsPortableUrl) {
         actions.push({
-          href: saierWindows.value.portable,
+          href: c.windowsPortableUrl,
           label: '下载便携版 (.zip)',
           icon: 'i-lucide-package',
           color: 'neutral',
@@ -269,6 +249,8 @@ const platformCards = computed<PlatformDownloadCard[]>(() => {
   }
 
   for (const card of cards) {
+    if (props.meta.releases.length > 1)
+      card.release = props.meta.releases.find(release => release.platform === card.id)
     if (card.topMeta?.startsWith(`${card.title} `))
       card.topMeta = card.topMeta.slice(card.title.length + 1)
   }
@@ -335,6 +317,9 @@ onMounted(() => {
               当前设备
             </span>
           </div>
+          <time v-if="card.release" :datetime="card.release.publishedAt" title="北京时间" class="mt-1 block text-xs text-muted tabular-nums">
+            发布于 {{ card.release.dateLabel }}
+          </time>
           <p class="mt-1 text-xs leading-relaxed text-muted">
             {{ card.description }}
           </p>
@@ -375,8 +360,8 @@ onMounted(() => {
 
       <div class="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-auto">
         <AppButton
-          v-if="meta.landing && getAppChangelogSource(meta.landing.slug)"
-          :to="getAppChangelogPath(meta.landing.slug)"
+          v-if="meta.changelogPath"
+          :to="meta.changelogPath"
           size="sm"
           color="neutral"
           variant="outline"

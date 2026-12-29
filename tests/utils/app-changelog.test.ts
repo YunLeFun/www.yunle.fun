@@ -22,6 +22,16 @@ describe('app-changelog utilities', () => {
     }
   })
 
+  it('isolates products sharing the Saier release feed before applying the entry limit', () => {
+    const atom = ['merch-v0.2.1', 'merch-macos-v0.1.1', 'studio-v0.5.5', 'merch-windows-v0.1.1']
+      .map(tag => `<entry><link href="https://github.com/YunYouJun/saier/releases/tag/${tag}"/></entry>`)
+      .join('')
+    const studio = parseGitHubReleasesAtom(atom, { ...APP_CHANGELOG_SOURCES.saier!, limit: 1 })
+    expect(studio.map(entry => entry.tag)).toEqual(['studio-v0.5.5'])
+    const merch = parseGitHubReleasesAtom(atom, APP_CHANGELOG_SOURCES.yunmerch!)
+    expect(merch.map(entry => entry.tag)).toEqual(['merch-v0.2.1', 'merch-macos-v0.1.1', 'merch-windows-v0.1.1'])
+  })
+
   it('links upcoming YunBox entries to its documented changelog path', () => {
     const [entry] = parseChangelogMarkdownUpcoming('## 未发布\n\n- 改进推送检查', APP_CHANGELOG_SOURCES.yunbox!)
     expect(entry?.url).toBe('https://github.com/YunLeFun/yunbox/blob/main/docs/changelog.md')

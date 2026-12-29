@@ -1,7 +1,9 @@
-import type { ClientPlatformRelease, ClientReleaseAsset, ClientReleaseManifest } from '#shared/utils/client-release-manifest'
+import type { ClientPlatformRelease, ClientReleaseAsset, ClientReleaseManifest, ReleasePlatform } from '#shared/utils/client-release-manifest'
 import type { AppLandingConfig } from '~/config/app-landings'
 import type { AppClientDownloads, AppRecord } from '~/types/app'
 import type { ExplorerApp, ExplorerCategoryId } from '~/types/app-explorer'
+import type { SaierWindowsRelease } from '~/utils/saier-release'
+import { getAppChangelogSource } from '#shared/utils/app-changelog'
 import { isValidReleasePrefix } from '#shared/utils/client-release-manifest'
 import { isOfficialOwner } from '~/config'
 import { appExplorerMeta } from '~/config/app-explorer'
@@ -9,6 +11,8 @@ import { appIcons, resolveAppIconSrc } from '~/config/app-icons'
 import { getAppLandingConfig } from '~/config/app-landings'
 import { isSsoExplorerAppSlug, ssoExplorerApps } from '~/config/sso-explorer'
 import { normalizeExplorerApps } from '~/utils/app-explorer'
+import { getAppChangelogPath } from '~/utils/appRoutes'
+import { saierMacosFallback, saierWindowsFallback } from '~/utils/saier-release'
 
 const GITHUB_REPO_PATTERN = /^[\w.-]+\/[\w.-]+$/
 const HEX_COLOR_PATTERN = /^#([\da-f]{3}|[\da-f]{6})$/i
@@ -42,6 +46,7 @@ export interface ResolvedAppClients {
   windowsStoreUrl: string | null
   windowsInstallerUrl: string | null
   windowsArm64Url: string | null
+  windowsPortableUrl: string | null
   windowsVersion: string | null
   windowsAssets: ClientDownloadAsset[]
   windowsMinimumVersion: string | null
@@ -67,6 +72,51 @@ export interface ResolvedAppClients {
   hasAnyDownloadLink: boolean
 }
 
+export interface AppReleaseSummary {
+  platform: ReleasePlatform | null
+  version: string
+  publishedAt: string
+  dateLabel: string
+}
+
+const releaseDateFormat = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+// 同一次发版的各平台可能相差几秒。按展示精度合并，独立发版则按时间排列。
+function resolveReleases(manifest: ClientReleaseManifest | null, studio?: SaierWindowsRelease | null): AppReleaseSummary[] {
+  const releases: AppReleaseSummary[] = []
+  function add(platform: ReleasePlatform | null, version: string, publishedAt: string) {
+    const timestamp = Date.parse(publishedAt)
+    if (!Number.isFinite(timestamp))
+      return
+    releases.push({ platform, version, publishedAt, dateLabel: releaseDateFormat.format(timestamp).replaceAll('/', '-') })
+  }
+
+  if (manifest) {
+    for (const platform of Object.keys(manifest.platforms) as ReleasePlatform[]) {
+      const release = manifest.platforms[platform]
+      if (release)
+        add(platform, release.version, release.publishedAt)
+    }
+  }
+  else if (studio?.version && studio.publishedAt) {
+    add(null, studio.version, studio.publishedAt)
+  }
+
+  releases.sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+  const latest = releases[0]
+  if (latest && releases.length > 1 && releases.every(r => r.version === latest.version && r.dateLabel === latest.dateLabel))
+    return [{ ...latest, platform: null }]
+  return releases
+}
+
 /** Resolved presentation metadata for an app detail page. */
 export interface AppDetailMeta {
   category: ExplorerCategoryId
@@ -85,6 +135,8 @@ export interface AppDetailMeta {
   supportUrl: string | null
   privacyPolicyUrl: string | null
   docsUrl: string | null
+  changelogPath: string | null
+  releases: AppReleaseSummary[]
   clients: ResolvedAppClients
   landing: AppLandingConfig | null
   visibilityLabel: string
@@ -304,11 +356,12 @@ export function resolveAppEntry(app: AppRecord, overrides?: AppClientDownloads) 
  * @param options - Optional resolution overrides
  * @param options.clientOverrides - Runtime client download overrides
  * @param options.releaseManifest - Verified multi-platform R2 release manifest
+ * @param options.studioRelease - Verified Saier Studio release for legacy desktop downloads
  * @returns Enriched detail metadata for UI rendering
  */
 export function resolveAppDetailMeta(
   app: AppRecord,
-  options: { clientOverrides?: AppClientDownloads, releaseManifest?: ClientReleaseManifest | null } = {},
+  options: { clientOverrides?: AppClientDownloads, releaseManifest?: ClientReleaseManifest | null, studioRelease?: SaierWindowsRelease | null } = {},
 ): AppDetailMeta {
   const explorerWithoutTheme = normalizeExplorerApps([{ ...app, themeColor: undefined }])[0]!
   const overrides = options.clientOverrides
@@ -541,6 +594,13 @@ export function resolveAppDetailMeta(
   )
   const hasAnyDownloadLink = Boolean(hasNativeClients || githubReleasesUrl)
 
+  const changelog = getAppChangelogSource(landing?.slug)
+  const studio = !candidatePrefix && landing?.slug === 'saier' && app.isOfficial === true
+    ? options.studioRelease ?? saierWindowsFallback
+    : null
+  const studioWindows = windowsInstallerUrl === saierWindowsFallback.installer ? studio : null
+  const studioMac = macosDmgUrl === saierMacosFallback && studio?.macosDmg ? studio : null
+
   const visibility = resolveVisibility(app)
   const isPublicListing = Boolean(app.isPublic && (!app.audience || app.audience === 'public'))
 
@@ -561,6 +621,8 @@ export function resolveAppDetailMeta(
     supportUrl,
     privacyPolicyUrl,
     docsUrl,
+    changelogPath: changelog ? getAppChangelogPath(changelog.slug) : null,
+    releases: resolveReleases(trustedManifest, studioWindows ?? studioMac),
     clients: {
       releasePrefix: candidatePrefix,
       webDescription,
@@ -578,17 +640,18 @@ export function resolveAppDetailMeta(
       androidStatusLabel,
       androidDescription,
       macosAppStoreUrl,
-      macosDmgUrl,
-      macosVersion,
+      macosDmgUrl: studioMac?.macosDmg ?? macosDmgUrl,
+      macosVersion: studioMac?.version ?? macosVersion,
       macosAssets,
       macosMinimumVersion,
       macosStatusLabel,
       macosDescription,
       macosActionLabel,
       windowsStoreUrl,
-      windowsInstallerUrl,
+      windowsInstallerUrl: studioWindows?.installer ?? windowsInstallerUrl,
+      windowsPortableUrl: studioWindows?.portable ?? null,
       windowsArm64Url,
-      windowsVersion,
+      windowsVersion: studioWindows?.version ?? windowsVersion,
       windowsAssets,
       windowsMinimumVersion,
       windowsStatusLabel,

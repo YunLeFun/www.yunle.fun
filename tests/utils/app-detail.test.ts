@@ -492,6 +492,43 @@ describe('app-detail utilities', () => {
       expect(meta.clients.hasNativeClients).toBe(true)
     })
 
+    it('keeps independent platforms in release order even if their version numbers use different scales', () => {
+      const pad = makeApp('pad', { isOfficial: true, clients: { releasePrefix: 'pad' } })
+      const releaseManifest = {
+        ...padManifest,
+        platforms: {
+          windows: padManifest.platforms.windows,
+          macos: { ...padManifest.platforms.macos, publishedAt: '2026-12-24T07:50:00Z' },
+        },
+      }
+      const meta = resolveAppDetailMeta(pad, { releaseManifest })
+      expect(meta.releases.map(r => [r.platform, r.version, r.dateLabel])).toEqual([
+        ['macos', '0.1.2', '2026-12-24 15:50'],
+        ['windows', '0.2.0', '2026-12-24 12:00'],
+      ])
+      expect(meta.changelogPath).toBeNull()
+    })
+
+    it('keeps custom Studio downloads independent of the default channel', () => {
+      const app = makeApp('saier', { isOfficial: true })
+      const clientOverrides = {
+        windows: { installerUrl: 'https://dl.yunle.fun/saier/custom.exe' },
+        macos: { dmgUrl: 'https://dl.yunle.fun/saier/custom.dmg' },
+      }
+      const studioRelease = {
+        version: '0.5.5',
+        publishedAt: '2026-12-22T14:21:45Z',
+        installer: 'https://dl.yunle.fun/saier/studio-v0.5.5/Saier-Studio-windows-x86_64-setup.exe',
+        portable: 'https://dl.yunle.fun/saier/studio-v0.5.5/Saier-Studio-windows-x86_64.zip',
+        macosDmg: 'https://dl.yunle.fun/saier/studio-v0.5.5/Saier-Native-macos-arm64.dmg',
+      }
+      const meta = resolveAppDetailMeta(app, { clientOverrides, studioRelease })
+      expect(meta.releases).toEqual([])
+      expect(meta.clients.windowsInstallerUrl).toBe(clientOverrides.windows.installerUrl)
+      expect(meta.clients.windowsPortableUrl).toBeNull()
+      expect(meta.clients.macosDmgUrl).toBe(clientOverrides.macos.dmgUrl)
+    })
+
     it('ignores releasePrefix and releaseManifest for non-official apps or mismatched products', () => {
       const nonOfficial = makeApp('pad-clone', {
         ownerLogin: 'YunYouJun',
@@ -499,6 +536,7 @@ describe('app-detail utilities', () => {
         clients: { releasePrefix: 'pad' },
       })
       const meta1 = resolveAppDetailMeta(nonOfficial, { releaseManifest: padManifest })
+      expect(meta1.releases).toEqual([])
       expect(meta1.clients.releasePrefix).toBeNull()
       expect(meta1.clients.macosAssets).toEqual([])
       expect(meta1.clients.hasNativeClients).toBe(false)
@@ -508,6 +546,7 @@ describe('app-detail utilities', () => {
         clients: { releasePrefix: 'other' },
       })
       const meta2 = resolveAppDetailMeta(mismatched, { releaseManifest: padManifest })
+      expect(meta2.releases).toEqual([])
       expect(meta2.clients.releasePrefix).toBe('other')
       expect(meta2.clients.macosAssets).toEqual([])
     })

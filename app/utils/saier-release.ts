@@ -7,6 +7,7 @@ const macosLegacyDmg = 'Saier-Studio-macos-arm64.dmg'
 
 export interface SaierWindowsRelease {
   version: string | null
+  publishedAt?: string
   installer: string
   portable: string
   macosDmg: string | null
@@ -46,5 +47,10 @@ export function resolveSaierWindowsRelease(value: unknown): SaierWindowsRelease 
       ? expectedLegacyDmg
       : null
 
-  return { version, installer, portable, macosDmg }
+  const publishedAt = manifest.publishedAt
+  const validDate = typeof publishedAt === 'string'
+    && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(publishedAt)
+    && Number.isFinite(Date.parse(publishedAt))
+
+  return { version, installer, portable, macosDmg, publishedAt: validDate ? publishedAt : undefined }
 }

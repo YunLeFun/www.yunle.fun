@@ -27,6 +27,16 @@ describe('saier Windows downloads', () => {
     })
   })
 
+  it('accepts only timestamped release dates with an explicit timezone without breaking older downloads', () => {
+    const publishedAt = '2026-12-22T14:21:45Z'
+    expect(resolveSaierWindowsRelease({ ...stable, publishedAt }).publishedAt).toBe(publishedAt)
+    for (const invalid of ['2026-12-22', 'invalid', '2026-12-22T14:21:45', '2026-99-99T25:00:00Z']) {
+      const release = resolveSaierWindowsRelease({ ...stable, publishedAt: invalid })
+      expect(release.publishedAt).toBeUndefined()
+      expect(release.installer).toBe(installer)
+    }
+  })
+
   it('keeps valid Windows CDN links when macOS DMG is missing or untrusted', () => {
     expect(resolveSaierWindowsRelease({
       ...stable,

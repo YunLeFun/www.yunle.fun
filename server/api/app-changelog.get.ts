@@ -40,7 +40,7 @@ const loadAppChangelog = defineCachedFunction(async (slug: string): Promise<AppC
     throw new Error(`Failed to load changelog sources for ${source.githubRepo}`)
 
   const released = atomResult.status === 'fulfilled'
-    ? parseGitHubReleasesAtom(atomResult.value, { githubRepo: source.githubRepo })
+    ? parseGitHubReleasesAtom(atomResult.value, source)
     : []
   const upcoming = markdownResult.status === 'fulfilled'
     ? parseChangelogMarkdownUpcoming(markdownResult.value, source)
@@ -60,7 +60,10 @@ const loadAppChangelog = defineCachedFunction(async (slug: string): Promise<AppC
   name: 'app-changelog',
   maxAge: 600,
   swr: true,
-  getKey: (slug: string) => slug,
+  getKey: (slug: string) => {
+    const prefix = getAppChangelogSource(slug)?.releaseTagPrefix
+    return prefix ? `${slug}:${prefix}` : slug
+  },
 })
 
 export default defineEventHandler(async (event): Promise<AppChangelogResponse> => {

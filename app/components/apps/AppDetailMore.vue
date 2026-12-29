@@ -2,8 +2,6 @@
 import type { AppSupport } from '~/composables/useAppTips'
 import type { AppRecord } from '~/types/app'
 import type { AppDetailMeta } from '~/utils/app-detail'
-import { getAppChangelogSource } from '#shared/utils/app-changelog'
-import { getAppChangelogPath } from '~/utils/appRoutes'
 
 defineProps<{
   app: AppRecord
@@ -58,8 +56,8 @@ async function copyShareUrl(select: () => void) {
           @click="copyShareUrl(select)"
         />
         <AppButton
-          v-if="meta.landing && getAppChangelogSource(meta.landing.slug)"
-          :to="getAppChangelogPath(meta.landing.slug)"
+          v-if="meta.changelogPath"
+          :to="meta.changelogPath"
           color="neutral"
           variant="ghost"
           size="lg"

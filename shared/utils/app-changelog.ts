@@ -5,6 +5,7 @@ export interface AppChangelogSource {
   slug: string
   appName: string
   githubRepo: string
+  releaseTagPrefix?: string
   githubReleasesUrl: string
   changelogFileUrl: string
 }
@@ -53,6 +54,7 @@ export const APP_CHANGELOG_SOURCES: Record<string, AppChangelogSource> = {
   saier: {
     slug: 'saier',
     appName: '云绘',
+    releaseTagPrefix: 'studio-',
     githubRepo: 'YunYouJun/saier',
     githubReleasesUrl: 'https://github.com/YunYouJun/saier/releases',
     changelogFileUrl: 'https://github.com/YunYouJun/saier/blob/main/CHANGELOG.md',
@@ -60,6 +62,7 @@ export const APP_CHANGELOG_SOURCES: Record<string, AppChangelogSource> = {
   yunmerch: {
     slug: 'yunmerch',
     appName: '云造',
+    releaseTagPrefix: 'merch-',
     githubRepo: 'YunYouJun/saier',
     githubReleasesUrl: 'https://github.com/YunYouJun/saier/releases',
     changelogFileUrl: 'https://github.com/YunYouJun/saier/blob/main/CHANGELOG.md',
@@ -252,7 +255,7 @@ function normalizeIsoDate(raw: string): string | null {
 
 export function parseGitHubReleasesAtom(
   xml: string,
-  options: { githubRepo: string, limit?: number },
+  options: { githubRepo: string, releaseTagPrefix?: string, limit?: number },
 ): AppChangelogEntry[] {
   const { githubRepo, limit = 30 } = options
   const entries: AppChangelogEntry[] = []
@@ -268,6 +271,10 @@ export function parseGitHubReleasesAtom(
     const decodedContent = decodeHtmlEntities(rawContent)
     const updated = normalizeIsoDate(readTagText(block, 'updated'))
     const tag = extractTagFromEntry(href, id)
+    if (options.releaseTagPrefix && !tag?.startsWith(options.releaseTagPrefix)) {
+      match = entryRe.exec(xml)
+      continue
+    }
     const title = rawTitle || tag || '未命名版本'
     const url = sanitizeReleaseUrl(href, githubRepo)
 

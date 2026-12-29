@@ -4,6 +4,7 @@ import type { AppSupport } from '~/composables/useAppTips'
 import type { AppClientDownloads, AppRecord } from '~/types/app'
 import type { ExplorerApp } from '~/types/app-explorer'
 import type { UserProfile } from '~/types/social'
+import type { SaierWindowsRelease } from '~/utils/saier-release'
 import { isValidReleasePrefix } from '#shared/utils/client-release-manifest'
 import AppDetailHero from '~/components/apps/AppDetailHero.vue'
 import AppDiscoveryCard from '~/components/apps/AppDiscoveryCard.vue'
@@ -24,6 +25,7 @@ import {
 import { getAppDetailPath } from '~/utils/appRoutes'
 import { seedPublicAppCache } from '~/utils/public-apps-client'
 import { getCachedPublicProfileDirect } from '~/utils/public-profile-client'
+import { resolveSaierWindowsRelease, saierManifestUrl } from '~/utils/saier-release'
 import { resolveFinanceOrigin } from '~/utils/yunle-finance-http'
 import AppReviews from './AppReviews.vue'
 
@@ -188,9 +190,24 @@ const officialReleasePrefix = computed<string | null>(() => {
   return isValidReleasePrefix(prefix) ? prefix : null
 })
 
-const { data: releaseManifestData } = await useAsyncData<ClientReleaseManifest | null>(
-  () => `app-release:${officialReleasePrefix.value || 'none'}`,
+// 云绘仍使用独立的 Studio 清单。页头和下载区共用同一次 SSR 请求。
+const useStudioManifest = computed(() => {
+  const app = appData.value
+  return !officialReleasePrefix.value && app?.isOfficial === true && (app.marketShortName || app.slug) === 'saier'
+})
+
+const { data: releaseData } = await useAsyncData<ClientReleaseManifest | SaierWindowsRelease | null>(
+  () => useStudioManifest.value ? 'app-release:studio:saier' : `app-release:${officialReleasePrefix.value || 'none'}`,
   async () => {
+    if (useStudioManifest.value) {
+      const manifest = await $fetch<unknown>(saierManifestUrl, {
+        timeout: 4000,
+        retry: 0,
+        credentials: 'omit',
+        redirect: 'error',
+      }).catch(() => null)
+      return resolveSaierWindowsRelease(manifest)
+    }
     const prefix = officialReleasePrefix.value
     if (!prefix)
       return null
@@ -202,25 +219,18 @@ const { data: releaseManifestData } = await useAsyncData<ClientReleaseManifest |
       return null
     return res.manifest
   },
-  { watch: [officialReleasePrefix] },
 )
 
-const matchedReleaseManifest = computed<ClientReleaseManifest | null>(() => {
-  const prefix = officialReleasePrefix.value
-  const manifest = releaseManifestData.value
-  if (!prefix || !manifest || manifest.product !== prefix)
-    return null
-  return manifest
-})
-
-const detailMeta = computed(() =>
-  appData.value
+const detailMeta = computed(() => {
+  const release = releaseData.value
+  return appData.value
     ? resolveAppDetailMeta(appData.value, {
         clientOverrides: runtimeClientOverrides.value,
-        releaseManifest: matchedReleaseManifest.value,
+        releaseManifest: release && 'platforms' in release ? release : null,
+        studioRelease: useStudioManifest.value && release && 'installer' in release ? release : null,
       })
-    : null,
-)
+    : null
+})
 
 const creatorId = computed(() => creatorProfile.value?.userId || ownerId.value)
 const creatorDisplayName = computed(() =>
