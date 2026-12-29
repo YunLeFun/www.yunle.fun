@@ -45,7 +45,7 @@ describe('homepage account actions', () => {
 
     const hero = wrapper.get('.home-hero__actions')
     expect(hero.findAll('a')).toHaveLength(1)
-    expect(hero.get('a[data-cloud-link]').attributes('href')).toBe('/explore')
+    expect(hero.get('a[data-cloud-link]').attributes('href')).toBe('/apps')
     expect(hero.text()).toContain('无需注册')
     expect(wrapper.findAll('.quick-apps li a')).toHaveLength(4)
     for (const link of wrapper.findAll('.quick-apps li a')) {

@@ -23,7 +23,8 @@ const clientShellRoutes = Object.entries(routeRules)
 if (clientShellRoutes.length === 0)
   throw new Error('No prerendered client-only routes were found in Nuxt routeRules')
 
-const verifiedRoutes = ['/login', '/wallet', ...clientShellRoutes]
+const publicHubRoutes = ['/apps']
+const verifiedRoutes = ['/login', '/wallet', ...publicHubRoutes, ...clientShellRoutes]
 let selectedOutputRoot = ''
 
 for (const outputRoot of outputRoots) {
@@ -61,13 +62,29 @@ for (const route of verifiedRoutes) {
       failures.push(`${route}: missing prerendered OIDC login entry in ${outputPath}`)
     if (route === '/wallet' && !html.includes('我的钱包'))
       failures.push(`${route}: missing prerendered wallet heading in ${outputPath}`)
+    if (publicHubRoutes.includes(route)) {
+      const mainStart = html.search(/<main\b/i)
+      const mainOpenEnd = mainStart >= 0 ? html.indexOf('>', mainStart) : -1
+      const mainEnd = mainOpenEnd >= 0 ? html.toLowerCase().indexOf('</main>', mainOpenEnd) : -1
+      const mainContent = mainEnd >= 0 ? html.slice(mainOpenEnd + 1, mainEnd).trim() : ''
+      if (!mainContent)
+        failures.push(`${route}: missing non-empty prerendered <main> in ${outputPath}`)
+    }
   }
   catch (error) {
     failures.push(`${route}: ${error instanceof Error ? error.message : String(error)}`)
   }
 }
 
+for (const staleRoute of ['apps/new/index.html', 'products/index.html', 'explore/index.html']) {
+  try {
+    await access(join(selectedOutputRoot, staleRoute))
+    failures.push(`/${staleRoute.replace(/\/index\.html$/, '')}: stale static output must not exist after single-track /apps convergence`)
+  }
+  catch {}
+}
+
 if (failures.length > 0)
   throw new Error(`Invalid EdgeOne client shells:\n${failures.join('\n')}`)
 
-console.log(`Verified the prerendered /login form and ${clientShellRoutes.length} EdgeOne client shells with module entry scripts`)
+console.log(`Verified prerendered /login, /wallet, ${publicHubRoutes.length} public hubs, and ${clientShellRoutes.length} EdgeOne client shells with module entry scripts`)

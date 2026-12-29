@@ -91,13 +91,13 @@ function openDrawer() {
 
 const items = computed(() => [
   {
-    label: '帮助',
-    hint: '指南与常见问题',
-    icon: 'i-lucide-life-buoy',
-    tone: 'var(--ylf-dopa-cyan)',
-    sky: 'var(--ylf-palette-cyan)',
-    to: '/docs',
-    active: route.path.startsWith('/docs'),
+    label: '应用',
+    hint: '旗舰产品与云端轻应用',
+    icon: 'i-lucide-layout-grid',
+    tone: 'var(--ylf-dopa-blue)',
+    sky: 'var(--ylf-palette-blue)',
+    to: '/apps',
+    active: route.path === '/apps' || route.path.startsWith('/apps/'),
   },
   {
     label: '会员',
@@ -125,6 +125,15 @@ const items = computed(() => [
     sky: 'var(--ylf-palette-green)',
     to: '/changelog',
     active: route.path.startsWith('/changelog'),
+  },
+  {
+    label: '帮助',
+    hint: '指南与常见问题',
+    icon: 'i-lucide-life-buoy',
+    tone: 'var(--ylf-dopa-cyan)',
+    sky: 'var(--ylf-palette-cyan)',
+    to: '/docs',
+    active: route.path.startsWith('/docs'),
   },
 ])
 </script>

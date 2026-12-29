@@ -1,5 +1,5 @@
-/** Static hosting may canonicalize /explore to /explore/. Both use the same scene anchor. */
-export function getCloudJourneyPath(path: string): '/' | '/explore' | null {
+/** Static hosting may canonicalize /apps to /apps/. Both use the same scene anchor. */
+export function getCloudJourneyPath(path: string): '/' | '/apps' | null {
   const normalized = path.replace(/\/+$/, '') || '/'
-  return normalized === '/' || normalized === '/explore' ? normalized : null
+  return normalized === '/' || normalized === '/apps' ? normalized : null
 }

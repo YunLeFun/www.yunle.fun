@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { MY_APPS_PATH } from '~/utils/appRoutes'
+
 const props = withDefaults(defineProps<{
   section?: keyof typeof sets
   menu?: boolean
@@ -14,7 +16,7 @@ const entries = {
   home: ['/home', '云居', 'i-lucide-house'],
   recent: ['/recent', '最近使用', 'i-lucide-history'],
   weekly: ['/charts/weekly', '本周热门', 'i-lucide-trophy'],
-  apps: ['/apps', '我的应用', 'i-lucide-boxes'],
+  apps: [MY_APPS_PATH, '我的应用', 'i-lucide-boxes'],
   workshops: ['/workshops', '个人工坊', 'i-lucide-store'],
   reports: ['/reports', '我的举报', 'i-lucide-flag'],
   accounts: ['/accounts', '切换账号', 'i-lucide-users'],
@@ -26,7 +28,7 @@ const links = computed(() => sets[props.section].map(key => entries[key]))
 function current(path: string) {
   if (route.path === path)
     return 'page'
-  if (route.path.startsWith(`${path}/`) || (path === '/apps' && route.path.endsWith('/edit')))
+  if (route.path.startsWith(`${path}/`) || (path === MY_APPS_PATH && /^\/u\/[^/]+\/apps\/[^/]+\/edit(?:\/|$)/.test(route.path)))
     return 'location'
 }
 </script>

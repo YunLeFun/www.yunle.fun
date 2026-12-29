@@ -64,7 +64,7 @@ const { stop: stopObservingGallery } = useIntersectionObserver(
         </div>
 
         <AppButton
-          to="/explore"
+          to="/apps"
           label="浏览全部应用"
           icon="i-lucide-arrow-up-right"
           trailing

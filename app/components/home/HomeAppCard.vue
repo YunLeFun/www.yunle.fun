@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { SsoExplorerApp } from '~/types/app-explorer'
 import AppProductIcon from '~/components/apps/AppProductIcon.vue'
+import { getOfficialEntryPath } from '~/utils/appRoutes'
 
 withDefaults(defineProps<{
   app: SsoExplorerApp
@@ -46,7 +47,7 @@ withDefaults(defineProps<{
     </a>
     <NuxtLink
       v-if="app.detailSlug"
-      :to="`/apps/${app.detailSlug}`"
+      :to="getOfficialEntryPath(app.detailSlug)"
       class="home-app-card__detail"
       :aria-label="`查看 ${app.name} 的站内详情`"
     >

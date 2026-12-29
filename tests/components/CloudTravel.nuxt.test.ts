@@ -20,7 +20,7 @@ async function setup() {
   // Native anchor navigation in happy-dom can outlive the previous mounted router.
   window.history.replaceState(null, '', '/')
   const link = document.createElement('a')
-  link.href = '/explore'
+  link.href = '/apps'
   link.dataset.cloudLink = ''
   document.body.append(link)
   links.push(link)
@@ -36,7 +36,7 @@ afterEach(() => {
 })
 
 describe('cloud navigation enhancement', () => {
-  it.each(['/explore', '/explore/'])('starts alongside an ordinary click to %s without preventing navigation, then cleans up', async (to) => {
+  it.each(['/apps', '/apps/'])('starts alongside an ordinary click to %s without preventing navigation, then cleans up', async (to) => {
     const { wrapper, link } = await setup()
     link.href = to
     vi.useFakeTimers()
@@ -60,9 +60,9 @@ describe('cloud navigation enhancement', () => {
   it('leaves new-tab, external, download and unrelated links alone', async () => {
     const { wrapper, link } = await setup()
     for (const attrs of [
-      { href: '/explore', target: '_blank', download: null },
-      { href: 'https://example.com/explore', target: '', download: null },
-      { href: '/explore', target: '', download: 'apps' },
+      { href: '/apps', target: '_blank', download: null },
+      { href: 'https://example.com/apps', target: '', download: null },
+      { href: '/apps', target: '', download: 'apps' },
       { href: '/pricing', target: '', download: null },
     ]) {
       link.href = attrs.href

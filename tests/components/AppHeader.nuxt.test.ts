@@ -34,7 +34,11 @@ describe('app header', () => {
 
     expect(wrapper.get('[data-testid="menu-title"]').text()).toBe('主导航')
     expect(wrapper.get('[data-testid="menu-description"]').text()).toBe('浏览云乐坊的主要页面和账号入口')
+    expect(wrapper.findAll('a[href="/apps"]')[0]?.text()).toBe('应用')
+    expect(wrapper.findAll('a[href="/changelog"]')[0]?.text()).toBe('日志')
     expect(wrapper.findAll('a[href="/docs"]')[0]?.text()).toBe('帮助')
+    expect(wrapper.find('a[href="/products"]').exists()).toBe(false)
+    expect(wrapper.find('a[href="/explore"]').exists()).toBe(false)
     expect(wrapper.find('a[href="/developer"]').exists()).toBe(false)
   })
 
@@ -58,7 +62,7 @@ describe('app header', () => {
     })
 
     const nav = wrapper.get('nav[aria-label="主导航"]')
-    expect(nav.findAll('ul > li > a')).toHaveLength(4)
+    expect(nav.findAll('ul > li > a')).toHaveLength(5)
     expect(nav.get('a[aria-current="page"]').attributes('href')).toBe('/blog')
   })
 

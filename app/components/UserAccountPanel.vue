@@ -24,7 +24,7 @@ const emit = defineEmits<{
 }>()
 
 const secondaryLinks = [
-  { to: '/apps', icon: 'i-lucide-layout-grid', label: '我的应用', testId: 'account-apps-link' },
+  { to: '/profile/apps', icon: 'i-lucide-layout-grid', label: '我的应用', testId: 'account-apps-link' },
   { to: '/settings', icon: 'i-lucide-settings', label: '账户设置', testId: 'account-settings-link' },
 ]
 const displayName = computed(() => props.user.nickname || props.user.login || '用户')

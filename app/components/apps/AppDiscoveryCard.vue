@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ExplorerApp } from '~/types/app-explorer'
-import { isSsoExplorerAppSlug } from '~/config/sso-explorer'
+import { isFallbackAppRecord } from '~/config/app-landings'
+import { isSsoCatalogApp } from '~/utils/app-catalog'
 import { resolveAppEntry } from '~/utils/app-detail'
 import { getAppDetailPath } from '~/utils/appRoutes'
 import AppExplorerIcon from './AppExplorerIcon.vue'
@@ -11,9 +12,12 @@ const props = defineProps<{
 }>()
 
 const appUrl = computed(() => resolveAppEntry(props.app).primaryUrl)
+const isSso = computed(() => isSsoCatalogApp(props.app.marketShortName || props.app.slug))
 const { recordLaunch } = useCloudHome()
 
 function launch() {
+  if (isFallbackAppRecord(props.app))
+    return
   void recordLaunch(props.app._id)
   trackCloudAchievement({ kind: 'explore', appId: props.app._id })
 }
@@ -35,7 +39,7 @@ function launch() {
           {{ app.tagline || app.description || app.categoryLabel }}
         </p>
         <p v-if="!compact" class="mt-1 hidden text-xs text-dimmed md:block">
-          {{ app.categoryLabel }}<span v-if="app.featured"> · 精选</span><span v-if="isSsoExplorerAppSlug(app.slug)"> · 统一账号</span>
+          {{ app.categoryLabel }}<span v-if="app.featured"> · 精选</span><span v-if="isSso"> · 统一账号</span>
         </p>
       </div>
       <Icon v-if="!appUrl" name="i-lucide-chevron-right" class="ml-auto size-4 shrink-0 text-muted" aria-hidden="true" />

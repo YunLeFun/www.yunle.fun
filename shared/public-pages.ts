@@ -5,7 +5,7 @@ export const publicPages = [
   '/blog/yunle-fun',
   '/changelog',
   '/developer',
-  '/explore',
+  '/apps',
   '/download',
   '/docs/getting-started',
   '/docs/getting-started/account',

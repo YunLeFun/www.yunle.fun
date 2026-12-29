@@ -69,7 +69,7 @@ describe('userAccountPanel', () => {
     expect(wrapper.get('[data-testid="account-points-balance"]').text()).toBe('12.5')
     expect(wrapper.get('[data-testid="account-wallet-link"]').text()).not.toContain('我的云币')
     expect(wrapper.get('[data-testid="account-points-link"]').attributes('href')).toBe('/wallet?asset=ai-points')
-    expect(wrapper.get('[data-testid="account-apps-link"]').attributes('href')).toBe('/apps')
+    expect(wrapper.get('[data-testid="account-apps-link"]').attributes('href')).toBe('/profile/apps')
     expect(wrapper.get('[data-testid="account-settings-link"]').attributes('href')).toBe('/settings')
     expect(wrapper.text()).not.toContain('复制 UID')
     expect(wrapper.get('[data-testid="account-logout"]').text()).toContain('退出登录')

@@ -8,11 +8,15 @@ import {
 
 describe('public authentication routes', () => {
   it('keeps the application atlas public without widening protected routes', () => {
+    expect(isPublicAuthRoute('/apps')).toBe(true)
+    expect(isPublicAuthRoute('/apps/yunyan')).toBe(true)
     expect(isPublicAuthRoute('/explore')).toBe(true)
     expect(isPublicAuthRoute('/download')).toBe(true)
     expect(isPublicAuthRoute('/claim')).toBe(true)
     expect(isPublicAuthRoute('/login/')).toBe(true)
     expect(isPublicAuthRoute('/auth/callback/')).toBe(true)
+    expect(isPublicAuthRoute('/profile/apps')).toBe(false)
+    expect(isPublicAuthRoute('/profile/apps/new')).toBe(false)
     expect(isPublicAuthRoute('/explore/private')).toBe(false)
     expect(isPublicAuthRoute('/wallet')).toBe(false)
   })

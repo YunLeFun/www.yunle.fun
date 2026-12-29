@@ -236,7 +236,7 @@ function settle(name: string) {
           v-for="(link, index) in resolvedLinks"
           :key="String(link.to)"
           :to="link.to"
-          :data-cloud-link="link.to === '/explore' ? '' : undefined"
+          :data-cloud-link="link.to === '/apps' ? '' : undefined"
           :label="link.label"
           :icon="link.icon"
           :trailing-icon="link.trailingIcon"

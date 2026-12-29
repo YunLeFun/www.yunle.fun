@@ -2,8 +2,8 @@ import type { Plugin } from 'vite'
 import { join } from 'node:path'
 import process from 'node:process'
 import yaml from '@rollup/plugin-yaml'
-import { CURATED_APP_LANDING_SLUGS } from './app/config/app-landings'
 import { inlineHomeStyles } from './scripts/lib/inline-home-styles'
+import { CURATED_PRODUCT_SLUGS } from './shared/config/products'
 import { publicPages } from './shared/public-pages'
 
 const DEFAULT_APPS_PLATFORM_API_URL = 'https://api.yunle.fun'
@@ -15,15 +15,15 @@ const STATIC_PRECONNECT_LINKS = [
   ...(PRECONNECT_AUTH_ORIGIN.startsWith('https://') ? [{ key: 'preconnect-auth', rel: 'preconnect' as const, href: PRECONNECT_AUTH_ORIGIN, crossorigin: '' as const }] : []),
 ]
 const COOKIE_SESSION_ENABLED = process.env.NUXT_PUBLIC_COOKIE_SESSION !== 'false'
-const PROTECTED_BOOTSTRAP_SCRIPT = `(()=>{try{var p=location.pathname.replace(/\\/+$/,'')||'/';if(['/wallet','/profile','/clouds','/settings','/account-status','/feed','/apps','/apps/new','/home','/recent','/reports','/workshops','/accounts'].some(function(r){return p===r||(r!=='/apps'&&p.indexOf(r+'/')===0)})){window.__YLF_BOOTSTRAP_PROMISE__=fetch('/api/session/bootstrap',{method:'POST',credentials:'same-origin'}).then(function(r){return r.status===200?r.json():null}).catch(function(){return null})}}catch(e){}})()`
+const PROTECTED_BOOTSTRAP_SCRIPT = `(()=>{try{var p=location.pathname.replace(/\\/+$/,'')||'/';if(['/wallet','/profile','/clouds','/settings','/account-status','/feed','/home','/recent','/reports','/workshops','/accounts'].some(function(r){return p===r||p.indexOf(r+'/')===0})){window.__YLF_BOOTSTRAP_PROMISE__=fetch('/api/session/bootstrap',{method:'POST',credentials:'same-origin'}).then(function(r){return r.status===200?r.json():null}).catch(function(){return null})}}catch(e){}})()`
 const EDGEONE_ACCOUNT_CLIENT_SHELL_ROUTES = [
   '/profile',
+  '/profile/apps',
+  '/profile/apps/new',
   '/clouds',
   '/settings',
   '/account-status',
   '/feed',
-  '/apps',
-  '/apps/new',
   '/home',
   '/recent',
   '/accounts',
@@ -37,7 +37,7 @@ const EDGEONE_ACCOUNT_CLIENT_SHELL_RULES = Object.fromEntries(
   ]),
 )
 const CURATED_APP_LANDING_ROUTE_RULES = Object.fromEntries(
-  CURATED_APP_LANDING_SLUGS.flatMap(slug => [
+  CURATED_PRODUCT_SLUGS.flatMap(slug => [
     [
       `/apps/${slug}`,
       {
@@ -207,10 +207,22 @@ export default defineNuxtConfig({
     '/docs/**': { prerender: true },
     '/changelog': { prerender: true },
     '/developer': { prerender: true },
-    '/explore': { prerender: true },
+    '/apps': {
+      prerender: true,
+      headers: {
+        'cache-control': 'public, max-age=0, must-revalidate',
+      },
+    },
     '/download': { prerender: true },
     // 固定账号 / 数据页：预渲染 client-only 壳，确保 EdgeOne 输出客户端入口脚本。
     // OIDC 登录态只在客户端恢复；静态壳不包含用户数据，可以安全复用。
+    '/profile/apps/**': {
+      ssr: true,
+      headers: {
+        'cache-control': 'private, no-store',
+        'x-robots-tag': 'noindex, nofollow',
+      },
+    },
     ...EDGEONE_ACCOUNT_CLIENT_SHELL_RULES,
     // 钱包页预渲染完整静态壳（不含用户数据），首帧零等待呈现页头与骨架，会话在挂载后恢复。
     '/wallet': { prerender: true },
@@ -232,12 +244,11 @@ export default defineNuxtConfig({
     '/signup': { prerender: true, ssr: false },
     '/link': { prerender: true, ssr: false },
     '/auth/**': { ssr: false },
-    '/app': { redirect: { to: '/explore', statusCode: 301 } },
-    '/apps/download': { redirect: { to: '/download', statusCode: 301 } },
-    '/apps/merch': { redirect: { to: '/apps/yunmerch', statusCode: 301 } },
     '/privacy': { redirect: { to: '/docs/privacy-policy', statusCode: 301 } },
     ...CURATED_APP_LANDING_ROUTE_RULES,
-    // 动态应用路由无法枚举预渲染；保留 SSR 加载壳，数据仍在 onMounted / 会话就绪后从客户端读取。
+    // 动态应用路由无法枚举预渲染；保留 SSR 加载壳，数据仍在 SSR / 会话就绪后读取。
+    // 旧路径（/explore、/products/*、/app/*、/apps/download、/apps/new、/apps/:slug/edit、别名）
+    // 统一由 server/middleware/canonical-app-routes.ts 与 app/middleware/canonical-app-routes.global.ts 保参重定向。
     '/apps/**': {
       ssr: true,
       headers: {
@@ -310,7 +321,7 @@ export default defineNuxtConfig({
       gzip: true,
     },
     prerender: {
-      // 显式列出内容页 + 关 crawlLinks（不爬 /apps、/wallet 等重的账号页），配合 build 脚本调高的 Node 堆避免预渲染 OOM。
+      // 显式列出内容页 + 关 crawlLinks（不爬 /profile/apps/:slug/edit、/wallet 等动态或账号页），配合 build 脚本调高的 Node 堆避免预渲染 OOM。
       crawlLinks: false,
       routes: [...publicPages, '/login', '/signup', '/link', '/claim', '/auth/github', '/auth/callback', '/wallet', ...EDGEONE_ACCOUNT_CLIENT_SHELL_ROUTES],
       failOnError: false,

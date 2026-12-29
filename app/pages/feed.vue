@@ -79,7 +79,7 @@ function formatTime(ts: number) {
         <p class="mb-5 text-sm text-muted">
           关注感兴趣的创作者，这里会展示 ta 们发布的应用
         </p>
-        <AppButton to="/explore" label="去浏览应用" icon="i-lucide-compass" color="primary" variant="subtle" />
+        <AppButton to="/apps" label="去浏览应用" icon="i-lucide-compass" color="primary" variant="subtle" />
       </div>
 
       <div v-else class="space-y-3">

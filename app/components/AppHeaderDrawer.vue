@@ -36,14 +36,14 @@ const user = useState<User | null>('auth_user', () => null)
 const { equipped: equippedCloud } = useCloudAchievementDisplay()
 const loggingOut = shallowRef(false)
 
-const exploreActive = computed(() =>
-  route.path.startsWith('/explore') || route.path.startsWith('/apps/'),
+const appsActive = computed(() =>
+  route.path === '/apps' || route.path.startsWith('/apps/'),
 )
 
 const downloadActive = computed(() => route.path.startsWith('/download'))
 
 const navItems = computed<DrawerNavItem[]>(() => [
-  ...props.items,
+  ...props.items.filter(item => item.to !== '/apps'),
   {
     label: '客户端下载',
     hint: '桌面与移动端入口',
@@ -54,7 +54,7 @@ const navItems = computed<DrawerNavItem[]>(() => [
 ])
 
 const accountQuickLinks = [
-  { label: '我的应用', to: '/apps', icon: 'i-lucide-layout-grid' },
+  { label: '我的应用', to: '/profile/apps', icon: 'i-lucide-layout-grid' },
   { label: '设置', to: '/settings', icon: 'i-lucide-settings' },
 ] as const
 
@@ -142,13 +142,13 @@ async function handleLogout() {
         </section>
 
         <NuxtLink
-          to="/explore"
+          to="/apps"
           class="ylf-nav-drawer__item ylf-nav-drawer__featured ylf-liquid-tile group flex items-center gap-3 rounded-[16px] border px-2 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          :class="exploreActive
+          :class="appsActive
             ? 'border-foreground/15 bg-foreground/[0.04] dark:border-white/15 dark:bg-white/[0.04]'
             : 'border-border/70 bg-muted/30 hover:border-border hover:bg-muted/55'"
-          :aria-current="exploreActive ? 'page' : undefined"
-          :data-active="exploreActive ? '' : undefined"
+          :aria-current="appsActive ? 'page' : undefined"
+          :data-active="appsActive ? '' : undefined"
           style="--i: 1"
           @click="emit('navigate')"
         >
@@ -159,10 +159,10 @@ async function handleLogout() {
           </span>
           <span class="min-w-0 flex-1">
             <span class="block text-sm font-semibold text-foreground">浏览应用</span>
-            <span class="block truncate text-xs text-muted-foreground">探索全部云端应用与小游戏</span>
+            <span class="block truncate text-xs text-muted-foreground">旗舰产品与即开云应用</span>
           </span>
           <span
-            v-if="exploreActive"
+            v-if="appsActive"
             :class="liquidPill"
           >
             <span class="size-1.5 rounded-full bg-primary" aria-hidden="true" />

@@ -4,7 +4,7 @@ import type { AppRecord } from '~/types/app'
  * 应用上架相关配置。
  *
  * 开发者平台（第三方自助发布）尚未上线，目前仅「官方账号」可以发布 / 上架应用，
- * 普通用户的自助创建入口暂时隐藏（详见 /apps、/profile、/apps/new 的判断）。
+ * 普通用户的自助创建入口暂时隐藏（详见 /profile/apps、/profile、/profile/apps/new 的判断）。
  *
  * 官方账号判定（满足任一即可）：
  * 1. 登录名（ownerLogin）在 OFFICIAL_OWNER_LOGINS 中（大小写不敏感）；

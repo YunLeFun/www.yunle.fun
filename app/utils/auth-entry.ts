@@ -15,6 +15,8 @@ export type AuthEntry
 const PAGE_LABELS: ReadonlyArray<[prefix: string, label: string]> = [
   ['/wallet', '钱包'],
   ['/settings', '账号设置'],
+  ['/profile/apps/new', '创建应用'],
+  ['/profile/apps', '我的应用'],
   ['/profile', '个人中心'],
   ['/clouds', '我的天空'],
   ['/feed', '关注动态'],
@@ -28,7 +30,7 @@ const PAGE_LABELS: ReadonlyArray<[prefix: string, label: string]> = [
   ['/reports', '我的举报'],
   ['/accounts', '账号管理'],
   ['/apps/new', '创建应用'],
-  ['/apps', '应用'],
+  ['/apps', '浏览应用'],
   ['/explore', '浏览应用'],
 ]
 

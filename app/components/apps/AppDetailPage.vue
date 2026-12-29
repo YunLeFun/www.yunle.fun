@@ -5,6 +5,7 @@ import type { AppClientDownloads, AppRecord } from '~/types/app'
 import type { ExplorerApp } from '~/types/app-explorer'
 import type { UserProfile } from '~/types/social'
 import type { SaierWindowsRelease } from '~/utils/saier-release'
+import { isCuratedProductSlug } from '#shared/config/products'
 import { isValidReleasePrefix } from '#shared/utils/client-release-manifest'
 import AppDetailHero from '~/components/apps/AppDetailHero.vue'
 import AppDiscoveryCard from '~/components/apps/AppDiscoveryCard.vue'
@@ -22,7 +23,7 @@ import {
   resolveAppDetailMeta,
   selectRelatedApps,
 } from '~/utils/app-detail'
-import { getAppDetailPath } from '~/utils/appRoutes'
+import { getAppDetailPath, getOfficialEntryPath, MY_APPS_PATH } from '~/utils/appRoutes'
 import { seedPublicAppCache } from '~/utils/public-apps-client'
 import { getCachedPublicProfileDirect } from '~/utils/public-profile-client'
 import { resolveSaierWindowsRelease, saierManifestUrl } from '~/utils/saier-release'
@@ -42,7 +43,9 @@ const AppLandingShowcase = defineAsyncComponent(() => import('~/components/apps/
 
 const slug = computed(() => String(route.params.slug || ''))
 const ownerParam = computed(() => route.params.owner ? String(route.params.owner) : undefined)
+const isCuratedProduct = computed(() => !ownerParam.value && isCuratedProductSlug(slug.value))
 const isNew = computed(() => route.query.new === '1')
+const skipSsrForNew = computed(() => isNew.value && !isCuratedProduct.value)
 const detailScopeKey = computed(() =>
   ownerParam.value
     ? `owner:${ownerParam.value.toLowerCase()}:${slug.value}`
@@ -91,7 +94,7 @@ const { data: ssrApp } = await useAsyncData<AppRecord | null>(
   async () => {
     ssrFailed.value = false
     ssrRemovalReason.value = null
-    if (ownerParam.value || isNew.value || !slug.value)
+    if (ownerParam.value || skipSsrForNew.value || !slug.value)
       return null
     try {
       const found = await getAppBySlug(slug.value)
@@ -118,7 +121,7 @@ const { data: ssrApp } = await useAsyncData<AppRecord | null>(
   },
 )
 
-const initialFallback = !ownerParam.value && !isNew.value && !ssrFailed.value && !ssrRemovalReason.value
+const initialFallback = !ownerParam.value && !skipSsrForNew.value && !ssrFailed.value && !ssrRemovalReason.value
   ? getAppLandingFallbackRecord(slug.value)
   : null
 
@@ -128,7 +131,7 @@ const appData = ref<AppRecord | null>(
     : (ssrApp.value ?? initialFallback),
 )
 // 保留客户端重试与新建流程，避免爬虫将缺失或暂时失败的详情页当作正常内容。
-if (import.meta.server && !ownerParam.value && !isNew.value && !appData.value)
+if (import.meta.server && !ownerParam.value && !skipSsrForNew.value && !appData.value)
   setResponseStatus(ssrFailed.value ? 503 : 404)
 
 const hadLiveSsrApp = Boolean(!ownerParam.value && ssrApp.value && !isFallbackAppRecord(ssrApp.value))
@@ -145,8 +148,10 @@ const supportLoading = ref(true)
 const { copiedKey: copiedField, copy: copyToClipboard } = useCopyFeedback<'url' | 'slug'>()
 const flashedKey = shallowRef<string | null>(null)
 let flashTimer: ReturnType<typeof setTimeout> | undefined
+let loadSequence = 0
 
 onBeforeUnmount(() => {
+  loadSequence += 1
   if (flashTimer !== undefined)
     clearTimeout(flashTimer)
 })
@@ -240,10 +245,24 @@ const creatorDisplayName = computed(() =>
   || '云乐坊创作者',
 )
 
+const canonicalDirectory = { to: '/apps', label: '浏览应用' }
+
 const backTarget = computed(() => {
   if (appData.value && !appData.value.isPublic)
-    return { to: '/apps', label: '返回我的应用' }
-  return { to: '/explore', label: '浏览应用' }
+    return { to: MY_APPS_PATH, label: '返回我的应用' }
+
+  if (import.meta.client) {
+    const rawBack = router.options.history?.state?.back
+    if (typeof rawBack === 'string' && rawBack.startsWith('/') && !rawBack.startsWith('//')) {
+      const backPath = rawBack.split(/[?#]/, 1)[0]?.replace(/\/+$/, '') || '/'
+      if (backPath === '/apps')
+        return { to: rawBack, label: '浏览应用' }
+      if (backPath === MY_APPS_PATH)
+        return { to: rawBack, label: '返回我的应用' }
+    }
+  }
+
+  return canonicalDirectory
 })
 
 const serviceLinks = computed(() => {
@@ -379,7 +398,7 @@ useHead(() => {
         '@type': 'BreadcrumbList',
         'itemListElement': [
           { '@type': 'ListItem', 'position': 1, 'name': '云乐坊', 'item': `${site}/` },
-          { '@type': 'ListItem', 'position': 2, 'name': '浏览应用', 'item': `${site}/explore` },
+          { '@type': 'ListItem', 'position': 2, 'name': '应用', 'item': `${site}/apps` },
           { '@type': 'ListItem', 'position': 3, 'name': app.name, 'item': url },
         ],
       },
@@ -394,9 +413,9 @@ useHead(() => {
   }
 })
 
-let loadSequence = 0
 async function loadApp(options: { silent?: boolean, bypassCache?: boolean, maxRetries?: number } = {}) {
   const sequence = ++loadSequence
+  const expectedPath = route.path
   if (!options.silent && !appData.value)
     loading.value = true
   loadError.value = false
@@ -430,11 +449,11 @@ async function loadApp(options: { silent?: boolean, bypassCache?: boolean, maxRe
       if (i < maxRetries - 1)
         await new Promise(resolve => setTimeout(resolve, baseDelay * (i + 1)))
     }
-    if (!appData.value && !removalReason.value && !ownerParam.value && !isNew.value)
+    if (!appData.value && !removalReason.value && !ownerParam.value && !skipSsrForNew.value)
       appData.value = getAppLandingFallbackRecord(slug.value)
-    if (appData.value) {
+    if (appData.value && !ownerParam.value) {
       const canonicalPath = getAppDetailPath(appData.value)
-      if (!ownerParam.value && route.path !== canonicalPath)
+      if (route.path === expectedPath && route.path !== canonicalPath)
         await router.replace({ path: canonicalPath, query: route.query, hash: route.hash })
     }
   }
@@ -501,7 +520,7 @@ watch([() => appData.value?._id, () => appData.value?.isPublic], async ([appId, 
 onMounted(() => {
   if (ssrFailed.value || ssrRemovalReason.value)
     return
-  if (appData.value && !ownerParam.value && !isNew.value) {
+  if (appData.value && !ownerParam.value && !skipSsrForNew.value) {
     if (isFallbackRecord.value) {
       void loadApp({ silent: true, maxRetries: 1 })
       return
@@ -546,7 +565,7 @@ async function handleDelete() {
     deleting.value = true
     await removeApp(appData.value._id, appData.value.writeVersion)
     toast.add({ title: '下架成功', description: '应用已下架，短名仍保留', color: 'success' })
-    router.push('/apps')
+    router.push(MY_APPS_PATH)
   }
   catch (err: unknown) {
     toast.add({
@@ -604,7 +623,7 @@ async function handleDelete() {
         </p>
         <div class="flex flex-wrap justify-center gap-3">
           <AppButton label="重新加载" icon="i-lucide-refresh-cw" color="primary" variant="soft" @click="loadApp({ bypassCache: true })" />
-          <AppButton to="/explore" label="去浏览应用" icon="i-lucide-compass" color="neutral" variant="outline" />
+          <AppButton to="/apps" label="去浏览应用" icon="i-lucide-compass" color="neutral" variant="outline" />
         </div>
       </div>
 
@@ -619,7 +638,7 @@ async function handleDelete() {
         <p class="mb-5 text-sm text-muted">
           {{ removalReason || '它可能已下架、设为私有，或短名拼写有误' }}
         </p>
-        <AppButton to="/explore" label="去浏览应用" icon="i-lucide-arrow-left" color="neutral" variant="outline" />
+        <AppButton to="/apps" label="去浏览应用" icon="i-lucide-arrow-left" color="neutral" variant="outline" />
       </div>
 
       <!-- 无框编辑式应用详情 -->
@@ -691,7 +710,7 @@ async function handleDelete() {
                 {{ guide.answer }}
               </p>
               <NuxtLink
-                :to="`/apps/${guide.related[0]}`"
+                :to="getOfficialEntryPath(guide.related[0])"
                 class="mt-3 inline-flex items-center gap-1 text-sm font-medium underline underline-offset-4 hover:text-highlighted"
               >
                 {{ guide.related[1] }}
@@ -889,7 +908,7 @@ async function handleDelete() {
         </div>
 
         <AppReviews
-          v-if="appData.isPublic && detailMeta.isPublicListing"
+          v-if="appData.isPublic && detailMeta.isPublicListing && !isFallbackRecord"
           :key="`${appData._id}-${user?.id}`"
           :app-key="appData.marketShortName || appData._id"
           class="mt-10 sm:mt-12"
@@ -902,7 +921,7 @@ async function handleDelete() {
               更多应用
             </h2>
             <NuxtLink
-              to="/explore"
+              to="/apps"
               class="inline-flex items-center gap-1 text-xs font-medium text-muted transition-colors hover:text-highlighted"
             >
               全部应用

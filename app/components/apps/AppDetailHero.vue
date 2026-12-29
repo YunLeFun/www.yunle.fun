@@ -3,6 +3,7 @@ import type { AppSupport } from '~/composables/useAppTips'
 import type { AppRecord } from '~/types/app'
 import type { AppDetailMeta } from '~/utils/app-detail'
 import { NuxtLink } from '#components'
+import { isFallbackAppRecord } from '~/config/app-landings'
 import { buildAppHeroEyebrow, formatAppDate, formatDisplayUrl } from '~/utils/app-detail'
 import AppDetailMore from './AppDetailMore.vue'
 
@@ -41,12 +42,16 @@ function handleIconError() {
 }
 
 const launchLabel = computed(() => {
+  if (props.meta.landing?.primaryActionLabel)
+    return props.meta.landing.primaryActionLabel
   const name = props.app.name.trim()
   return name && Array.from(name).length <= 4 ? `打开${name}` : '打开应用'
 })
 
 const { recordLaunch } = useCloudHome()
 function handleLaunchClick() {
+  if (isFallbackAppRecord(props.app))
+    return
   void recordLaunch(props.app._id)
   trackCloudAchievement({ kind: 'explore', appId: props.app._id })
 }
@@ -114,6 +119,18 @@ function handleLaunchClick() {
       >
         <span>下载<span :class="{ 'max-[360px]:sr-only': meta.primaryUrl }">客户端</span></span>
       </AppButton>
+      <AppButton
+        v-else-if="meta.docsUrl"
+        :href="meta.docsUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        color="neutral"
+        variant="outline"
+        size="lg"
+        icon="i-lucide-book-open"
+        label="查看文档"
+        class="app-detail-hero__download"
+      />
       <AppDetailMore
         :app="app"
         :meta="meta"

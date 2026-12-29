@@ -92,7 +92,7 @@ function openList(type: 'following' | 'followers') {
 
 // 顶部数据条（点击直达 / 打开列表）
 const stats = computed<Array<{ label: string, value: number, to?: string, onClick?: () => void }>>(() => [
-  { label: '主页应用', value: homeApps.value.length, to: '/apps' },
+  { label: '主页应用', value: homeApps.value.length, to: '/profile/apps' },
   { label: '关注', value: myProfile.value?.followingCount ?? 0, onClick: () => openList('following') },
   { label: '粉丝', value: myProfile.value?.followersCount ?? 0, onClick: () => openList('followers') },
 ])
@@ -355,7 +355,7 @@ function workshopInitial(name?: string) {
       <AppSection title="主页应用" description="已发布并展示在你的云乐坊个人主页" :rise="3">
         <template #actions>
           <AppButton
-            to="/apps"
+            to="/profile/apps"
             label="管理应用"
             icon="i-lucide-boxes"
             color="neutral"
@@ -382,7 +382,7 @@ function workshopInitial(name?: string) {
             还没有在主页展示应用
           </p>
           <AppButton
-            to="/apps/new"
+            to="/profile/apps/new"
             label="创建应用"
             icon="i-lucide-plus"
             color="primary"
@@ -394,7 +394,7 @@ function workshopInitial(name?: string) {
           <AppSurfaceList :apps="homeApps.slice(0, 6)" class="-mx-2.5" />
           <AppButton
             v-if="homeApps.length > 6"
-            to="/apps"
+            to="/profile/apps"
             :label="`还有 ${homeApps.length - 6} 个应用`"
             icon="i-lucide-arrow-right"
             color="neutral"

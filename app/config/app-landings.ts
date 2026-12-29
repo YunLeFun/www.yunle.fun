@@ -1,4 +1,6 @@
+import type { ProductGroupId } from '../../shared/config/products'
 import type { AppClientDownloads, AppRecord } from '../types/app'
+import { CURATED_PRODUCT_SLUGS } from '../../shared/config/products'
 import { todoWindowsFallback } from '../../shared/utils/todo-windows'
 import { saierMacosFallback, saierWindowsFallback } from '../utils/saier-release'
 
@@ -45,9 +47,12 @@ export interface AppLandingEntitlements {
 
 export interface AppLandingConfig {
   slug: string
+  productGroup: ProductGroupId
   tagline: string
   eyebrowTag?: string
   accent: string
+  primaryActionLabel?: string
+  deliveryBadges?: readonly string[]
   fallbackRecord: AppRecord
   clients?: AppClientDownloads
   runtimeConfigKeys?: AppClientRuntimeConfigKeys
@@ -72,10 +77,13 @@ const LIFE_LANDING_CREATED_AT = 1759276800000
 const LIFE_LANDING_UPDATED_AT = 1796601600000
 const YUNBOX_LANDING_CREATED_AT = 1798416000000
 const YUNBOX_LANDING_UPDATED_AT = 1798416000000
+const YUNYAN_LANDING_CREATED_AT = 1798329600000
+const YUNYAN_LANDING_UPDATED_AT = 1798502400000
 
 const APP_LANDINGS: Record<string, AppLandingConfig> = {
   todo: {
     slug: 'todo',
+    productGroup: 'life',
     tagline: '简洁、离线优先的跨端待办工作台',
     eyebrowTag: '多端原生 + 开源自建',
     accent: '#2563eb',
@@ -247,6 +255,7 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
   },
   saier: {
     slug: 'saier',
+    productGroup: 'creative',
     tagline: '打开就能画的轻量化绘板，保留顺手压感、纯净延时与作品保护',
     eyebrowTag: '浏览器即开即画 · Windows 桌面版已上线',
     accent: '#2563eb',
@@ -369,6 +378,7 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
   },
   yunmerch: {
     slug: 'yunmerch',
+    productGroup: 'creative',
     tagline: '吧唧、立牌与同人周边印前 3D 工坊，零门槛在线试玩 + 全平台原生客户端',
     eyebrowTag: '21 套谷子模板 · iOS / macOS / Windows 原生引擎',
     accent: '#2563eb',
@@ -495,6 +505,7 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
   },
   cook: {
     slug: 'cook',
+    productGroup: 'life',
     tagline: '食用手册 —— 有什么食材，就做什么菜',
     eyebrowTag: '云食册 · 食用手册',
     accent: '#d97706',
@@ -606,6 +617,7 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
   },
   life: {
     slug: 'life',
+    productGroup: 'life',
     tagline: '把值得记住的生活瞬间，做成可以收藏、把玩的专属纪念章',
     eyebrowTag: 'iOS 公开内测 + 原生隐私优先',
     accent: '#2563eb',
@@ -710,6 +722,7 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
   },
   yunbox: {
     slug: 'yunbox',
+    productGroup: 'developer',
     tagline: '代码交给 Git，素材交给云匣 — 兼容 Git LFS 的素材托管与推送保护',
     eyebrowTag: 'macOS + Windows 原生客户端 · CLI 开源',
     accent: '#2563eb',
@@ -821,9 +834,101 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
     ],
     customShowcase: 'yunbox-workflow',
   },
+  yunyan: {
+    slug: 'yunyan',
+    productGroup: 'developer',
+    tagline: '面向博客与网站的第一方评论系统',
+    eyebrowTag: '统一账号 + Vue SDK + 开源后台',
+    accent: '#0284c7',
+    primaryActionLabel: '打开 Kotodama 后台',
+    deliveryBadges: ['Vue SDK', 'Valaxy 插件', 'REST API', 'Kotodama 后台'],
+    docsUrl: 'https://github.com/YunLeFun/ylf/tree/main/packages/comments-vue',
+    docsLinkLabel: '查看 Vue SDK 与 Valaxy 接入文档',
+    fallbackRecord: {
+      _id: 'official-yunyan',
+      marketShortName: 'yunyan',
+      ownerLogin: 'YunLeFun',
+      developerName: '云乐坊',
+      name: '云言',
+      slug: 'yunyan',
+      description: '云乐坊第一方通用评论系统，支持云乐坊统一账号登录、多租户站点隔离、默认与无头双风格 Vue 评论组件、Valaxy 插件与 Kotodama 审核后台。',
+      githubRepo: 'YunLeFun/ylf',
+      websiteUrl: 'https://kotodama.yunyoujun.cn',
+      supportUrl: 'https://support.yunle.fun/',
+      privacyPolicyUrl: 'https://www.yunle.fun/docs/privacy-policy',
+      emoji: '💬',
+      themeColor: '#0284c7',
+      category: 'developer',
+      tags: ['评论系统', 'Comments', 'Vue SDK', 'Valaxy', 'Kotodama'],
+      isOfficial: true,
+      isPublic: true,
+      audience: 'public',
+      publicationStatus: 'published',
+      status: 'approved',
+      createdAt: YUNYAN_LANDING_CREATED_AT,
+      updatedAt: YUNYAN_LANDING_UPDATED_AT,
+    },
+    highlights: [
+      {
+        icon: 'i-lucide-user-check',
+        title: '统一账号评论',
+        description: '默认对接云乐坊统一账号登录，减少匿名灌水与重复注册，支持免登录点赞与举报，并自动关联历史评论邮箱头像。',
+      },
+      {
+        icon: 'i-lucide-palette',
+        title: '默认与无头双风格 SDK',
+        description: '提供 @yunlefun/comments-vue 组件库，开箱即可适配晴空浅色与夜空深色主题，也支持 headless 无头模式自由定制界面。',
+      },
+      {
+        icon: 'i-lucide-blocks',
+        title: '多站点隔离与 Valaxy 集成',
+        description: '按站点隔离评论数据，内置 valaxy-addon-yunle-comments 与标准 REST API，跟随站点语言自动切换中英文文案。',
+      },
+      {
+        icon: 'i-lucide-shield-check',
+        title: 'Kotodama 审核与迁移',
+        description: '复用开源管理后台 Kotodama，支持切换查看多站点评论、审核与清理，并兼容 Waline / LeanCloud 历史数据导入。',
+      },
+    ],
+    guides: [
+      {
+        title: '在 Valaxy 或 Vue 项目中接入云言',
+        summary: '通过官方包安装评论组件，并配置对应站点的公开标识即可上线。',
+        steps: [
+          'Vue 3 项目安装 @yunlefun/comments-vue；Valaxy 博客安装 valaxy-addon-yunle-comments。',
+          '在配置中填入云言服务地址与站点标识（siteId），按需选择默认风格或 headless 无头模式。',
+          '确认站点语言设置，组件会自动跟随站点切换中英文界面与登录引导。',
+        ],
+      },
+      {
+        title: '使用 Kotodama 管理与审核评论',
+        summary: '站长登录 Kotodama 后台后，可统一审核所有已授权应用的评论内容。',
+        steps: [
+          '点击上方「打开 Kotodama 后台」，选择「云言」后端并使用云乐坊账号完成登录。',
+          '在顶部切换不同站点或应用，集中处理待审核、已发布、垃圾标记与举报评论。',
+          '如需自托管管理台，也可从开源仓库 YunYouJun/kotodama 自行部署。',
+        ],
+      },
+      {
+        title: '迁移历史评论与邮箱头像',
+        summary: '从旧评论系统平滑迁移时，可保留原有评论时间线与邮箱头像映射。',
+        steps: [
+          '导出原 Waline 或 LeanCloud 评论数据备份，确保包含邮箱、昵称、页面路径与时间字段。',
+          '按迁移工具说明导入云言数据库，系统会为对应邮箱保留头像展示并在用户登录同邮箱账号时自动关联。',
+          '切换线上站点组件前，核对文章路径映射与历史评论数量。',
+        ],
+      },
+    ],
+  },
 }
 
-export const CURATED_APP_LANDING_SLUGS = Object.keys(APP_LANDINGS) as readonly string[]
+export const CURATED_APP_LANDING_SLUGS = CURATED_PRODUCT_SLUGS
+
+export function getCuratedAppLandings(): AppLandingConfig[] {
+  return CURATED_PRODUCT_SLUGS
+    .map(slug => APP_LANDINGS[slug])
+    .filter((item): item is AppLandingConfig => Boolean(item))
+}
 
 /**
  * Look up static curated landing-page metadata by product slug.

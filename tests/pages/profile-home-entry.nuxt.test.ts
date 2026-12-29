@@ -4,7 +4,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import ProfilePage from '../../app/pages/profile.vue'
+import ProfilePage from '../../app/pages/profile/index.vue'
 
 const h = vi.hoisted(() => ({
   user: undefined as unknown as Ref<Record<string, unknown> | null>,

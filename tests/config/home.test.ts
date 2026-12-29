@@ -5,7 +5,7 @@ describe('homepage content', () => {
   it('keeps application discovery as the primary journey', () => {
     expect(homePage.hero.action).toMatchObject({
       label: '浏览应用',
-      to: '/explore',
+      to: '/apps',
     })
     expect(homePage.cta.links[1]).toMatchObject({
       label: '创建账号',

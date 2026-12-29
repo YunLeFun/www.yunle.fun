@@ -20,7 +20,7 @@ export function useCloudTravel() {
     if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download'))
       return
     const target = new URL(link.href, location.href)
-    if (target.origin !== location.origin || getCloudJourneyPath(target.pathname) !== '/explore' || getCloudJourneyPath(location.pathname) !== '/')
+    if (target.origin !== location.origin || getCloudJourneyPath(target.pathname) !== '/apps' || getCloudJourneyPath(location.pathname) !== '/')
       return
     finish()
     traveling.value = true

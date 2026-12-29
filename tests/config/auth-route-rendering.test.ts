@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { loadNuxtConfig } from '@nuxt/kit'
 import { describe, expect, it } from 'vitest'
-import { CURATED_APP_LANDING_SLUGS } from '../../app/config/app-landings'
+import { CURATED_PRODUCT_SLUGS } from '../../shared/config/products'
 
 const rootDir = fileURLToPath(new URL('../..', import.meta.url))
 
@@ -11,12 +11,12 @@ describe('edgeOne client route rendering', () => {
     const routeRules = config.routeRules ?? {}
     const expectedRoutes = [
       '/profile',
+      '/profile/apps',
+      '/profile/apps/new',
       '/clouds',
       '/settings',
       '/account-status',
       '/feed',
-      '/apps',
-      '/apps/new',
       '/home',
       '/recent',
       '/workshops',
@@ -84,10 +84,23 @@ describe('edgeOne client route rendering', () => {
     expect(config.nitro?.prerender?.routes).toContain('/claim')
   })
 
-  it('serves curated app landing routes and /apps/** via SSR with private no-store cache headers', async () => {
+  it('serves single-track /apps hub as prerendered HTML and protects dynamic /profile/apps/** and /apps/** via SSR', async () => {
     const config = await loadNuxtConfig({ cwd: rootDir })
     const routeRules = config.routeRules ?? {}
 
+    expect(routeRules['/apps']).toMatchObject({
+      prerender: true,
+      headers: { 'cache-control': 'public, max-age=0, must-revalidate' },
+    })
+    expect(routeRules['/products']).toBeUndefined()
+    expect(routeRules['/explore']).toBeUndefined()
+    expect(routeRules['/profile/apps/**']).toMatchObject({
+      ssr: true,
+      headers: {
+        'cache-control': 'private, no-store',
+        'x-robots-tag': 'noindex, nofollow',
+      },
+    })
     expect(routeRules['/apps/**']).toMatchObject({
       ssr: true,
       headers: {
@@ -95,10 +108,20 @@ describe('edgeOne client route rendering', () => {
       },
     })
 
-    expect(CURATED_APP_LANDING_SLUGS).toEqual(expect.arrayContaining(['todo', 'saier', 'yunmerch', 'cook', 'life']))
-    expect(routeRules['/apps/merch']).toEqual({ redirect: { to: '/apps/yunmerch', statusCode: 301 } })
-    for (const slug of CURATED_APP_LANDING_SLUGS) {
+    // Legacy redirects are handled uniformly by server/client middleware to preserve query & hash.
+    expect(routeRules['/app']).toBeUndefined()
+    expect(routeRules['/apps/download']).toBeUndefined()
+    expect(routeRules['/apps/merch']).toBeUndefined()
+
+    expect(CURATED_PRODUCT_SLUGS).toEqual(expect.arrayContaining(['todo', 'saier', 'yunmerch', 'cook', 'life', 'yunbox', 'yunyan']))
+    for (const slug of CURATED_PRODUCT_SLUGS) {
       expect(routeRules[`/apps/${slug}`]).toMatchObject({
+        ssr: true,
+        headers: {
+          'cache-control': 'private, no-store',
+        },
+      })
+      expect(routeRules[`/apps/${slug}/changelog`]).toMatchObject({
         ssr: true,
         headers: {
           'cache-control': 'private, no-store',

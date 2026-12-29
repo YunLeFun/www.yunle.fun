@@ -59,3 +59,23 @@ it('retries a timed-out read once and never reports an outage as a deletion', as
   await expect(scanPages({ [home]: 'old' }, new Set([home]), request)).rejects.toThrow('所有页面检查失败')
   expect(request).toHaveBeenCalledTimes(2)
 })
+
+it('treats 301 migration to a URL inside the current sitemap as migrated without failing', async () => {
+  const oldUrl = `${home}apps/todo`
+  const newUrl = `${home}products/todo`
+  const page = (url, text) => new Response(`<title>云乐坊</title><link rel="canonical" href="${url}"><main>${text}</main>`)
+  const result = await scanPages(
+    { [home]: 'h1', [oldUrl]: 'o1' },
+    new Set([home, newUrl]),
+    async (url, init) => {
+      if (url === oldUrl) {
+        expect(init.redirect).toBe('manual')
+        return new Response(null, { status: 301, headers: { location: '/products/todo' } })
+      }
+      return page(url, url === home ? '首页' : '产品')
+    },
+  )
+  expect(result.failures).toEqual([])
+  expect(result.changed).toEqual(new Set([home, oldUrl, newUrl]))
+  expect(result.next).not.toHaveProperty(oldUrl)
+})
