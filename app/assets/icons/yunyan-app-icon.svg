@@ -1,21 +1,62 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
   <title>云言应用图标</title>
   <defs>
-    <linearGradient id="yunyan-sky" x1="32" y1="0" x2="32" y2="64" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#5cc5ff"/>
-      <stop offset="1" stop-color="#0284c7"/>
+    <linearGradient id="yunyan-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#24C6FF" />
+      <stop offset="100%" stop-color="#007AFF" />
     </linearGradient>
-    <path id="yunyan-bubble" d="M6 33.8c0-6.6 4.6-11 10.6-11 2 0 3.5.5 4.9 1.3 2.1-3.1 5.6-4.9 9.6-4.9 7.1 0 12.1 5.2 12.1 12.4v2.8c0 5.9-4 10.2-10 10.2H20.6c-3.1 3.7-8 6.4-11.8 6.8-1.3.1-1.8-1-.8-2.3 1.3-1.7 2.2-3.7 2.4-6-2.9-2-4.4-5.3-4.4-9.3"/>
-    <mask id="yunyan-bubble-cut">
-      <rect width="64" height="64" fill="#fff"/>
-      <use href="#yunyan-bubble" fill="#000" stroke="#000" stroke-width="5.6" stroke-linejoin="round" transform="matrix(.85 0 0 .85 4.6 4.9)"/>
-    </mask>
+    <radialGradient id="yunyan-sheen" cx="28%" cy="12%" r="92%">
+      <stop offset="0%" stop-color="#BAE6FD" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#007AFF" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="yunyan-rear-glass" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.64" />
+      <stop offset="100%" stop-color="#E0F2FE" stop-opacity="0.46" />
+    </linearGradient>
+    <linearGradient id="yunyan-front-glass" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96" />
+      <stop offset="100%" stop-color="#F0F9FF" stop-opacity="0.88" />
+    </linearGradient>
+    <linearGradient id="yunyan-overlap-glow" x1="0.2" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#E0F2FE" stop-opacity="0.32" />
+    </linearGradient>
+    <linearGradient id="yunyan-rim-highlight" x1="0" y1="0" x2="0.75" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98" />
+      <stop offset="52%" stop-color="#FFFFFF" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+    <!-- Balanced 2-dome cloud-crown chat bubble, flat rounded bottom, prominent curved tail (~25% width) -->
+    <path id="yunyan-bubble" d="M 6 33.8 C 6 27.2 10.6 22.8 16.6 22.8 C 18.6 22.8 20.1 23.3 21.5 24.1 C 23.6 21 27.1 19.2 31.1 19.2 C 38.2 19.2 43.2 24.4 43.2 31.6 L 43.2 34.4 C 43.2 40.3 39.2 44.6 33.2 44.6 L 20.6 44.6 C 17.5 48.3 12.6 51 8.8 51.4 C 7.5 51.5 7 50.4 8 49.1 C 9.3 47.4 10.2 45.4 10.4 43.1 C 7.5 41.1 6 37.8 6 33.8 Z" />
+    <clipPath id="yunyan-front-clip">
+      <use href="#yunyan-bubble" />
+    </clipPath>
+    <clipPath id="yunyan-rear-clip">
+      <use href="#yunyan-bubble" transform="translate(63.4 -3.2) scale(-0.75 0.75)" />
+    </clipPath>
   </defs>
-  <rect width="64" height="64" fill="url(#yunyan-sky)"/>
-  <g fill="#ffffff">
-    <g mask="url(#yunyan-bubble-cut)" opacity="0.9">
-      <use href="#yunyan-bubble" transform="matrix(-.64 0 0 .64 58.49 2.18)"/>
+
+  <!-- Full-bleed 64x64 canvas (system applies squircle mask) -->
+  <rect width="64" height="64" fill="url(#yunyan-bg)" />
+  <rect width="64" height="64" fill="url(#yunyan-sheen)" />
+
+  <!-- Optically padded dual-bubble composition matching bot/support/brand breathing room -->
+  <g transform="translate(32 32.5) scale(0.89) translate(-32 -31.5)">
+    <!-- Rear reply bubble (~75% scale, upper-right, tail pointing bottom-right) -->
+    <use href="#yunyan-bubble" transform="translate(63.4 -2.0) scale(-0.75 0.75)" fill="#003D8C" fill-opacity="0.16" />
+    <use href="#yunyan-bubble" transform="translate(63.4 -3.2) scale(-0.75 0.75)" fill="url(#yunyan-rear-glass)" />
+    <g clip-path="url(#yunyan-rear-clip)">
+      <use href="#yunyan-bubble" transform="translate(63.4 -3.2) scale(-0.75 0.75)" fill="none" stroke="url(#yunyan-rim-highlight)" stroke-width="1.4" />
     </g>
-    <use href="#yunyan-bubble" transform="matrix(.85 0 0 .85 4.6 4.9)"/>
+
+    <!-- Front main bubble (lower-left, tail pointing bottom-left) -->
+    <use href="#yunyan-bubble" transform="translate(0 1.6)" fill="#003D8C" fill-opacity="0.18" />
+    <use href="#yunyan-bubble" fill="url(#yunyan-front-glass)" />
+
+    <!-- Liquid Glass overlap refraction & top-left specular rim -->
+    <g clip-path="url(#yunyan-front-clip)">
+      <use href="#yunyan-bubble" transform="translate(63.4 -3.2) scale(-0.75 0.75)" fill="url(#yunyan-overlap-glow)" />
+      <use href="#yunyan-bubble" fill="none" stroke="url(#yunyan-rim-highlight)" stroke-width="2.2" />
+    </g>
   </g>
 </svg>
