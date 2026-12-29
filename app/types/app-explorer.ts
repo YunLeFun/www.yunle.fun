@@ -53,6 +53,7 @@ export interface SsoExplorerApp {
 
 export interface SsoAccountState {
   status: 'pending' | 'guest' | 'authenticated'
+  userId?: string
   displayName: string
   avatar?: string | null
   to: string

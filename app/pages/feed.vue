@@ -94,6 +94,7 @@ function formatTime(ts: number) {
             class="feed-owner group/owner mb-3 flex min-w-0 items-center gap-2.5"
           >
             <MemberAvatar
+              :user-id="item.owner.userId"
               :src="item.owner.avatar"
               :alt="displayUserName(item.owner.nickname)"
               :is-member="item.owner.isMember"

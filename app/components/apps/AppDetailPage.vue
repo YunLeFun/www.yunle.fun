@@ -799,6 +799,7 @@ async function handleDelete() {
                   class="group flex min-w-0 flex-1 items-center gap-3"
                 >
                   <MemberAvatar
+                    :user-id="creatorId"
                     :src="creatorProfile?.avatar"
                     :alt="creatorDisplayName"
                     size="md"

@@ -9,3 +9,14 @@ export function accountLabel(profile: Pick<UserProfile, 'nickname' | 'login'> | 
   const login = profile?.login?.trim()
   return login && !looksLikePhone(login) ? login : '云乐坊账号'
 }
+
+/**
+ * djb2 字符串散列，返回 32 位无符号整数。稳定、无依赖、分布均匀，
+ * 用于从 uid 派生默认昵称后缀和头像配色。
+ */
+export function hashDisplaySeed(input: string): number {
+  let h = 5381
+  for (let i = 0; i < input.length; i++)
+    h = (((h << 5) + h) + input.charCodeAt(i)) >>> 0
+  return h
+}

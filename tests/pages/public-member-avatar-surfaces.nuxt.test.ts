@@ -34,8 +34,8 @@ mockNuxtImport('useNotifications', () => () => ({
 }))
 
 const memberAvatarStub = {
-  props: ['isMember'],
-  template: '<span data-testid="member-avatar" :data-member="isMember ? \'true\' : \'false\'" />',
+  props: ['isMember', 'userId'],
+  template: '<span data-testid="member-avatar" :data-owner="userId" :data-member="isMember ? \'true\' : \'false\'" />',
 }
 
 const commonStubs = {
@@ -81,6 +81,7 @@ describe('public membership avatar surfaces', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="member-avatar"]').attributes('data-member')).toBe('true')
+    expect(wrapper.get('[data-testid="member-avatar"]').attributes('data-owner')).toBe(item.owner.userId)
   })
 
   it('marks an active member in following and follower lists', async () => {
@@ -112,6 +113,7 @@ describe('public membership avatar surfaces', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="member-avatar"]').attributes('data-member')).toBe('true')
+    expect(wrapper.get('[data-testid="member-avatar"]').attributes('data-owner')).toBe(item.userId)
   })
 
   it('marks an active member actor in follow notifications', async () => {
@@ -144,5 +146,6 @@ describe('public membership avatar surfaces', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="member-avatar"]').attributes('data-member')).toBe('true')
+    expect(wrapper.get('[data-testid="member-avatar"]').attributes('data-owner')).toBe(item.actor.userId)
   })
 })

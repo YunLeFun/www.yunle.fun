@@ -717,12 +717,40 @@ body {
   opacity: 0.5;
 }
 
-/* ------------------------------------------------------------------ *
- * Membership identity — 「云」 mark on the sunset gradient
- * 会员身份统一用落日暖渐变：从晴空蓝 hero 里跳出来，且与普通玻璃药丸分清主次。
- * 渐变足够深，故文字/图标统一用白字 + 暖色文字阴影，与 hero 通体白字呼应，明暗皆清晰。
- * Shared by <MemberBadge>, <MemberAvatar> and the wallet member tile.
- * ------------------------------------------------------------------ */
+/* 会员头像和昵称标签共享暖霞、星夜两套配色。 */
+:root,
+.ylf-theme-light {
+  --member-light: #ffbb43;
+  --member-mid: #ee505b;
+  --member-base: #ae3fae;
+  --member-star: #fff;
+  --member-spark: #ffa01c;
+  --member-label-light: #ff8a28;
+  --member-label-mid: #ed414e;
+  --member-label-base: #a833be;
+  --member-border-cover: 77%;
+  --member-border-cover-hover: 42%;
+  --member-ink: #962d53;
+  --member-paper: linear-gradient(115deg, #fff0d3, #ffe5ef);
+}
+
+.dark,
+.ylf-theme-dark {
+  --member-light: #8dbbff;
+  --member-mid: #5155e6;
+  --member-base: #4126a6;
+  --member-star: #ffe483;
+  --member-spark: var(--member-star);
+  --member-label-light: var(--member-star);
+  --member-label-mid: var(--member-star);
+  --member-label-base: var(--member-star);
+  --member-border-cover: 43%;
+  --member-border-cover-hover: 25%;
+  --member-ink: #ffea9f;
+  --member-paper: linear-gradient(115deg, #26325c, #241c48);
+}
+
+/* 钱包与通知中的会员业务图标。 */
 .ylf-member-mark {
   color: #fff;
   background: var(--ylf-gradient-member);

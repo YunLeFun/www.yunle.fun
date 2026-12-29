@@ -86,6 +86,7 @@ watch(() => [props.userId, props.type], () => {
               @click="open = false"
             >
               <MemberAvatar
+                :user-id="item.userId"
                 :src="item.avatar"
                 :alt="displayUserName(item.nickname)"
                 :is-member="item.isMember"

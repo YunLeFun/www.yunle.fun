@@ -208,10 +208,12 @@ function openList(type: 'following' | 'followers') {
         <div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
           <div class="flex items-center gap-4 sm:gap-5">
             <MemberAvatar
+              :user-id="profile.userId"
               :src="profile.avatar"
               :alt="displayName"
               size="3xl"
               :is-member="profile.isMember"
+              :data-hero-interactive="profile.isMember || undefined"
               :equipped-cloud="equippedCloud"
               ring-class="ring-white/60"
             />

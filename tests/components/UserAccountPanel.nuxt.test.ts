@@ -22,13 +22,6 @@ const user = {
 }
 
 const globalStubs = {
-  MemberAvatar: {
-    props: ['alt'],
-    template: '<span data-testid="member-avatar">{{ alt }}</span>',
-  },
-  MemberBadge: {
-    template: '<span data-testid="member-badge">会员</span>',
-  },
   UIcon: {
     template: '<span aria-hidden="true" />',
   },
@@ -61,8 +54,17 @@ describe('userAccountPanel', () => {
       global: { stubs: globalStubs },
     })
 
-    expect(wrapper.get('[data-testid="account-profile-link"]').attributes('href')).toBe('/profile')
-    expect(wrapper.get('[data-testid="member-badge"]').text()).toBe('会员')
+    const identity = wrapper.get('[data-testid="account-profile-link"]')
+    expect(identity.attributes('href')).toBe('/profile')
+    expect(identity.get('.member-badge').text()).toBe('会员')
+    const corner = identity.get('.member-avatar .member-cloud')
+    const badge = identity.get('.member-badge .member-cloud')
+    expect(corner.find('.member-cloud__spark').exists()).toBe(true)
+    expect(badge.findAll('path')).toHaveLength(1)
+    expect(badge.get('.member-cloud__star').attributes('d')).toBe(corner.get('.member-cloud__star').attributes('d'))
+    expect([corner, badge].every(mark => mark.attributes('aria-hidden') === 'true')).toBe(true)
+    expect(badge.get('defs [id]').attributes('id')).not.toBe(corner.get('defs [id]').attributes('id'))
+    expect(identity.findAll('[aria-label="云乐坊会员"]')).toHaveLength(1)
     expect(wrapper.get('[data-testid="account-wallet-link"]').attributes('href')).toBe('/wallet')
     expect(wrapper.get('[data-testid="account-wallet-link"]').attributes('aria-label')).toBe('我的云币，128 云币')
     expect(wrapper.get('[data-testid="account-coin-balance"]').text()).toBe('128')
@@ -75,6 +77,25 @@ describe('userAccountPanel', () => {
     expect(wrapper.get('[data-testid="account-logout"]').text()).toContain('退出登录')
   })
 
+  it('shares the touch state across both member marks and releases it on pointer up or scroll', async () => {
+    const wrapper = await mountSuspended(UserAccountPanel, {
+      props: { user, isMember: true, variant: 'drawer' },
+      global: { stubs: globalStubs },
+    })
+    const identity = wrapper.get('[data-testid="account-profile-link"]')
+    const pressed = () => identity.attributes('data-member-pressed')
+    await identity.trigger('pointerdown', { pointerType: 'mouse' })
+    expect(pressed()).toBeUndefined()
+    for (const event of ['pointerup', 'pointercancel']) {
+      await identity.trigger('pointerdown', { pointerType: 'touch' })
+      expect(pressed()).toBe('true')
+      await identity.trigger(event)
+      expect(pressed()).toBeUndefined()
+    }
+    expect(wrapper.emitted('close')).toBeUndefined()
+    wrapper.unmount()
+  })
+
   it('shows a restrained regular-user status and a balance skeleton without hiding navigation', async () => {
     loading.value = true
     const wrapper = await mountSuspended(UserAccountPanel, {
@@ -85,7 +106,9 @@ describe('userAccountPanel', () => {
     })
 
     expect(wrapper.text()).toContain('普通用户')
-    expect(wrapper.find('[data-testid="member-badge"]').exists()).toBe(false)
+    expect(wrapper.find('.member-cloud').exists()).toBe(false)
+    expect(wrapper.find('.member-badge').exists()).toBe(false)
+    expect(wrapper.get('[data-slot="avatar-fallback"]').attributes('aria-label')).toBe(user.nickname)
     expect(wrapper.find('[data-testid="account-coin-skeleton"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="account-apps-link"]').exists()).toBe(true)
   })

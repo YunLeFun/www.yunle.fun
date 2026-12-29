@@ -1,18 +1,13 @@
 <script setup lang="ts">
-/**
- * 会员标识徽章 —— 「云」朵图标 + 品牌渐变。
- *
- * 云乐坊会员的统一视觉标识，替代此前通用的皇冠图标。
- * 作为单一来源在个人中心、钱包、用户菜单等处复用，
- * 若需换成「云」字徽章，只改此处即可全站生效。
- */
+import MemberCloudMark from '~/components/MemberCloudMark.vue'
+
+/** 昵称旁只取头像角标中的四芒星，独立展示时保留完整星云。 */
 type MarkSize = 'xs' | 'sm' | 'md'
-type MarkVariant = 'fill' | 'frost' | 'soft'
+type MarkVariant = 'fill' | 'frost' | 'nickname' | 'soft'
 
 const props = withDefaults(defineProps<{
-  /** Size for branded variants; soft uses the standard AppBadge size. */
+  /** 独立徽标尺寸。昵称标签固定为 20px，设置页使用标准 AppBadge 尺寸。 */
   size?: MarkSize
-  /** Branded fill / frost, or the standard soft badge for functional surfaces. */
   variant?: MarkVariant
   /** 到期时间戳（ms），传入则附带「至 …」 */
   expireAt?: number | null
@@ -27,12 +22,13 @@ const props = withDefaults(defineProps<{
   label: '会员',
 })
 
-const SIZE: Record<MarkSize, { wrap: string, icon: string }> = {
-  xs: { wrap: 'h-5 gap-1 ps-1.5 pe-2 text-[11px]', icon: 'size-3' },
-  sm: { wrap: 'h-6 gap-1 ps-1.5 pe-2.5 text-xs', icon: 'size-3.5' },
-  md: { wrap: 'h-7 gap-1.5 ps-2 pe-3 text-sm', icon: 'size-4' },
+const SIZE: Record<MarkSize, string> = {
+  xs: 'h-5 gap-1 ps-1 pe-1.5 text-xs',
+  sm: 'h-6 gap-1 ps-1.5 pe-2.5 text-xs',
+  md: 'h-7 gap-1.5 ps-2 pe-3 text-sm',
 }
-const cls = computed(() => SIZE[props.size])
+
+const isNickname = computed(() => props.variant === 'nickname')
 
 function formatExpire(ts: number) {
   if (props.compact)
@@ -48,12 +44,15 @@ function formatExpire(ts: number) {
   </AppBadge>
   <span
     v-else
-    class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full font-semibold leading-none"
-    :class="[props.variant === 'frost' ? 'ylf-member-frost' : 'ylf-member-mark', cls.wrap]"
+    class="member-badge inline-flex shrink-0 items-center whitespace-nowrap rounded-full font-semibold leading-none"
+    :class="[
+      variant === 'frost' ? 'ylf-member-frost' : 'member-badge--fill',
+      isNickname ? 'h-5 gap-0.75 ps-1.25 pe-1.5 text-xs' : SIZE[size],
+    ]"
   >
-    <Icon
-      name="i-lucide-cloud"
-      :class="[cls.icon, props.variant === 'frost' ? 'text-[var(--ylf-sun-300)]' : undefined]"
+    <MemberCloudMark
+      :star-only="isNickname"
+      :class="isNickname ? 'size-[0.8125rem]' : 'w-[1.42em]'"
     />
     <span v-if="label">{{ label }}</span>
     <span
@@ -63,3 +62,41 @@ function formatExpire(ts: number) {
     >{{ label ? '· ' : '' }}{{ formatExpire(expireAt) }}</span>
   </span>
 </template>
+
+<style scoped>
+/* 细边平时蒙一层页面底色，悬停时沿边缘点亮云朵的渐变。 */
+.member-badge--fill {
+  color: var(--member-ink);
+  border: 1px solid color-mix(in srgb, var(--ui-bg) var(--member-border-cover), transparent);
+  background:
+    var(--member-paper) padding-box,
+    linear-gradient(115deg, var(--member-light), var(--member-mid), var(--member-base), var(--member-light)) border-box;
+  background-size:
+    auto,
+    180% 100%;
+}
+
+.member-badge.ylf-member-frost {
+  --member-outline: rgb(255 255 255 / 65%);
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .member-badge--fill {
+    transition:
+      background-position var(--ylf-duration-slow) var(--ylf-ease-standard),
+      border-color var(--ylf-duration-normal) var(--ylf-ease-standard),
+      box-shadow var(--ylf-duration-normal) var(--ylf-ease-standard);
+  }
+}
+@media (hover: hover) {
+  .member-badge--fill:hover,
+  :is(a, button):is(:hover, :focus-visible, :has(:focus-visible)) .member-badge--fill {
+    border-color: color-mix(in srgb, var(--ui-bg) var(--member-border-cover-hover), transparent);
+    background-position:
+      0 0,
+      100% 0;
+    box-shadow: 0 1px 5px -2px color-mix(in srgb, var(--member-base) 30%, transparent);
+  }
+}
+</style>

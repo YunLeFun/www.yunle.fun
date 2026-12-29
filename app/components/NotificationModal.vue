@@ -115,6 +115,7 @@ function fmt(ts: number) {
               @click="open = false"
             >
               <MemberAvatar
+                :user-id="item.actor.userId"
                 :src="item.actor.avatar"
                 :alt="displayUserName(item.actor.nickname)"
                 :is-member="item.actor.isMember"

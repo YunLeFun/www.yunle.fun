@@ -57,7 +57,7 @@ function mountPage() {
         },
         MemberAvatar: {
           name: 'MemberAvatar',
-          props: ['isMember', 'equippedCloud'],
+          props: ['isMember', 'equippedCloud', 'userId'],
           template: '<span data-testid="member-avatar" :data-member="isMember ? \'true\' : \'false\'" />',
         },
         AppSurfaceList: {
@@ -148,7 +148,7 @@ describe('public user profile page', () => {
     expect(keyGetter()).toBe(`public-profile:${profile.userId}`)
   })
 
-  it('passes the public membership marker to the profile avatar', async () => {
+  it('enables pointer feedback in the sky only for member avatars', async () => {
     h.fetchData.value = profile
     h.fetchStatus.value = 'success'
     h.fetchError.value = null
@@ -156,7 +156,16 @@ describe('public user profile page', () => {
     const wrapper = await mountPage()
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="member-avatar"]').attributes('data-member')).toBe('true')
+    const avatar = wrapper.get('[data-testid="member-avatar"]')
+    expect(wrapper.findComponent({ name: 'MemberAvatar' }).props('userId')).toBe(profile.userId)
+    expect(avatar.attributes('data-member')).toBe('true')
+    expect(avatar.attributes('data-hero-interactive')).toBeDefined()
+
+    h.fetchData.value = { ...profile, isMember: false }
+    await flushPromises()
+    expect(avatar.attributes('data-member')).toBe('false')
+    expect(avatar.attributes('data-hero-interactive')).toBeUndefined()
+    wrapper.unmount()
   })
 
   it('retries the same public endpoint after a transient failure', async () => {

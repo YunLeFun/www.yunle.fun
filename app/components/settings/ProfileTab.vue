@@ -371,6 +371,7 @@ async function save() {
         <aside class="ylf-profile-editor__avatar ylf-profile-editor__divider flex flex-col items-center border-b px-6 py-8 text-center lg:border-r lg:border-b-0">
           <div class="relative">
             <MemberAvatar
+              :user-id="user?.id"
               :src="form.avatar || undefined"
               :alt="user?.nickname || user?.login || 'User'"
               size="3xl"
@@ -576,6 +577,7 @@ async function save() {
           <YlfCuteCloud shape="round" face mood="happy" class="profile-card-preview__cloud" />
           <div class="relative flex items-center gap-4">
             <MemberAvatar
+              :user-id="user?.id"
               :src="user?.avatar || undefined"
               :alt="user?.nickname || user?.login || 'User'"
               size="3xl"

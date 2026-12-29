@@ -200,6 +200,7 @@ async function goToSecuritySettings() {
           <div class="flex items-center gap-4">
             <div class="relative">
               <MemberAvatar
+                :user-id="user?.id"
                 :src="form.avatar || user?.avatar || undefined"
                 :alt="form.nickname || 'User'"
                 size="2xl"

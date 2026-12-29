@@ -171,6 +171,7 @@ onBeforeUnmount(() => {
             @click="toggleDesktopPinned"
           >
             <MemberAvatar
+              :user-id="user.id"
               :src="user.avatar"
               :alt="user.nickname || user.login || 'User'"
               size="xs"
@@ -230,6 +231,7 @@ onBeforeUnmount(() => {
           @click="mobileOpen = true"
         >
           <MemberAvatar
+            :user-id="user.id"
             :src="user.avatar"
             :alt="user.nickname || user.login || 'User'"
             size="xs"
@@ -304,11 +306,13 @@ onBeforeUnmount(() => {
     filter 180ms ease;
 }
 
-.ylf-user-menu-trigger:hover .ylf-user-menu-trigger__avatar,
-.ylf-user-menu-trigger:focus-visible .ylf-user-menu-trigger__avatar,
-.ylf-user-menu-trigger--open .ylf-user-menu-trigger__avatar {
+/* 会员头像由 MemberAvatar 自行处理星云动效。 */
+.ylf-user-menu-trigger:is(:hover, :focus-visible, .ylf-user-menu-trigger--open)
+  .ylf-user-menu-trigger__avatar:not([data-member]) {
   filter: drop-shadow(0 0 7px color-mix(in srgb, var(--ui-primary) 42%, transparent));
-  transform: scale(1.08);
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(1.08);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -316,12 +320,6 @@ onBeforeUnmount(() => {
   .ylf-user-menu-trigger__avatar,
   .ylf-user-menu-trigger :deep(svg) {
     transition-duration: 0.01ms !important;
-  }
-
-  .ylf-user-menu-trigger:hover .ylf-user-menu-trigger__avatar,
-  .ylf-user-menu-trigger:focus-visible .ylf-user-menu-trigger__avatar,
-  .ylf-user-menu-trigger--open .ylf-user-menu-trigger__avatar {
-    transform: none;
   }
 }
 </style>

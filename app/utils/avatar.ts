@@ -1,3 +1,23 @@
+import { hashDisplaySeed } from './displayName'
+
+// 第一款沿用小云 Bot 的晴空蓝。顺序固定，让同一账号在各处显示同一片天空。
+const cloudSkies = [
+  '#24c6ff, #007aff',
+  '#ffb16a, #ef526c',
+  '#40dbcb, #008c9c',
+  '#b6a2ff, #7151de',
+  '#ff9dcd, #d73881',
+  '#88d977, #14946e',
+  '#7d97ff, #3833a8',
+  '#ffce53, #ed761a',
+]
+
+export function defaultAvatarGradient(seed?: string | null) {
+  const key = seed?.trim()
+  const index = key ? hashDisplaySeed(key) % cloudSkies.length : 0
+  return `linear-gradient(${cloudSkies[index]})`
+}
+
 const managedAvatar = /^https:\/\/assets\.yunle\.fun\/avatars\/[\w-]+\.(?:webp|png|jpe?g)$/i
 
 export function isManagedAvatarUrl(value: unknown): value is string {

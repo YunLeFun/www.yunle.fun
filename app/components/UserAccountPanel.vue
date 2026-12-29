@@ -23,6 +23,9 @@ const emit = defineEmits<{
   logout: []
 }>()
 
+// 触屏浏览器可能到松手时才匹配 :active。手指按下就反馈，滚动取消时立即复位。
+const touchingIdentity = ref(false)
+
 const secondaryLinks = [
   { to: '/profile/apps', icon: 'i-lucide-layout-grid', label: '我的应用', testId: 'account-apps-link' },
   { to: '/settings', icon: 'i-lucide-settings', label: '账户设置', testId: 'account-settings-link' },
@@ -48,9 +51,14 @@ const secondaryIdentity = computed(() =>
         class="ylf-account-panel__identity group flex min-h-17 items-center gap-3 rounded-[16px] p-3 transition-colors outline-none hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/[0.05]"
         :class="liquidTile"
         data-testid="account-profile-link"
+        :data-member-pressed="(isMember && touchingIdentity) || undefined"
+        @pointerdown="touchingIdentity = $event.pointerType === 'touch'"
+        @pointerup="touchingIdentity = false"
+        @pointercancel="touchingIdentity = false"
         @click="emit('close')"
       >
         <MemberAvatar
+          :user-id="user.id"
           :src="user.avatar"
           :alt="displayName"
           size="xl"
@@ -65,7 +73,7 @@ const secondaryIdentity = computed(() =>
             <span class="truncate text-base font-semibold text-foreground">
               {{ displayName }}
             </span>
-            <MemberBadge v-if="isMember" size="xs" />
+            <MemberBadge v-if="isMember" variant="nickname" />
             <span v-else class="shrink-0 text-xs font-medium text-muted-foreground">
               普通用户
             </span>

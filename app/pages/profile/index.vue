@@ -190,6 +190,7 @@ function workshopInitial(name?: string) {
                 @animationend.self="avatarPoked = false"
               >
                 <MemberAvatar
+                  :user-id="user.id"
                   :src="user.avatar"
                   :alt="displayName"
                   size="3xl"

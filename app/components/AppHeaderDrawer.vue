@@ -110,6 +110,7 @@ async function handleLogout() {
             @click="emit('navigate')"
           >
             <MemberAvatar
+              :user-id="user.id"
               :src="user.avatar"
               :alt="user.nickname || user.login || '我'"
               size="md"

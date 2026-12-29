@@ -99,7 +99,8 @@ function pickRandomApp() {
     <NuxtLink :to="account.to" class="home-app-gallery__account" data-testid="sso-account-cloud">
       <MemberAvatar
         v-if="account.status === 'authenticated'"
-        :src="account.avatar || '/app-icons/home-brand-mark.svg'"
+        :user-id="account.userId"
+        :src="account.avatar"
         :alt="account.displayName"
         size="sm"
       />

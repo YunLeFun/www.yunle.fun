@@ -21,6 +21,7 @@ export function useSsoAccountState(redirectTo = '/') {
 
   const accountState = computed<SsoAccountState>(() => ({
     status: status.value,
+    userId: user.value?.id,
     displayName: user.value?.nickname
       || user.value?.login
       || '云乐坊账号',

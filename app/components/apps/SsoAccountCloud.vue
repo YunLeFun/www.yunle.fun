@@ -53,7 +53,8 @@ const cloudOutline = 'M66 202C39 202 18 183 18 158C18 134 35 114 59 110C62 83 84
       <span class="sso-account-cloud__identity" aria-hidden="true">
         <MemberAvatar
           v-if="account.status === 'authenticated'"
-          :src="account.avatar || '/app-icons/home-brand-mark.svg'"
+          :user-id="account.userId"
+          :src="account.avatar"
           :alt="account.displayName"
           size="lg"
         />
