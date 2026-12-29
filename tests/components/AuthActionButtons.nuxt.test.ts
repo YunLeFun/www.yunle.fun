@@ -12,8 +12,10 @@ describe('auth action buttons', () => {
 
     expect(mobileLogin.exists()).toBe(true)
     expect(mobileLogin.classes()).toContain('lg:hidden')
+    expect(mobileLogin.attributes('title')).toBe('登录')
     expect(mobileSignup.exists()).toBe(true)
     expect(mobileSignup.classes()).toContain('lg:hidden')
+    expect(mobileSignup.attributes('title')).toBe('注册')
   })
 
   it('shows explicit action labels without rendering hidden icon buttons alongside them', async () => {
@@ -32,6 +34,20 @@ describe('auth action buttons', () => {
     expect(iconLogin.classes()).not.toContain('inline-flex')
     expect(iconSignup.classes()).toContain('hidden')
     expect(iconSignup.classes()).not.toContain('inline-flex')
+  })
+
+  it('keeps the flight and ticket decorations out of the link names', async () => {
+    const wrapper = await mountSuspended(AuthActionButtons)
+    const login = wrapper.get('.auth-action--login')
+    const signup = wrapper.get('.auth-action--signup')
+
+    expect(login.attributes('href')).toBe('/login')
+    expect(login.text()).toBe('登录')
+    expect(login.get('.auth-action__flight').attributes('aria-hidden')).toBe('true')
+    expect(signup.attributes('href')).toBe('/signup')
+    expect(signup.text()).toBe('注册')
+    expect(signup.get('.auth-action__stub').attributes('aria-hidden')).toBe('true')
+    expect(wrapper.find('button, [tabindex]').exists()).toBe(false)
   })
 
   it('supports a 2-column full-width grid layout in labeled mode', async () => {

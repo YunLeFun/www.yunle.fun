@@ -59,7 +59,7 @@ describe('unified tiered /apps hub', () => {
     h.getRemovedCuratedSlugs.mockReset().mockResolvedValue([])
   })
 
-  it('renders flagship products and cloud apps in separate non-overlapping sections with cloud train below flagships', async () => {
+  it('renders flagship products and cloud apps in separate non-overlapping sections with cloud flight below flagships', async () => {
     const wrapper = await mountSuspended(AppsHubPage)
     await flushPromises()
     await nextTick()
@@ -86,8 +86,10 @@ describe('unified tiered /apps hub', () => {
     expect(cloud.find('a[href="/apps/todo"]').exists()).toBe(false)
     expect(cloud.find('a[href="/apps/pad"]').exists()).toBe(false)
 
-    // Cloud train sits between flagships and cloud apps
-    expect(wrapper.get('.cloud-train__carriage[data-app-id="saier"]').exists()).toBe(true)
+    // Cloud flight sits between flagships and cloud apps
+    expect(wrapper.get('.apps-flight-link').attributes('href')).toBe('#cloud-flight')
+    expect(wrapper.get('#cloud-flight').text()).toContain('云端直飞')
+    expect(wrapper.get('.cloud-flight__destination[data-app-id="saier"]').exists()).toBe(true)
   })
 
   it('keeps service links in a disclosure separate from app filters', async () => {
@@ -137,6 +139,8 @@ describe('unified tiered /apps hub', () => {
     await flushPromises()
     await nextTick()
 
+    expect(wrapper.find('#cloud-flight').exists()).toBe(false)
+    expect(wrapper.find('.apps-flight-link').exists()).toBe(false)
     const results = wrapper.get('[data-testid="apps-search-results"]')
     expect(wrapper.find('[data-testid="apps-flagship-section"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="apps-cloud-section"]').exists()).toBe(false)

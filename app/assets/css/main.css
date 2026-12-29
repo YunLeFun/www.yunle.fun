@@ -1311,7 +1311,8 @@ html.ylf-vt-route::view-transition-image-pair(ylf-vt-page-header) {
  * 仅在 <header> 紧邻 <main.site-main--home-bleed> 且无站点公告插入时生效。
  * ------------------------------------------------------------------ */
 header.ylf-header + main.site-main--home-bleed {
-  margin-top: -4rem;
+  /* 导航的 h-16 内容区下方还有 1px 边框，透明时仍占高度。 */
+  margin-top: calc(-4rem - 1px);
 }
 
 header.ylf-header + main.site-main--home-bleed .ylf-home-hero__inner {

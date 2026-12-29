@@ -93,7 +93,7 @@ onBeforeUnmount(() => {
       class="ylf-home-hero relative z-10"
       :class="{ 'is-paused': !heroVisible }"
     >
-      <AppContainer class="ylf-home-hero__inner pointer-events-none relative z-[6] pt-26 pb-40 text-white sm:pt-28 md:pb-36 lg:pt-32">
+      <AppContainer class="ylf-home-hero__inner pointer-events-none relative z-[6] pt-26 text-white sm:pt-28 lg:pt-32">
         <h1 class="ylf-display">
           云之彼端<span class="home-hero__comma">，</span>乐趣无限
         </h1>
@@ -102,16 +102,7 @@ onBeforeUnmount(() => {
           想玩一局？约朋友来<NuxtLink to="/apps/play">云乐坊间</NuxtLink>。
         </p>
         <div class="home-hero__actions mt-7 flex items-center gap-4 sm:mt-8">
-          <NuxtLink
-            :to="page.hero.action.to"
-            data-cloud-link
-            class="home-ticket"
-          >
-            {{ page.hero.action.label }}
-            <span class="home-ticket__stub" aria-hidden="true">
-              <Icon name="i-lucide-arrow-right" class="size-[1.125rem]" />
-            </span>
-          </NuxtLink>
+          <HomeBoardingPass v-bind="page.hero.action" />
           <NuxtLink v-if="account.status === 'authenticated'" :to="account.to" class="inline-flex min-h-11 items-center text-sm hover:underline">
             个人中心
           </NuxtLink>
@@ -122,6 +113,7 @@ onBeforeUnmount(() => {
         <LazyHomeHeroSky :hydrate-on-interaction="['pointerdown', 'pointerenter', 'click', 'focusin', 'touchstart']" :paused="!heroVisible" />
         <LazyHomeHeroBalloons :hydrate-on-interaction="['pointerenter', 'focusin']" :balloons="page.hero.balloons" :paused="!heroVisible" />
       </div>
+      <HomePaperPlane :paused="!heroVisible" />
       <div class="ylf-home-hero__fade pointer-events-none absolute inset-x-0 bottom-0 z-[5]" aria-hidden="true" />
       <LazyHomeSkyPhaseDial hydrate-on-visible />
     </section>
@@ -143,7 +135,10 @@ onBeforeUnmount(() => {
 /* 首屏天空不在页面边缘戛然而止：hero 先淡入与天色相接的余晖，
    正文区从同一颜色开始，再慢慢回到页面底色。 */
 .home-page {
-  --home-page-top: var(--ylf-atmo-page-bleed);
+  --home-page-top: color-mix(in srgb, var(--ylf-atmo-page-bleed) 65%, var(--ui-bg));
+  --home-ink: color-mix(in srgb, var(--ylf-c-text) 72%, var(--ylf-c-brand));
+  --home-heading: clamp(1.5rem, 2.4vw, 2.125rem);
+  --home-gap: clamp(3rem, 5.6vw, 5rem);
 }
 
 .home-page__body {
@@ -168,13 +163,15 @@ onBeforeUnmount(() => {
 }
 
 .ylf-home-hero {
+  /* 跨断点缩放时，航线的容器单位可能迟一帧更新。 */
+  overflow-x: clip;
   /* 小数像素高度可能露出一条细缝，向下多盖 1px。 */
   margin-bottom: -1px;
 }
 
 .ylf-home-hero__scene {
   position: absolute;
-  z-index: 0;
+  z-index: 2;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
@@ -182,14 +179,14 @@ onBeforeUnmount(() => {
 }
 
 .ylf-home-hero__fade {
-  height: 5.75rem;
+  height: 7rem;
   background: linear-gradient(to bottom, transparent, var(--home-page-top));
 }
 
 /* 只加深文字后方的天空，保留右侧日月与云朵的亮度。 */
 .ylf-home-hero::before {
-  --shade: #083970;
-  --extent: 66% 72% at 16% 48%;
+  --shade: #064983;
+  --extent: 63% 65% at 14% 36%;
   content: '';
   position: absolute;
   inset: 0;
@@ -199,8 +196,8 @@ onBeforeUnmount(() => {
     var(--home-nav-scrim, linear-gradient(transparent, transparent)),
     radial-gradient(
       ellipse var(--extent),
-      color-mix(in srgb, var(--shade) 67%, transparent) 6%,
-      color-mix(in srgb, var(--shade) 42%, transparent) 54%,
+      color-mix(in srgb, var(--shade) 53%, transparent) 6%,
+      color-mix(in srgb, var(--shade) 33%, transparent) 54%,
       transparent 88%
     );
 }
@@ -211,6 +208,7 @@ onBeforeUnmount(() => {
 
 .ylf-home-hero__inner {
   container-type: inline-size;
+  padding-bottom: clamp(14.5rem, 18vw, 18.5rem);
   text-shadow: 0 1px 5px rgb(4 30 63 / 22%);
 }
 
@@ -240,72 +238,15 @@ onBeforeUnmount(() => {
   text-decoration-color: currentColor;
 }
 
-.home-ticket {
-  --stub: 3rem;
-  position: relative;
-  isolation: isolate;
-  display: inline-flex;
-  height: 3.125rem;
-  align-items: center;
-  gap: 1.25rem;
-  padding-inline-start: 1.5rem;
-  border-radius: 0.625rem;
-  color: #153453;
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: 0.025em;
-  text-shadow: none;
-}
-
-/* 只裁底纸，保留完整的点击区域和焦点环。 */
-.home-ticket::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: inherit;
-  background: #ffde75;
-  mask:
-    radial-gradient(circle 4.5px at calc(100% - var(--stub)) top, transparent 92%, #000 108%) top / 100% 51% no-repeat,
-    radial-gradient(circle 4.5px at calc(100% - var(--stub)) bottom, transparent 92%, #000 108%) bottom / 100% 51%
-      no-repeat;
-  transition: background-color 150ms ease;
-}
-
-.home-ticket:hover::before {
-  background: #ffe795;
-}
-
-.home-ticket:active::before {
-  background: #fbd05a;
-}
-
-.home-ticket:focus-visible {
-  outline: 2px solid white;
-}
-
-.home-ticket__stub {
-  display: grid;
-  width: var(--stub);
-  height: 68%;
-  place-items: center;
-  border-inline-start: 1px dashed rgb(21 52 83 / 40%);
-}
-
 @media (max-width: 767px) {
   .ylf-home-hero::before {
     --shade: #042854;
-    --extent: 138% 54% at 26% 53%;
+    --extent: 150% 62% at 22% 42%;
   }
 
   .ylf-home-hero h1 {
     font-size: clamp(1.75rem, 9vw, 2.75rem);
     font-size: clamp(1.75rem, 10.5cqi, 2.75rem);
-  }
-
-  .home-ticket {
-    height: 3rem;
-    font-size: 0.9375rem;
   }
 }
 </style>

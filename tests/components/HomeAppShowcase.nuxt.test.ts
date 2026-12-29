@@ -50,6 +50,7 @@ describe('home app showcase', () => {
     expect(wrapper.find('[data-testid="sso-account-cloud"]').exists()).toBe(false)
 
     h.intersectionCallback?.([{ isIntersecting: true }])
+    await vi.dynamicImportSettled()
     await flushPromises()
     await nextTick()
     await vi.waitFor(() => {
@@ -84,6 +85,7 @@ describe('home app showcase', () => {
 
     const wrapper = await mountSuspended(HomeAppShowcase)
     h.intersectionCallback?.([{ isIntersecting: true }])
+    await vi.dynamicImportSettled()
     await flushPromises()
     await nextTick()
     await vi.waitFor(() => {

@@ -7,7 +7,7 @@ const props = withDefaults(defineProps<{
   journey: undefined,
 })
 
-// 位于默认布局内，以纯 CSS/SVG 呈现共享云海与铁轨叙事，零 WebGL 与布局测量开销。
+// 首页与应用广场共享同一片云海，纯 CSS/SVG 动画无需测量布局。
 const route = useRoute()
 const journeyPath = computed(() => props.journey !== undefined ? props.journey : getCloudJourneyPath(route.path))
 const enabled = computed(() => journeyPath.value !== null)
@@ -47,7 +47,7 @@ onBeforeUnmount(() => {
     <!-- L1: 右上天体柔和环境光晕 -->
     <div class="cloud-journey__glow" />
 
-    <!-- 相机容器：负责入场微景深、跃迁脉冲与去往 /explore 的降落视角 -->
+    <!-- 相机容器：负责入场微景深、跃迁脉冲与去往 /apps 的降落视角 -->
     <div class="cloud-journey__camera">
       <!-- L2: 高空卷云薄缕（移动端隐藏以控合成层数 <= 4） -->
       <svg
@@ -88,35 +88,6 @@ onBeforeUnmount(() => {
         <use href="#ylf-sky-far-silver" class="cloud-journey__tone--far-silver cloud-journey__paper-rim--soft" />
         <use href="#ylf-sky-far-shade" class="cloud-journey__tone--far-shade" />
       </svg>
-
-      <!-- 首页桌面端远景纸雕拱桥与云海小火车：为 /explore 的近景登车埋下叙事伏笔 -->
-      <div class="cloud-journey__distant-rail">
-        <div class="cloud-journey__distant-track">
-          <div class="cloud-journey__distant-train">
-            <span class="cloud-journey__distant-coach" />
-            <span class="cloud-journey__distant-coach" />
-            <span class="cloud-journey__distant-coach" />
-            <span class="cloud-journey__distant-engine" />
-          </div>
-          <svg class="cloud-journey__distant-viaduct" viewBox="0 0 1600 40" preserveAspectRatio="none">
-            <defs>
-              <g id="ylf-distant-arch">
-                <path d="M0 0 H160 V40 H142 V24 A62 18 0 0 0 18 24 V40 H0 Z" />
-              </g>
-            </defs>
-            <use href="#ylf-distant-arch" x="0" />
-            <use href="#ylf-distant-arch" x="160" />
-            <use href="#ylf-distant-arch" x="320" />
-            <use href="#ylf-distant-arch" x="480" />
-            <use href="#ylf-distant-arch" x="640" />
-            <use href="#ylf-distant-arch" x="800" />
-            <use href="#ylf-distant-arch" x="960" />
-            <use href="#ylf-distant-arch" x="1120" />
-            <use href="#ylf-distant-arch" x="1280" />
-            <use href="#ylf-distant-arch" x="1440" />
-          </svg>
-        </div>
-      </div>
 
       <!-- L4: 中景日照云架（面向右上方光源的四层纸雕色带） -->
       <svg
@@ -207,7 +178,7 @@ onBeforeUnmount(() => {
   position: absolute;
   z-index: 0;
   inset: 0 0 auto;
-  height: clamp(46rem, 58vw, 50rem);
+  height: clamp(46rem, 34rem + 20vw, 54rem);
   overflow: clip;
   contain: layout style paint;
   pointer-events: none;
@@ -227,6 +198,27 @@ onBeforeUnmount(() => {
   background-size:
     64px 64px,
     100% 100%;
+}
+
+.cloud-journey[data-journey='/'] .cloud-journey__sky {
+  background-image:
+    var(--ylf-paper-grain),
+    linear-gradient(
+      168deg,
+      var(--cloud-sky-top) 14%,
+      color-mix(in srgb, var(--cloud-sky-top) 55%, var(--cloud-sky-horizon)) 55%,
+      var(--cloud-sky-horizon) 81%
+    );
+}
+
+.cloud-journey[data-journey='/'] .cloud-journey__bank--far {
+  bottom: 12%;
+  height: 29%;
+}
+
+.cloud-journey[data-journey='/'] .cloud-journey__bank--mid {
+  bottom: 4%;
+  height: 28%;
 }
 
 .cloud-journey__glow {
@@ -294,66 +286,6 @@ onBeforeUnmount(() => {
     cloud-sky-drift 240s linear infinite,
     cloud-paper-popup var(--ylf-popup-duration) var(--ylf-popup-ease) backwards;
   transform-origin: 50% 100%;
-}
-
-.cloud-journey__distant-rail {
-  position: absolute;
-  inset: auto 0 32.5%;
-  height: 3.4rem;
-  opacity: 1;
-  transform-origin: 50% 100%;
-  animation: cloud-paper-popup var(--ylf-popup-duration) var(--ylf-popup-ease) 60ms backwards;
-  transition: opacity 400ms var(--ylf-ease-standard);
-}
-
-.cloud-journey[data-journey='/apps'] .cloud-journey__distant-rail {
-  opacity: 0;
-}
-
-.cloud-journey__distant-track {
-  position: relative;
-  height: 100%;
-  transform: skewY(-2deg);
-  transform-origin: left bottom;
-}
-
-.cloud-journey__distant-viaduct {
-  position: absolute;
-  inset: auto 0 0;
-  width: 100%;
-  height: 1.55rem;
-  display: block;
-  fill: color-mix(in srgb, var(--cloud-rail) 60%, var(--cloud-sky-horizon));
-  opacity: 0.62;
-  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent 98%);
-  mask-image: linear-gradient(to bottom, #000 35%, transparent 98%);
-}
-
-.cloud-journey__distant-train {
-  position: absolute;
-  bottom: 1.5rem;
-  left: 34%;
-  display: flex;
-  opacity: 0.95;
-  animation: cloud-sky-cross 90s ease-in-out infinite alternate;
-}
-
-.dark .cloud-journey__distant-train,
-:root[data-sky-phase='night'] .cloud-journey__distant-train {
-  opacity: 0.88;
-  filter: drop-shadow(0 0 6px var(--ylf-paper-window-bloom));
-}
-
-.cloud-journey__distant-coach,
-.cloud-journey__distant-engine {
-  display: block;
-  height: 29px;
-  aspect-ratio: 128 / 56;
-  background: url('~/assets/art/cloud-train.svg') 0 0 / 200% 100% no-repeat;
-}
-
-.cloud-journey__distant-engine {
-  background-position: right top;
 }
 
 .cloud-journey__bank--mid {
@@ -531,15 +463,6 @@ onBeforeUnmount(() => {
   }
 }
 
-@keyframes cloud-sky-cross {
-  from {
-    transform: translate3d(-10vw, 0, 0);
-  }
-  to {
-    transform: translate3d(14vw, 0, 0);
-  }
-}
-
 @keyframes cloud-sky-travel {
   50% {
     transform: scale(1.03) translate3d(0, 1%, 0);
@@ -576,25 +499,16 @@ onBeforeUnmount(() => {
   }
 
   .cloud-journey[data-journey='/'] {
-    height: 43rem;
+    height: 41rem;
+  }
+
+  .cloud-journey[data-journey='/'] .cloud-journey__bank {
+    height: 19%;
+    min-width: 58rem;
   }
 
   .cloud-journey__wisps {
     display: none;
-  }
-
-  .cloud-journey__distant-rail,
-  .cloud-journey__distant-train {
-    animation: none;
-  }
-
-  .cloud-journey__distant-train {
-    left: 29%;
-  }
-
-  .cloud-journey__distant-coach,
-  .cloud-journey__distant-engine {
-    height: 20px;
   }
 
   /* 移动端将远景云静止并控制在 <= 4 个合成动画层 */

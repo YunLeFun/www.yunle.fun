@@ -2,6 +2,7 @@
 const cook = { appId: 'cook', name: '云食册', href: 'https://cook.yunle.fun' }
 const play = { appId: 'play', name: '云乐坊间', href: 'https://play.yunle.fun' }
 const drive = { appId: 'drive', name: '云乐盘', href: 'https://drive.yunle.fun' }
+const browseApps = { label: '浏览应用', to: '/apps' }
 const wenta = { appId: 'wenta', name: '问 TA', href: 'https://wenta.yunle.fun' }
 
 export const homePage = {
@@ -11,7 +12,7 @@ export const homePage = {
     description: '在云乐坊发现在线工具、创作应用和小游戏。用云食册按食材查菜谱，用云待办管理跨端任务，或在云乐坊间和好友联机。无需注册即可浏览应用。',
   },
   hero: {
-    action: { label: '浏览应用', to: '/apps' },
+    action: browseApps,
     balloons: [
       play,
       wenta,
@@ -27,40 +28,28 @@ export const homePage = {
     { ...wenta, task: '和朋友聊个新话题' },
   ],
   journey: {
-    headline: '从这里开始',
-    title: '先逛应用，再决定是否创建账号',
-    description: '浏览应用不需要先注册。找到感兴趣的作品后，再根据应用提示登录或创建账号。',
+    title: '第一次来？',
     items: [
       {
-        title: '浏览当前应用',
-        description: '查看云乐坊已经公开的官方应用。',
-        icon: 'i-lucide-compass',
+        title: '挑一个应用',
+        description: '在应用广场按名称或用途搜索。',
         to: '/apps',
-        linkLabel: '浏览应用',
       },
       {
-        title: '打开并体验',
-        description: '先阅读应用介绍，再从详情页打开对应的在线体验。',
-        icon: 'i-lucide-mouse-pointer-click',
+        title: '打开试试',
+        description: '点击上方的应用卡片，在新标签页体验。',
       },
       {
-        title: '需要时创建账号',
-        description: '在需要保存状态或使用平台权益时，使用统一账号继续。',
-        icon: 'i-lucide-user-round-check',
+        title: '需要时再注册',
+        description: '一个云乐坊账号可以登录多个应用。',
         to: '/signup',
-        linkLabel: '创建账号',
       },
-    ],
+    ] as const,
   },
   cta: {
-    title: '从一朵有趣的云开始',
-    description: '先看看目前有哪些应用。需要保存跨应用身份或平台权益时，再创建账号。',
+    title: '下一站，去哪里？',
     links: [
-      {
-        label: '浏览应用',
-        to: '/apps',
-        trailingIcon: 'i-lucide-arrow-right',
-      },
+      browseApps,
       {
         label: '创建账号',
         to: '/signup',

@@ -4,7 +4,7 @@ import type { ExplorerApp, ExplorerCategoryFilter } from '~/types/app-explorer'
 import type { ExploreScope, UnifiedExploreItem } from '~/utils/app-catalog'
 import { computed, onBeforeUnmount, onMounted, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import { CURATED_PRODUCT_GROUPS } from '#shared/config/products'
-import AppCloudTrain from '~/components/apps/AppCloudTrain.vue'
+import AppCloudFlight from '~/components/apps/AppCloudFlight.vue'
 import AppDiscoveryGrid from '~/components/apps/AppDiscoveryGrid.vue'
 import AppExplorerIcon from '~/components/apps/AppExplorerIcon.vue'
 import MarketNav from '~/components/apps/MarketNav.vue'
@@ -305,6 +305,7 @@ function handleResultLaunch(item: UnifiedExploreItem) {
 }
 
 function scrollToCloudGrid() {
+  cloudSection.value?.focus({ preventScroll: true })
   cloudSection.value?.scrollIntoView({
     behavior: prefersReducedMotion.value ? 'auto' : 'smooth',
     block: 'start',
@@ -362,14 +363,19 @@ onBeforeUnmount(() => {
   <div class="apps-hub-page">
     <AppContainer class="apps-hub-page__container">
       <header class="apps-hub-page__header">
-        <div class="space-y-1.5">
+        <div class="flex items-center gap-1 sm:gap-4">
           <h1 class="ylf-display ylf-hero-shadow apps-hub-page__title">
             应用
           </h1>
-          <p class="ylf-hero-shadow text-sm text-white/85 sm:text-[0.9375rem]">
-            官方旗舰产品、开发者服务与打开即玩的云端应用。
-          </p>
+          <a v-if="!isSearching" href="#cloud-flight" class="apps-flight-link">
+            <PaperPlane class="w-8" />
+            云端直飞
+            <Icon name="i-lucide-arrow-down" aria-hidden="true" />
+          </a>
         </div>
+        <p class="ylf-hero-shadow col-span-full text-sm text-white/90 sm:text-[0.9375rem]">
+          官方旗舰产品、开发者服务与打开即玩的云端应用。
+        </p>
 
         <AppDisclosure label="应用服务" align="end" class="apps-hub-page__services">
           <template #trigger>
@@ -428,7 +434,7 @@ onBeforeUnmount(() => {
         />
       </div>
 
-      <!-- 搜索态：收起旗舰展示、列车与榜单，集中展示跨分层结果 -->
+      <!-- 搜索态：收起旗舰展示、直飞推荐与榜单，集中展示跨分层结果 -->
       <section v-if="isSearching" class="apps-results" aria-label="搜索结果" data-testid="apps-search-results">
         <div class="apps-results__tabs" role="group" aria-label="结果范围">
           <button
@@ -505,7 +511,7 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <!-- 默认态：单轨分层展示（旗舰产品 → 云海列车 → 云端轻应用广场 → 支持榜） -->
+      <!-- 默认态：单轨分层展示（旗舰产品 → 云端直飞 → 云端轻应用广场 → 支持榜） -->
       <template v-else>
         <section class="apps-flagship" aria-labelledby="apps-flagship-title" data-testid="apps-flagship-section">
           <div class="space-y-1">
@@ -617,16 +623,16 @@ onBeforeUnmount(() => {
           </div>
         </section>
 
-        <section class="apps-train-wrap" aria-label="统一账号生态">
-          <AppCloudTrain
-            :apps="ssoExplorerApps"
-            :account="accountState"
-            :reduced-motion="mounted && prefersReducedMotion"
-            @scroll-to-grid="scrollToCloudGrid"
-          />
-        </section>
+        <AppCloudFlight
+          id="cloud-flight"
+          tabindex="-1"
+          :apps="ssoExplorerApps"
+          :account="accountState"
+          :reduced-motion="mounted && prefersReducedMotion"
+          @scroll-to-grid="scrollToCloudGrid"
+        />
 
-        <section ref="cloudSection" class="apps-cloud" aria-labelledby="apps-cloud-title" data-testid="apps-cloud-section">
+        <section ref="cloudSection" tabindex="-1" class="apps-cloud" aria-labelledby="apps-cloud-title" data-testid="apps-cloud-section">
           <header class="flex flex-wrap items-end justify-between gap-3">
             <div class="space-y-1">
               <div class="flex items-baseline gap-2.5">
@@ -779,6 +785,13 @@ onBeforeUnmount(() => {
   overflow-x: clip;
 }
 
+.apps-hub-page__container,
+.apps-flagship,
+.apps-cloud,
+.apps-results {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .apps-hub-page__container {
   display: grid;
   gap: 2rem;
@@ -787,11 +800,10 @@ onBeforeUnmount(() => {
 }
 
 .apps-hub-page__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.375rem;
   color: #fff;
 }
 
@@ -801,9 +813,15 @@ onBeforeUnmount(() => {
 }
 
 .apps-hub-page__title {
+  flex-shrink: 0;
+  white-space: nowrap;
   color: #fff;
   font-size: clamp(2rem, 1.6rem + 1.6vw, 2.75rem);
   letter-spacing: 0.02em;
+}
+
+.apps-hub-page__services {
+  grid-area: 1 / 2;
 }
 
 .apps-hub-page__services :deep(.app-disclosure__trigger) {
@@ -940,15 +958,55 @@ onBeforeUnmount(() => {
   text-underline-offset: 0.2em;
 }
 
-.apps-train-wrap {
-  border-radius: var(--ylf-radius-xl);
-  overflow: hidden;
-  padding: 0.75rem;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--cloud-sky-top, #5ba4f5) 55%, var(--ui-bg)),
-    color-mix(in srgb, var(--cloud-sky-horizon, #bae0ff) 40%, var(--ui-bg))
-  );
+.apps-flight-link {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.4rem;
+  padding-inline: 0.625rem;
+  border-radius: 0.75rem;
+  color: white;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+@media (max-width: 375px) {
+  .apps-flight-link {
+    padding-inline: 0.25rem;
+    gap: 0.25rem;
+    white-space: nowrap;
+  }
+
+  .apps-flight-link > svg {
+    width: 1.5rem;
+  }
+
+  .apps-flight-link :deep(.iconify) {
+    display: none;
+  }
+
+  .apps-hub-page__services :deep(.app-disclosure__trigger) {
+    padding-inline: 0.25rem;
+    font-size: 0.8125rem;
+  }
+
+  .flagship-card {
+    padding: 1rem;
+  }
+}
+
+.apps-flight-link:is(:hover, :focus-visible) {
+  background: rgb(255 255 255 / 15%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .apps-flight-link > svg {
+    transition: transform 360ms var(--ylf-ease-spring);
+  }
+
+  .apps-flight-link:is(:hover, :focus-visible) > svg {
+    transform: translate(3px, -3px) rotate(-9deg);
+  }
 }
 
 .apps-cloud {

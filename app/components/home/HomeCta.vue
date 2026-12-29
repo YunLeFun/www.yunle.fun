@@ -21,16 +21,7 @@ const props = withDefaults(defineProps<{
   authAware: false,
 })
 
-const authReady = useState<boolean>('auth_ready', () => false)
-const user = useState<{ id?: string } | null>('auth_user', () => null)
-const clientMounted = ref(false)
-onMounted(() => {
-  clientMounted.value = true
-})
-
-const authStatus = computed<'pending' | 'authenticated' | 'guest'>(() =>
-  !clientMounted.value || !authReady.value ? 'pending' : user.value ? 'authenticated' : 'guest',
-)
+const account = useSsoAccountState('/')
 
 const profileLink: CtaLink = {
   label: '个人中心',
@@ -39,21 +30,13 @@ const profileLink: CtaLink = {
   variant: 'outline',
 }
 
-const resolvedDescription = computed(() => {
-  if (!props.authAware || authStatus.value === 'guest')
-    return props.description
-  if (authStatus.value === 'authenticated')
-    return '继续浏览应用，或进入个人中心管理你的统一账号与平台权益。'
-  return '先看看目前有哪些应用，发现实用、好玩或充满想象力的云端体验。'
-})
-
 const resolvedLinks = computed(() => {
-  if (!props.authAware || authStatus.value === 'guest')
+  if (!props.authAware || account.value.status === 'guest')
     return props.links
   const primary = props.links?.[0]
   if (!primary)
     return props.links
-  if (authStatus.value === 'authenticated')
+  if (account.value.status === 'authenticated')
     return [primary, profileLink]
   return [primary]
 })
@@ -163,9 +146,11 @@ function settle(name: string) {
 
 <template>
   <section ref="panel" v-reveal.popup class="home-cta" :class="{ 'is-paused': !isVisible }">
-    <!-- 太阳藏在右上角那朵云后面，光束从云隙里漏下来。 -->
-    <SkyScene clouds="none" sun sun-x="84%" sun-y="20%" />
-    <span class="home-cta__atmosphere" aria-hidden="true" />
+    <svg class="home-cta__flight" viewBox="0 0 400 140" fill="none" aria-hidden="true">
+      <path d="M2 134C134 117 177 43 126 40C78 37 99 151 292 64" stroke="white" stroke-width="3" stroke-linecap="round" stroke-dasharray="8 9" />
+      <PaperPlane x="249" y="3" width="148" height="110" />
+    </svg>
+    <span class="home-cta__stamp" aria-hidden="true">云乐坊</span>
     <!-- 装饰云同样是软的：只响应指针，点一下 Q 弹，不进入键盘焦点顺序。 -->
     <span
       v-for="cloud in decorClouds"
@@ -195,7 +180,7 @@ function settle(name: string) {
       <span class="home-cta__cloud-target" aria-hidden="true" />
       <YlfCloud
         :shape="cloud.shape"
-        :face="false"
+        :face="squished === cloud.name"
         class="home-cta__cloud-art"
         :class="{ 'ylf-squish': squished === cloud.name, 'is-squished': squished === cloud.name }"
         @animationend="squished = null"
@@ -225,26 +210,27 @@ function settle(name: string) {
     <span class="home-cta__stars" aria-hidden="true" />
 
     <div class="home-cta__content">
-      <h2 class="ylf-hero-shadow">
+      <h2 class="ylf-headline">
         {{ title }}
       </h2>
-      <p v-if="resolvedDescription" class="ylf-hero-shadow">
-        {{ resolvedDescription }}
+      <p v-if="description">
+        {{ description }}
       </p>
       <div v-if="resolvedLinks?.length" class="home-cta__actions">
-        <AppButton
-          v-for="(link, index) in resolvedLinks"
-          :key="String(link.to)"
-          :to="link.to"
-          :data-cloud-link="link.to === '/apps' ? '' : undefined"
-          :label="link.label"
-          :icon="link.icon"
-          :trailing-icon="link.trailingIcon"
-          size="lg"
-          :variant="index === 0 ? 'solid' : 'outline'"
-          :color="index === 0 ? 'primary' : 'neutral'"
-          :class="{ 'ylf-glass-btn': index > 0 }"
-        />
+        <template v-for="(link, index) in resolvedLinks" :key="String(link.to)">
+          <HomeBoardingPass v-if="link.to === '/apps'" :to="link.to" :label="link.label" compact />
+          <AppButton
+            v-else
+            :to="link.to"
+            :label="link.label"
+            :icon="link.icon"
+            :trailing-icon="link.trailingIcon"
+            size="lg"
+            :variant="index === 0 ? 'solid' : 'outline'"
+            :color="index === 0 ? 'primary' : 'neutral'"
+            class="home-cta__link"
+          />
+        </template>
       </div>
     </div>
   </section>
@@ -255,13 +241,21 @@ function settle(name: string) {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  margin-top: 1rem;
+  --paper: color-mix(in srgb, var(--cloud-sky-horizon) 56%, var(--ui-bg));
+  --stripe: color-mix(in srgb, var(--cloud-sky-top) 52%, var(--ui-bg));
+  --ylf-cloud-face-opacity: 0.95;
+  --ylf-cloud-face: #365b81;
+  border: 0.75rem solid transparent;
   border-radius: var(--ylf-radius-stage);
-  padding: clamp(3.5rem, 8vw, 5.5rem) clamp(1.25rem, 5vw, 3rem);
-  text-align: center;
-  box-shadow: inset -1px 1px 0 color-mix(in srgb, var(--ylf-paper-rim) 45%, transparent);
-  content-visibility: auto;
-  contain-intrinsic-block-size: auto 24rem;
+  padding: clamp(1.75rem, 3vw, 2.5rem) clamp(1rem, 4.5vw, 3.5rem);
+  background:
+    var(--ylf-paper-grain) 0 0 / 64px 64px padding-box,
+    linear-gradient(125deg, var(--paper), color-mix(in srgb, var(--cloud-sky-top) 22%, var(--paper))) padding-box,
+    repeating-linear-gradient(-45deg, var(--stripe) 0 1.25rem, var(--ui-bg) 1.25rem 2.5rem) border-box;
+}
+
+.dark .home-cta {
+  --paper: color-mix(in srgb, var(--cloud-sky-top) 45%, var(--ui-bg));
 }
 
 .home-cta.is-paused .home-cta__cloud,
@@ -269,22 +263,42 @@ function settle(name: string) {
   animation-play-state: paused;
 }
 
-/* 云隙里漏下的光只做氛围，压低亮度，不抢文字。 */
-.home-cta :deep(.ylf-ray) {
-  opacity: 0.3;
-  animation: none;
-}
-
-/* 文字背后压一层柔和的深蓝，保证白字在明亮天空上可读。 */
-.home-cta__atmosphere {
+.home-cta__flight {
   position: absolute;
-  z-index: 1;
-  inset: 0;
-  background: radial-gradient(ellipse 60% 55% at 50% 48%, var(--ylf-atmo-scrim), transparent 75%);
+  z-index: 2;
+  width: 35%;
+  right: 22%;
+  top: 9%;
+  rotate: -5deg;
+  filter: drop-shadow(-4px 8px 5px rgb(25 72 128 / 20%));
 }
 
-.dark .home-cta__atmosphere {
-  background: radial-gradient(ellipse 60% 55% at 50% 48%, rgb(10 10 12 / 52%), transparent 75%);
+.home-cta__stamp {
+  position: absolute;
+  right: 5%;
+  top: 5%;
+  display: grid;
+  width: 4.5rem;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 5px double;
+  border-radius: 50%;
+  rotate: -15deg;
+  color: var(--home-ink);
+  opacity: 0.58;
+  font-weight: 700;
+}
+
+.home-cta__stamp::after {
+  position: absolute;
+  left: 106%;
+  width: 100%;
+  height: 20%;
+  content: '';
+  border-block: 2px solid;
+  box-shadow:
+    0 6px 0 -2px var(--paper),
+    0 9px 0 -3px;
 }
 
 .home-cta__stars {
@@ -325,18 +339,16 @@ function settle(name: string) {
 }
 
 .home-cta__decor--far {
-  top: 15%;
-  left: 5%;
-  width: clamp(140px, 16vw, 230px);
-  filter: blur(1.2px);
-  opacity: 0.75;
+  top: 12%;
+  left: 45%;
+  width: 15%;
+  opacity: 0.62;
 }
 
 .home-cta__decor--base {
-  bottom: -18%;
-  left: -4%;
-  width: clamp(260px, 32vw, 420px);
-  opacity: 0.92;
+  bottom: -40%;
+  right: -1%;
+  width: 55%;
 }
 
 .home-cta__cloud {
@@ -350,15 +362,15 @@ function settle(name: string) {
 }
 
 .home-cta__cloud--puff {
-  top: 8%;
-  right: 3%;
-  width: clamp(160px, 18vw, 240px);
+  top: 27%;
+  right: 7%;
+  width: clamp(125px, 15vw, 190px);
 }
 
 .home-cta__cloud--drifter {
-  top: 46%;
-  left: 2%;
-  width: clamp(130px, 14vw, 190px);
+  top: 51%;
+  left: 38%;
+  width: clamp(130px, 15vw, 180px);
   animation-delay: -4s;
   animation-duration: 11s;
 }
@@ -444,37 +456,35 @@ function settle(name: string) {
 .home-cta__content {
   position: relative;
   z-index: 3;
-  display: flex;
-  max-width: 40rem;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-  margin-inline: auto;
+  width: fit-content;
+  color: var(--home-ink);
 }
 
 .home-cta__content h2 {
-  color: #fff;
-  font-family: var(--ylf-font-heading);
-  font-size: var(--ylf-type-headline);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
-  text-wrap: balance;
-}
-
-.home-cta__content p {
-  max-width: 32rem;
-  color: rgb(255 255 255 / 92%);
-  font-size: 0.95rem;
-  line-height: 1.8;
+  font-size: var(--home-heading);
 }
 
 .home-cta__actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem;
-  margin-top: 0.75rem;
+  gap: 0.875rem;
+  margin-top: 1.375rem;
+}
+
+.home-cta__actions .home-cta__link {
+  min-height: 2.75rem;
+  padding-inline: 1.375rem;
+  border-radius: 99rem;
+  color: #153453;
+  background: #fff;
+}
+
+.home-cta__actions .home-cta__link:first-child {
+  background: #ffde75;
+}
+
+.home-cta__actions .home-cta__link:hover {
+  box-shadow: inset 0 0 0 1px;
 }
 
 @keyframes home-cta-drift {
@@ -517,30 +527,64 @@ function settle(name: string) {
   }
 }
 
-/* 窄屏标题占满整行，小形状退到上下边缘，不压住文字。 */
-@media (max-width: 639px) {
-  .home-cta {
-    padding: 2.75rem 1.25rem;
-  }
-
-  .home-cta__actions {
-    width: 100%;
-  }
-
-  .home-cta__cloud--puff {
-    top: 1%;
-    right: -6%;
-    width: 120px;
-  }
-
+@media (max-width: 1023px) {
   .home-cta__cloud--drifter,
   .home-cta__decor--far {
     display: none;
   }
 
+  .home-cta__flight {
+    width: 30%;
+    top: 18%;
+  }
+}
+
+@media (max-width: 767px) {
+  .home-cta {
+    padding: 1.5rem 0.75rem 8.75rem;
+    border-width: 0.5rem;
+    text-align: center;
+  }
+
+  .home-cta__content {
+    margin-inline: auto;
+  }
+
+  .home-cta__actions {
+    gap: 0.5rem;
+    margin-top: 1rem;
+    justify-content: center;
+  }
+
+  .home-cta__actions .home-cta__link {
+    padding-inline: 0.875rem;
+  }
+
+  .home-cta__flight {
+    width: min(58%, 15rem);
+    right: 39%;
+    top: auto;
+    bottom: 10%;
+  }
+
+  .home-cta__stamp {
+    top: auto;
+    bottom: 20%;
+    font-size: 0.75rem;
+    width: 3.5rem;
+  }
+
+  .home-cta__cloud--puff {
+    top: auto;
+    right: 1%;
+    bottom: 6%;
+    width: 38%;
+    max-width: 10rem;
+  }
+
   .home-cta__decor--base {
-    bottom: -10%;
-    width: 240px;
+    bottom: -19%;
+    width: 83%;
   }
 }
 

@@ -2,7 +2,7 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, shallowRef } from 'vue'
-import AppCloudTrain from '../../app/components/apps/AppCloudTrain.vue'
+import AppCloudFlight from '../../app/components/apps/AppCloudFlight.vue'
 import { ssoExplorerApps } from '../../app/config/sso-explorer'
 
 const h = vi.hoisted(() => ({
@@ -13,11 +13,12 @@ mockNuxtImport('useIntersectionObserver', () => (_target, callback) => {
   return { stop: vi.fn() }
 })
 mockNuxtImport('useDocumentVisibility', () => () => shallowRef('visible'))
-mockNuxtImport('useMediaQuery', () => () => shallowRef(false))
+const wide = shallowRef(false)
+mockNuxtImport('useMediaQuery', () => () => wide)
 
 const wrappers: Awaited<ReturnType<typeof mountSuspended>>[] = []
 async function setup(reducedMotion = false) {
-  const wrapper = await mountSuspended(AppCloudTrain, {
+  const wrapper = await mountSuspended(AppCloudFlight, {
     props: {
       apps: ssoExplorerApps,
       account: { status: 'guest', displayName: '云乐坊账号', to: '/login?redirect=%2Fexplore' },
@@ -29,24 +30,31 @@ async function setup(reducedMotion = false) {
 }
 afterEach(() => {
   wrappers.splice(0).forEach(wrapper => wrapper.unmount())
+  wide.value = false
   vi.useRealTimers()
 })
 
-describe('cloud train', () => {
-  it('renders pure CSS/SVG viaduct, steam, rail fog and foreground clouds without canvas', async () => {
-    const wrapper = await setup(false)
-    expect(wrapper.find('canvas').exists()).toBe(false)
-    expect(wrapper.get('.cloud-train__viaduct').attributes('aria-hidden')).toBe('true')
-    expect(wrapper.get('.cloud-train__engine').attributes('aria-hidden')).toBe('true')
-    expect(wrapper.findAll('.cloud-train__puff')).toHaveLength(5)
-    expect(wrapper.get('.cloud-train__fog').attributes('aria-hidden')).toBe('true')
-    expect(wrapper.get('.cloud-train__fg-wrap').attributes('aria-hidden')).toBe('true')
+describe('cloud flight', () => {
+  it('keeps the selected destination reachable when resizing and on a short final page', async () => {
+    const wrapper = await setup(true)
+    expect(wrapper.get('.cloud-flight__trail').attributes('aria-hidden')).toBe('true')
+    await wrapper.get('[aria-label="上一班应用"]').trigger('click')
+    wide.value = true
+    await nextTick()
+    expect(wrapper.get('.cloud-flight__destination').attributes('data-app-id')).toBe(ssoExplorerApps.at(-1)!.appId)
+    await wrapper.get('[aria-label="下一班应用"]').trigger('click')
+    const links = wrapper.findAll('.cloud-flight__destination')
+    expect(links).toHaveLength(3)
+    await links[2]!.trigger('focus')
+    wide.value = false
+    await nextTick()
+    expect(wrapper.get('.cloud-flight__destination').attributes('data-app-id')).toBe(ssoExplorerApps[2]!.appId)
   })
 
   it('makes every registered app reachable, wraps both ways and keeps ordinary external links', async () => {
     const wrapper = await setup(true)
     for (const app of ssoExplorerApps) {
-      const link = wrapper.get('.cloud-train__carriage')
+      const link = wrapper.get('.cloud-flight__destination')
       expect(link.attributes('data-app-id')).toBe(app.appId)
       expect(link.attributes('href')).toBe(app.origin)
       expect(link.attributes('target')).toBe('_blank')
@@ -54,18 +62,18 @@ describe('cloud train', () => {
       expect(link.text()).toContain(app.name)
       await wrapper.get('[aria-label="下一班应用"]').trigger('click')
     }
-    expect(wrapper.get('.cloud-train__carriage').attributes('data-app-id')).toBe(ssoExplorerApps[0]!.appId)
+    expect(wrapper.get('.cloud-flight__destination').attributes('data-app-id')).toBe(ssoExplorerApps[0]!.appId)
     await wrapper.get('[aria-label="上一班应用"]').trigger('click')
-    expect(wrapper.get('.cloud-train__carriage').attributes('data-app-id')).toBe(ssoExplorerApps.at(-1)!.appId)
-    expect(wrapper.get('.cloud-train__ticket').attributes('href')).toContain('/login?redirect=%2Fexplore')
-    await wrapper.get('.cloud-train__all').trigger('click')
+    expect(wrapper.get('.cloud-flight__destination').attributes('data-app-id')).toBe(ssoExplorerApps.at(-1)!.appId)
+    expect(wrapper.get('.cloud-flight__account').attributes('href')).toContain('/login?redirect=%2Fexplore')
+    await wrapper.get('.cloud-flight__all').trigger('click')
     expect(wrapper.emitted('scrollToGrid')).toHaveLength(1)
   })
 
   it('only advances in view and pauses for hover, focus and explicit pause', async () => {
     const wrapper = await setup()
     vi.useFakeTimers()
-    const current = () => wrapper.get('.cloud-train__carriage').attributes('data-app-id')
+    const current = () => wrapper.get('.cloud-flight__destination').attributes('data-app-id')
     await vi.advanceTimersByTimeAsync(7000)
     expect(current()).toBe(ssoExplorerApps[0]!.appId)
     h.intersection?.([{ isIntersecting: true }])
@@ -78,12 +86,19 @@ describe('cloud train', () => {
       expect(current()).toBe(ssoExplorerApps[1]!.appId)
       await wrapper.trigger(event === 'mouseenter' ? 'mouseleave' : 'focusout')
     }
-    await wrapper.get('[aria-label="暂停列车轮播"]').trigger('click')
+    const control = wrapper.get('[aria-label="暂停应用轮播"]')
+    await wrapper.trigger('mouseenter')
+    await control.trigger('focusin')
+    await control.trigger('click')
     await vi.advanceTimersByTimeAsync(7000)
     expect(current()).toBe(ssoExplorerApps[1]!.appId)
-    await wrapper.get('[aria-label="播放列车轮播"]').trigger('click')
+    await wrapper.get('[aria-label="播放应用轮播"]').trigger('click')
     await vi.advanceTimersByTimeAsync(6500)
     expect(current()).toBe(ssoExplorerApps[2]!.appId)
+    await wrapper.get('.cloud-flight__destination').trigger('mouseenter')
+    await vi.advanceTimersByTimeAsync(7000)
+    expect(current()).toBe(ssoExplorerApps[2]!.appId)
+    await wrapper.trigger('mouseleave')
     h.intersection?.([{ isIntersecting: false }])
     await nextTick()
     await vi.advanceTimersByTimeAsync(7000)
@@ -96,9 +111,9 @@ describe('cloud train', () => {
     h.intersection?.([{ isIntersecting: true }])
     await nextTick()
     await vi.advanceTimersByTimeAsync(20_000)
-    expect(wrapper.get('.cloud-train__carriage').attributes('data-app-id')).toBe(ssoExplorerApps[0]!.appId)
-    expect(wrapper.find('[aria-label="暂停列车轮播"]').exists()).toBe(false)
+    expect(wrapper.get('.cloud-flight__destination').attributes('data-app-id')).toBe(ssoExplorerApps[0]!.appId)
+    expect(wrapper.find('[aria-label="暂停应用轮播"]').exists()).toBe(false)
     await wrapper.get('[aria-label="下一班应用"]').trigger('click')
-    expect(wrapper.get('.cloud-train__carriage').attributes('data-app-id')).toBe(ssoExplorerApps[1]!.appId)
+    expect(wrapper.get('.cloud-flight__destination').attributes('data-app-id')).toBe(ssoExplorerApps[1]!.appId)
   })
 })

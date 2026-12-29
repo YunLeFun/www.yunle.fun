@@ -14,7 +14,7 @@ watch(hasSky, (visible) => {
 </script>
 
 <template>
-  <div>
+  <div class="bg-background">
     <a
       href="#main-content"
       class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-foreground focus:ring-2 focus:ring-ring"
@@ -22,6 +22,7 @@ watch(hasSky, (visible) => {
       跳至主要内容
     </a>
 
+    <!-- 导航和正文共用外层底色，避免移动端合成玻璃时透出未模糊的文字。 -->
     <AppHeader :transparent-top="isHome" />
     <LazySiteAnnouncement :hydrate-after="5000" />
 

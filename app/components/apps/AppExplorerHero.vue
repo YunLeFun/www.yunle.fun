@@ -3,7 +3,7 @@ import type { ExplorerApp } from '~/types/app-explorer'
 import { computed } from 'vue'
 import { useSsoAccountState } from '~/composables/useSsoAccountState'
 import { ssoExplorerApps } from '~/config/sso-explorer'
-import AppCloudTrain from './AppCloudTrain.vue'
+import AppCloudFlight from './AppCloudFlight.vue'
 
 const props = defineProps<{
   apps: ExplorerApp[]
@@ -28,7 +28,7 @@ const accountState = useSsoAccountState('/explore')
           浏览应用
         </h1>
         <p class="app-explorer-hero__lead">
-          点一节车厢，直接打开应用。
+          点一架纸飞机，直接打开应用。
         </p>
       </div>
       <dl class="app-explorer-hero__stats" aria-label="应用统计" aria-live="polite" :aria-busy="loading">
@@ -46,7 +46,7 @@ const accountState = useSsoAccountState('/explore')
         </div>
       </dl>
     </div>
-    <AppCloudTrain
+    <AppCloudFlight
       :apps="ssoExplorerApps"
       :account="accountState"
       :reduced-motion="mounted && prefersReducedMotion"

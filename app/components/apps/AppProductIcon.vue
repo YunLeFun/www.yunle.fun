@@ -14,10 +14,18 @@ const usesFallback = shallowRef(false)
 const iconSrc = computed(() => usesFallback.value ? appIcon.value : primaryIconSrc.value)
 const isMark = computed(() => !appIcon.value)
 const logoFailed = shallowRef(false)
+const logo = useTemplateRef('logo')
+const loaded = shallowRef(false)
+
+// SSR 输出的图标可能在接管前已经加载完成。
+onMounted(() => {
+  loaded.value = Boolean(logo.value?.complete && logo.value.naturalWidth)
+})
 
 watch([primaryIconSrc, appIcon], () => {
   usesFallback.value = false
   logoFailed.value = false
+  loaded.value = false
 })
 
 function handleLogoError() {
@@ -30,8 +38,8 @@ function handleLogoError() {
 
 <template>
   <span class="app-product-icon" :class="{ 'app-product-icon--mark': isMark }" aria-hidden="true">
-    <img v-if="!logoFailed" :src="iconSrc" alt="" loading="lazy" decoding="async" width="64" height="64" @error="handleLogoError">
-    <span v-else>{{ app.fallbackMark }}</span>
+    <span v-if="!loaded">{{ app.fallbackMark }}</span>
+    <img v-if="!logoFailed" ref="logo" :src="iconSrc" alt="" loading="lazy" decoding="async" width="64" height="64" @load="loaded = true" @error="handleLogoError">
   </span>
 </template>
 
@@ -59,6 +67,10 @@ function handleLogoError() {
   border-radius: inherit;
   pointer-events: none;
   content: '';
+}
+
+.app-product-icon > * {
+  grid-area: 1 / 1;
 }
 
 .app-product-icon img {

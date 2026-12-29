@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SsoAccountState, SsoExplorerApp } from '~/types/app-explorer'
-import { ArrowLeftRightIcon } from '@lucide/vue'
+import YlfCloud from '@yunlefun/vue/components/YlfCloud.vue'
 import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import HomeAppCard from './HomeAppCard.vue'
 
@@ -96,38 +96,24 @@ function pickRandomApp() {
 
 <template>
   <div class="home-app-gallery">
-    <header class="home-app-gallery__header">
-      <div class="home-app-gallery__intro">
-        <span class="home-app-gallery__mark" aria-hidden="true">
-          <Icon name="i-lucide-cloud" />
-        </span>
-        <div>
-          <h3>每一朵云，都有新发现</h3>
-          <p>{{ apps.length }} 个应用，使用同一个云乐坊账号</p>
-        </div>
-      </div>
-
-      <NuxtLink :to="account.to" class="home-app-gallery__account" data-testid="sso-account-cloud">
-        <MemberAvatar
-          v-if="account.status === 'authenticated'"
-          :src="account.avatar || '/app-icons/home-brand-mark.svg'"
-          :alt="account.displayName"
-          size="sm"
-        />
-        <img v-else src="/app-icons/home-brand-mark.svg" alt="" width="36" height="36">
-        <span>
-          <strong>{{ account.status === 'authenticated' ? account.displayName : '云乐坊账号' }}</strong>
-          <span>{{ accountLabel }}</span>
-        </span>
-        <Icon name="i-lucide-arrow-up-right" aria-hidden="true" />
-      </NuxtLink>
-    </header>
+    <NuxtLink :to="account.to" class="home-app-gallery__account" data-testid="sso-account-cloud">
+      <MemberAvatar
+        v-if="account.status === 'authenticated'"
+        :src="account.avatar || '/app-icons/home-brand-mark.svg'"
+        :alt="account.displayName"
+        size="sm"
+      />
+      <YlfCloud v-else face shape="billow" class="home-app-gallery__cloud" />
+      <span>
+        <strong>{{ account.status === 'authenticated' ? account.displayName : '云乐坊账号' }}</strong>
+        <span>{{ accountLabel }}</span>
+      </span>
+      <Icon name="i-lucide-arrow-up-right" aria-hidden="true" />
+    </NuxtLink>
 
     <div
       ref="appRail"
       class="home-app-gallery__apps"
-      :data-fade-left="!arrivedLeft ? '' : undefined"
-      :data-fade-right="!arrivedRight ? '' : undefined"
       role="region"
       aria-label="支持统一账号的应用，可左右滚动浏览"
       tabindex="0"
@@ -137,34 +123,30 @@ function pickRandomApp() {
         :key="app.appId"
         :app="app"
         :highlighted="highlightedAppId === app.appId"
-        :style="{ '--i': index }"
+        :index="index"
       />
     </div>
 
     <footer class="home-app-gallery__footer">
-      <p>
-        <ArrowLeftRightIcon aria-hidden="true" />
-        左右浏览，找到你的下一朵云
-      </p>
-
-      <div class="home-app-gallery__progress" role="presentation">
-        <span :style="{ transform: `scaleX(${Math.max(0.12, scrollProgress)})` }" />
+      <div class="home-app-gallery__progress" aria-hidden="true">
+        <span :style="{ width: `${scrollProgress * 100}%` }" />
+        <PaperPlane :style="{ left: `${scrollProgress * 100}%` }" />
       </div>
 
-      <div class="home-app-gallery__controls" aria-label="应用浏览控制">
+      <div class="home-app-gallery__controls" role="group" aria-label="应用浏览控制">
         <span class="sr-only" aria-live="polite" data-testid="gallery-random-announcement">{{ randomAnnouncement }}</span>
         <AppButton
           data-testid="gallery-random-app"
           aria-label="手气不错，随机逛一朵云"
           title="手气不错，随机逛一朵云"
           icon="i-lucide-shuffle"
-          class="max-md:size-11 max-md:px-0"
+          class="home-app-gallery__random"
           size="lg"
           color="neutral"
           variant="outline"
           @click="pickRandomApp"
         >
-          <span class="hidden md:inline">手气不错</span>
+          <span>手气不错</span>
         </AppButton>
         <AppButton
           aria-label="浏览前面的应用"
@@ -190,257 +172,178 @@ function pickRandomApp() {
 </template>
 
 <style scoped>
+/* 账号入口与标题同排，滚动区域与操作栏各自占满下一行。 */
 .home-app-gallery {
-  --gallery-inset: var(--ylf-stage-inset);
-  overflow: hidden;
-  border: 1px solid var(--ylf-mat-stage-border);
-  border-radius: var(--ylf-radius-stage);
-  background: var(--ylf-mat-stage-bg);
-  box-shadow: var(--ylf-paper-card-shadow);
-}
-
-.home-app-gallery__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-  padding: 1.5rem var(--gallery-inset);
-}
-
-.home-app-gallery__intro {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-}
-
-.home-app-gallery__mark {
-  display: grid;
-  width: 2.75rem;
-  height: 2.75rem;
-  flex: none;
-  place-items: center;
-  border: 1px solid color-mix(in srgb, var(--ui-primary) 14%, var(--ui-border-muted));
-  border-radius: 0.9rem;
-  background: var(--ui-bg-elevated);
-  color: var(--ui-primary);
-}
-
-.home-app-gallery__mark :deep(svg) {
-  width: 1.4rem;
-  height: 1.4rem;
-}
-
-.home-app-gallery__intro h3 {
-  color: var(--ui-text-highlighted);
-  font-size: 1rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-
-.home-app-gallery__intro p {
-  margin-top: 0.3rem;
-  color: var(--ui-text-muted);
-  font-size: 0.75rem;
+  display: contents;
 }
 
 .home-app-gallery__account {
-  display: flex;
-  min-width: 0;
+  display: inline-flex;
   align-items: center;
-  gap: 0.65rem;
-  border: 1px solid var(--ui-border-muted);
+  justify-self: end;
+  gap: 0.75rem;
+  max-width: 16rem;
+  min-height: 2.75rem;
   border-radius: 0.75rem;
-  padding: 0.6rem 0.85rem;
-  background: var(--ui-bg-elevated);
-  transition: border-color var(--ylf-duration-fast) var(--ylf-ease-standard);
+  color: var(--home-ink);
+  outline-offset: 4px;
 }
 
-.home-app-gallery__account > img {
-  width: 2.25rem;
-  height: 2.25rem;
-  border: 1px solid var(--ui-border-muted);
-  border-radius: 0.75rem;
+.home-app-gallery__cloud {
+  width: 5rem;
+  --ylf-cloud-face-opacity: 1;
+  --ylf-cloud-face: #375983;
+  filter: drop-shadow(0 4px 4px rgb(25 87 148 / 22%));
 }
 
 .home-app-gallery__account > span {
-  display: grid;
   min-width: 0;
-  gap: 0.15rem;
+  font-size: 0.875rem;
+  color: var(--ui-text-muted);
 }
 
 .home-app-gallery__account strong {
+  display: block;
+  color: var(--home-ink);
+  font-size: 1.125rem;
+  font-weight: 700;
   overflow: hidden;
-  color: var(--ui-text-highlighted);
-  font-size: 0.8rem;
-  font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.home-app-gallery__account > span > span {
-  color: var(--ui-primary);
-  font-size: 0.65rem;
-}
-
-.home-app-gallery__account > :deep(svg) {
-  width: 1rem;
-  height: 1rem;
-  flex: none;
-  margin-left: 0.5rem;
-  color: var(--ui-text-muted);
-}
-
-.home-app-gallery__account:hover {
-  border-color: var(--ylf-ring);
+.home-app-gallery__account:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .home-app-gallery__apps {
+  --gap: clamp(1rem, 1.4vw, 1.375rem);
   position: relative;
+  grid-column: 1 / -1;
   display: grid;
-  grid-auto-columns: calc((100% - 2 * var(--gallery-inset) - 3 * 0.85rem) / 4);
   grid-auto-flow: column;
-  grid-template-rows: repeat(2, minmax(14rem, auto));
-  gap: 0.85rem;
+  grid-auto-columns: calc((100% - 3 * var(--gap)) / 4);
+  gap: var(--gap);
+  padding: 0.875rem 0 1.25rem;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
-  padding: 0.25rem var(--gallery-inset) 0.65rem;
-  scroll-padding-inline: var(--gallery-inset);
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
-}
-
-.home-app-gallery__apps[data-fade-left] {
-  mask-image: linear-gradient(90deg, transparent, #000 2rem);
-}
-
-.home-app-gallery__apps[data-fade-right] {
-  mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent);
-}
-
-.home-app-gallery__apps[data-fade-left][data-fade-right] {
-  mask-image: linear-gradient(90deg, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
+  outline-offset: 3px;
 }
 
 .home-app-gallery__apps::-webkit-scrollbar {
   display: none;
 }
 
-.home-app-gallery__apps > * {
-  scroll-snap-align: start;
-}
-
-.home-app-gallery__apps:focus-visible {
-  outline: 2px solid var(--ylf-ring);
-  outline-offset: -2px;
-}
-
 .home-app-gallery__footer {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0.5rem var(--gallery-inset) 1.1rem;
-}
-
-.home-app-gallery__footer p {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  color: var(--ui-text-muted);
-  font-size: 0.75rem;
-}
-
-.home-app-gallery__footer p :deep(svg) {
-  width: 1rem;
-  height: 1rem;
+  gap: 0.875rem;
 }
 
 .home-app-gallery__progress {
   position: relative;
-  display: none;
-  width: 6rem;
-  height: 0.25rem;
-  overflow: hidden;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ui-primary) 14%, transparent);
+  flex: 1;
+  margin-inline: 1.625rem;
+  height: 3px;
+  background: repeating-linear-gradient(
+    to right,
+    color-mix(in srgb, var(--ylf-c-brand) 28%, transparent) 0 8px,
+    transparent 8px 14px
+  );
 }
 
 .home-app-gallery__progress span {
   display: block;
-  width: 100%;
   height: 100%;
-  border-radius: inherit;
-  background: var(--ui-primary);
-  transform-origin: 0 50%;
-  transition: transform var(--ylf-duration-fast) var(--ylf-ease-standard);
+  background: var(--ylf-c-brand);
+}
+
+.home-app-gallery__progress svg {
+  --plane-fold: #ffc950;
+  --plane-shadow: #e9a431;
+  --plane-wing: #fff5d6;
+  position: absolute;
+  top: 50%;
+  width: 3.25rem;
+  translate: -50% -50%;
+  rotate: 7deg;
+  filter: drop-shadow(-1px 2px 3px rgb(32 78 135 / 25%));
 }
 
 .home-app-gallery__controls {
   display: flex;
+  gap: 0.625rem;
   align-items: center;
-  gap: 0.5rem;
 }
 
-@media (min-width: 768px) {
-  .home-app-gallery__progress {
-    display: block;
-  }
+.home-app-gallery__controls :deep(button) {
+  border: none;
+  border-radius: 999px;
+  color: var(--home-ink);
+  background: color-mix(in srgb, var(--ylf-dopa-blue) 14%, var(--ui-bg));
+}
+
+.home-app-gallery__controls .home-app-gallery__random {
+  padding-inline: 1.25rem;
+  color: #153453;
+  background: #ffe69b;
+}
+
+.home-app-gallery__controls :deep(button:enabled:hover) {
+  box-shadow: inset 0 0 0 1.5px currentColor;
 }
 
 @media (max-width: 1023px) {
   .home-app-gallery__apps {
-    grid-auto-columns: calc((100% - 2 * var(--gallery-inset) - 2 * 0.85rem) / 3);
+    grid-auto-columns: calc((100% - 2 * var(--gap)) / 3);
   }
 }
 
 @media (max-width: 767px) {
-  .home-app-gallery {
-    border-radius: var(--ylf-radius-tile);
-  }
-
-  .home-app-gallery__header {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 1.15rem;
-    padding-block: 1.25rem;
-  }
-
-  .home-app-gallery__intro h3 {
-    font-size: 0.95rem;
-  }
-
-  .home-app-gallery__account > span {
-    flex: 1;
-  }
-
   .home-app-gallery__apps {
-    grid-auto-columns: min(76vw, 17rem);
-    grid-template-rows: minmax(14rem, auto);
+    grid-auto-columns: calc((100% - var(--gap)) / 2);
   }
 
-  .home-app-gallery__footer {
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    padding-top: 0.65rem;
+  .home-app-gallery__cloud {
+    width: 3.75rem;
+  }
+
+  .home-app-gallery__account {
+    justify-self: start;
+    max-width: 12rem;
+    gap: 0.5rem;
+  }
+
+  .home-app-gallery__account strong {
+    font-size: 1rem;
   }
 
   .home-app-gallery__progress {
-    order: -1;
-    display: block;
-    width: 100%;
-    height: 0.2rem;
+    margin-inline: 1rem;
+    height: 2px;
   }
 
-  .home-app-gallery__footer p {
-    max-width: 11.5rem;
-    font-size: 0.75rem;
+  .home-app-gallery__progress svg {
+    width: 2rem;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .home-app-gallery__account,
-  .home-app-gallery__progress span {
-    transition: none;
+@media (max-width: 565px) {
+  .home-app-gallery__apps {
+    grid-auto-columns: min(83%, 19rem);
+  }
+
+  .home-app-gallery__controls {
+    gap: 0.375rem;
+  }
+
+  .home-app-gallery__controls .home-app-gallery__random {
+    padding-inline: 0.875rem;
   }
 }
 </style>

@@ -140,7 +140,7 @@ const items = computed(() => [
 
 <template>
   <header
-    class="ylf-header sticky top-0 z-40 border-b border-border/80 bg-[var(--ylf-glass-bg)]"
+    class="ylf-header sticky top-0 z-40 border-b"
     :data-ready="ready ? '' : undefined"
     :data-surface="isSkySurface ? 'sky' : undefined"
   >
@@ -213,14 +213,43 @@ const items = computed(() => [
 
 <style scoped>
 .ylf-header:not([data-surface='sky']) {
-  backdrop-filter: var(--ylf-liquid-blur);
-  -webkit-backdrop-filter: var(--ylf-liquid-blur);
+  background-color: var(--ylf-c-bg);
+  border-color: var(--ylf-liquid-border);
   box-shadow: var(--ylf-header-rim);
 }
 
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+@supports (mask-image: linear-gradient(black, transparent)) and
+  ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ylf-header:not([data-surface='sky']) {
+    background-color: transparent;
+  }
+
+  /* 多取样一段下方内容，再裁回导航栏，避免高分屏上文字在模糊边缘重现。 */
+  .ylf-header:not([data-surface='sky'])::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 -100%;
+    pointer-events: none;
+    mask-image: linear-gradient(black 50%, transparent 50%);
+    background-color: var(--ylf-glass-bg);
+    background:
+      linear-gradient(115deg, color-mix(in srgb, var(--ylf-c-brand) 4%, transparent), transparent 50%),
+      color-mix(in srgb, var(--ylf-glass-bg) 85%, transparent);
+    /* 标准属性需写在前缀之后，避免压缩时只剩 WebKit 声明。 */
+    -webkit-backdrop-filter: var(--ylf-liquid-blur);
+    backdrop-filter: var(--ylf-liquid-blur);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   .ylf-header:not([data-surface='sky']) {
     background-color: var(--ylf-c-bg);
+    box-shadow: none;
+  }
+
+  .ylf-header:not([data-surface='sky'])::before {
+    content: none;
   }
 }
 
@@ -260,7 +289,7 @@ const items = computed(() => [
 }
 
 .ylf-header__link[data-active] {
-  color: var(--ylf-c-brand);
+  color: var(--ylf-c-brand-hover);
 }
 
 .ylf-header__link--desktop[data-active]::after {

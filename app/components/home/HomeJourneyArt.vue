@@ -8,8 +8,6 @@ defineProps<{
 
 <template>
   <div class="journey-art" :class="`journey-art--${kind}`" aria-hidden="true">
-    <span class="journey-art__orbit" />
-
     <template v-if="kind === 'browse'">
       <span class="journey-art__sheet journey-art__sheet--catalog" />
       <div class="journey-art__window journey-art__catalog">
@@ -65,23 +63,6 @@ defineProps<{
   height: 9rem;
   flex: none;
   transform: scale(var(--journey-art-scale, 1));
-}
-
-.journey-art__orbit {
-  position: absolute;
-  width: 11.5rem;
-  height: 11.5rem;
-  border: 1px solid color-mix(in srgb, var(--step-accent) 12%, transparent);
-  border-radius: 50%;
-  inset: -1.25rem auto auto 1rem;
-}
-
-.journey-art__orbit::after {
-  position: absolute;
-  border: 1px solid color-mix(in srgb, var(--step-accent) 8%, transparent);
-  border-radius: inherit;
-  content: '';
-  inset: -1.1rem;
 }
 
 .journey-art__sheet {

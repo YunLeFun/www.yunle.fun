@@ -38,6 +38,15 @@ describe('application product icon', () => {
     expect(wrapper.classes()).not.toContain('app-product-icon--mark')
   })
 
+  it('shows the mark while a remote icon is pending and removes it when ready', async () => {
+    const wrapper = await mountSuspended(AppProductIcon, { props: { app: driveApp } })
+    expect(wrapper.text()).toBe(driveApp.fallbackMark)
+    await wrapper.get('img').trigger('load')
+    expect(wrapper.text()).toBe('')
+    await wrapper.setProps({ app: { ...driveApp, logoUrl: `${driveApp.logoUrl}?v=next` } })
+    expect(wrapper.text()).toBe(driveApp.fallbackMark)
+  })
+
   it('retains the canonical full app icon for other applications', async () => {
     const wrapper = await mountSuspended(AppProductIcon, {
       props: { app: { appId: 'cms', logoUrl: 'https://cms.yunle.fun/logo.svg', fallbackMark: 'CMS' } },

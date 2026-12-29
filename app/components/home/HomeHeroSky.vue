@@ -17,6 +17,8 @@ const clouds = [
   { name: 'low', shape: 'bank', duration: '62s', delay: '-30s', depth: 0.85, haze: 0.14, enter: 60 },
 ] as const
 
+const glints = [[5, 27, 14], [40, 18, 12], [61, 35, 20], [84, 25, 15], [58, 72, 17], [95, 51, 12]]
+
 const stars = [
   { x: 8, y: 9, s: 2, d: 0 },
   { x: 17, y: 22, s: 1.5, d: 1.2 },
@@ -64,6 +66,7 @@ const root = shallowRef<HTMLElement | null>(null)
 const pokes = shallowRef(0)
 const squish = shallowRef(false)
 const away = shallowRef(false)
+let hintTimer: ReturnType<typeof setTimeout> | undefined
 const hintVisible = shallowRef(false)
 const confetti = shallowRef<Confetti[]>([])
 let confettiSeed = 0
@@ -106,7 +109,11 @@ function poke(event: MouseEvent) {
 
   pokes.value++
   collect()
+  clearTimeout(hintTimer)
   hintVisible.value = true
+  hintTimer = setTimeout(() => {
+    hintVisible.value = false
+  }, 3200)
 
   const box = root.value?.getBoundingClientRect()
   const target = (event.currentTarget as HTMLElement).getBoundingClientRect()
@@ -158,15 +165,6 @@ function onCloudAnimationEnd(event: AnimationEvent) {
   squish.value = false
 }
 
-let hintTimer: ReturnType<typeof setTimeout> | undefined
-
-onMounted(() => {
-  // 稍等云朵入场后再冒出提示，让访客知道这朵云可以戳。
-  hintTimer = setTimeout(() => {
-    hintVisible.value = true
-  }, 2600)
-})
-
 onBeforeUnmount(() => {
   clearTimeout(hintTimer)
 })
@@ -180,6 +178,10 @@ onBeforeUnmount(() => {
         :key="index"
         :style="{ 'left': `${star.x}%`, 'top': `${star.y}%`, '--star-size': `${star.s}px`, 'animationDelay': `${star.d}s` }"
       />
+    </div>
+
+    <div class="home-hero-sky__glints" aria-hidden="true">
+      <i v-for="(glint, i) in glints" :key="i" :style="{ left: `${glint[0]}%`, top: `${glint[1]}%`, width: `${glint[2]}px` }" />
     </div>
 
     <div class="home-hero-sky__celestial" aria-hidden="true">
@@ -301,11 +303,18 @@ onBeforeUnmount(() => {
   animation: home-star-twinkle 3.6s ease-in-out infinite;
 }
 
+.home-hero-sky__glints i {
+  position: absolute;
+  aspect-ratio: 0.8;
+  background: #ffeb9e;
+  clip-path: polygon(50% 0, 60% 39%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 39%);
+}
+
 /* ---- sun / moon ---- */
 .home-hero-sky__celestial {
   position: absolute;
   top: 16%;
-  right: 31%;
+  right: 29%;
   width: clamp(64px, 7vw, 104px);
   aspect-ratio: 1;
   translate: calc(var(--px, 0) * -6px) calc(var(--py, 0) * -4px + var(--scroll, 0) * 0.18px);
@@ -325,6 +334,7 @@ onBeforeUnmount(() => {
   transition: opacity var(--ylf-duration-slow) var(--ylf-ease-standard);
 }
 
+[data-sky-phase='night'] .home-hero-sky__rays,
 .dark .home-hero-sky__rays {
   opacity: 0;
   animation: none;
@@ -384,6 +394,7 @@ onBeforeUnmount(() => {
   content: '';
   position: absolute;
   inset: -18%;
+  filter: blur(11px);
   border-radius: 50%;
   background: color-mix(in srgb, var(--ylf-palette-sun) 16%, transparent);
   animation: home-sun-halo 4.8s ease-in-out infinite;
@@ -405,11 +416,13 @@ onBeforeUnmount(() => {
   transform: translateY(14px) rotate(-18deg) scale(0.9);
 }
 
+[data-sky-phase='night'] .home-hero-sky__sun,
 .dark .home-hero-sky__sun {
   opacity: 0;
   transform: translateY(24px) scale(0.85);
 }
 
+[data-sky-phase='night'] .home-hero-sky__moon,
 .dark .home-hero-sky__moon {
   opacity: 1;
   transform: rotate(-18deg);
@@ -458,42 +471,44 @@ onBeforeUnmount(() => {
 }
 
 .home-hero-sky__layer--distant {
-  --cloud-width: clamp(160px, 18vw, 280px);
+  --cloud-width: clamp(130px, 14vw, 210px);
   --cloud-opacity: 0.7;
   --cloud-paper-shadow: drop-shadow(-2px 4px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 16%, transparent));
-  top: 11%;
-  right: 33%;
+  top: 18%;
+  right: 32%;
 }
 
 .home-hero-sky__layer--high {
-  --cloud-width: clamp(150px, 15vw, 230px);
+  --cloud-width: clamp(120px, 13vw, 200px);
   --cloud-opacity: 0.86;
   --cloud-paper-shadow: drop-shadow(-3px 5px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 20%, transparent));
   --cloud-flip: -1;
-  top: 10%;
-  right: 1%;
+  top: 31%;
+  right: -5%;
 }
 
 .home-hero-sky__layer--main {
-  --cloud-width: clamp(310px, 35vw, 520px);
+  --cloud-width: clamp(245px, 28vw, 435px);
+  --ylf-cloud-face-opacity: 0.93;
+  --ylf-cloud-face: #42648a;
   z-index: 3;
-  top: 23%;
-  right: 2%;
+  top: 26%;
+  right: 8%;
 }
 
 .home-hero-sky__layer--foreground {
   --cloud-width: clamp(480px, 52vw, 780px);
   z-index: 4;
   right: -12%;
-  bottom: -25%;
+  bottom: -13%;
 }
 
 .home-hero-sky__layer--low {
   --cloud-width: clamp(320px, 38vw, 560px);
   --cloud-opacity: 0.78;
   z-index: 4;
-  left: -10%;
-  bottom: -20%;
+  left: -11%;
+  bottom: -4%;
 }
 
 /* ---- the pokeable cloud ---- */
@@ -511,7 +526,7 @@ onBeforeUnmount(() => {
 .home-hero-sky__poke-target {
   position: absolute;
   z-index: 1;
-  inset: 14% 10% 16% 6%;
+  inset: 16% 14% 19% 10%;
   border-radius: 48%;
   pointer-events: auto;
   cursor: pointer;
@@ -522,21 +537,8 @@ onBeforeUnmount(() => {
   outline-offset: 4px;
 }
 
-/* 悬停、聚焦或被戳时，主云的小脸露出来；平时隐藏时暂停眨眼动画。 */
-.home-hero-sky__poke :deep(.ylf-cloud__eye) {
-  animation-play-state: paused;
-}
-
-.home-hero-sky__poke:hover .home-hero-sky__cloud,
-.home-hero-sky__poke:focus-visible .home-hero-sky__cloud,
-.home-hero-sky__squish.is-squished .home-hero-sky__cloud {
-  --ylf-cloud-face-opacity: 0.85;
-}
-
-.home-hero-sky__poke:hover :deep(.ylf-cloud__eye),
-.home-hero-sky__poke:focus-visible :deep(.ylf-cloud__eye),
-.home-hero-sky__squish.is-squished :deep(.ylf-cloud__eye) {
-  animation-play-state: running;
+.home-hero-sky__poke:is(:hover, :focus-visible) .home-hero-sky__cloud {
+  --ylf-cloud-face-opacity: 1;
 }
 
 .home-hero-sky__squish.is-away {
@@ -546,8 +548,8 @@ onBeforeUnmount(() => {
 .home-hero-sky__bubble {
   position: absolute;
   z-index: 2;
-  top: 4%;
-  left: 6%;
+  top: 2%;
+  left: 14%;
   max-width: 15rem;
   padding: 0.45rem 0.8rem;
   border: 1px solid var(--ylf-mat-bubble-border);
@@ -570,6 +572,7 @@ onBeforeUnmount(() => {
     translate var(--ylf-parallax-settle) var(--ylf-ease-standard);
 }
 
+.home-hero-sky__poke:is(:hover, :focus-visible) + .home-hero-sky__bubble,
 .home-hero-sky__bubble.is-visible {
   opacity: 1;
   transform: none;
@@ -722,37 +725,36 @@ onBeforeUnmount(() => {
   }
 
   .home-hero-sky__celestial {
-    top: 15%;
-    right: 12%;
+    top: 4.8rem;
+    right: 13%;
   }
 
   .home-hero-sky__layer--distant {
-    top: 11%;
-    right: 28%;
+    top: 5.5rem;
+    right: 40%;
   }
 
+  .home-hero-sky__glints,
   .home-hero-sky__layer--high {
     display: none;
   }
 
   .home-hero-sky__layer--main {
-    --cloud-width: 280px;
-    --cloud-opacity: 0.84;
-    top: auto;
-    right: -22%;
-    bottom: -9%;
+    --cloud-width: 9.5rem;
+    top: 5.2rem;
+    right: -0.5rem;
   }
 
   .home-hero-sky__layer--foreground {
     --cloud-width: 400px;
     right: -48%;
-    bottom: -23%;
+    bottom: -11%;
   }
 
   .home-hero-sky__layer--low {
     --cloud-width: 260px;
     left: -25%;
-    bottom: -23%;
+    bottom: -11%;
   }
 
   /* 手机上主云贴着底边，提示气泡容易压住按钮。 */
@@ -763,10 +765,9 @@ onBeforeUnmount(() => {
 
 @media (min-width: 768px) and (max-width: 1023px) {
   .home-hero-sky__layer--main {
-    --cloud-width: 320px;
-    top: auto;
-    right: -4%;
-    bottom: 6%;
+    --cloud-width: 27vw;
+    right: 8%;
+    top: 30%;
   }
 }
 
