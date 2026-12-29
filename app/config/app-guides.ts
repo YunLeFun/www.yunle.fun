@@ -252,6 +252,14 @@ export const appGuides: Record<string, AppGuide> = {
     answer: '先告诉朋友这是一个趣味网页，再发链接。比如配上一句“今天的冷笑话，请查收”。避免用它代替正式的收款说明，也不要让对方误以为需要转账。',
     related: ['chat-generator', '用 Chat Generator 编一段趣味对话'],
   },
+  'yunyan': {
+    intro: '给博客和网站装上一套清爽的第一方评论系统，读者用云乐坊账号即可参与讨论。',
+    focus: '统一账号评论系统、Vue SDK 与 Kotodama 审核后台',
+    summary: '云言（YunYan）是云乐坊第一方通用评论系统，支持多租户站点隔离、默认与无头双风格 Vue 评论组件、Valaxy 插件以及开源 Kotodama 管理后台，适合个人博客与内容站点长期使用。',
+    question: '已经用着 Waline 或旧评论数据，怎么平滑切换？',
+    answer: '先保留旧评论数据的 JSON 导出备份，核对每篇文章的页面路径（path）与邮箱字段。导入云言后，历史评论会保留原始时间线与邮箱头像，读者登录同邮箱云乐坊账号后即可自然关联。',
+    related: ['yunbox', '用云匣托管博客与仓库的大体积素材'],
+  },
 }
 
 export function getAppGuide(app: AppRecord) {

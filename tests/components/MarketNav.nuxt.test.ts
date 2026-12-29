@@ -9,7 +9,7 @@ describe('application navigation and feedback', () => {
     const wrapper = await mountSuspended(MarketNav, { route: '/charts/weekly', global: { stubs: { Icon: true } } })
     try {
       const links = wrapper.findAll('a')
-      expect(links.map(link => link.attributes('href'))).toEqual(['/home', '/recent', '/charts/weekly', '/apps', '/workshops', '/reports'])
+      expect(links.map(link => link.attributes('href'))).toEqual(['/home', '/recent', '/charts/weekly', '/profile/apps', '/workshops', '/reports'])
       expect(wrapper.get('a.is-selected').text()).toBe('本周热门')
       expect(wrapper.get('a.is-selected').attributes('aria-current')).toBe('page')
     }

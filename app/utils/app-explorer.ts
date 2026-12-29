@@ -29,8 +29,9 @@ function getFallbackAccent(slug: string) {
 
 export function normalizeExplorerApps(apps: AppRecord[]): ExplorerApp[] {
   return apps.map((app) => {
-    const meta = appExplorerMeta[app.slug]
     const officialSlug = getPublicOfficialSlug(app)
+    const metaKey = officialSlug && appExplorerMeta[officialSlug] ? officialSlug : app.slug
+    const meta = appExplorerMeta[metaKey]
     const category = meta?.category ?? 'other'
 
     return {
@@ -40,7 +41,7 @@ export function normalizeExplorerApps(apps: AppRecord[]): ExplorerApp[] {
       categoryLabel: categoryMap.get(category)?.label ?? '其他云朵',
       tags: [...(meta?.tags ?? [])],
       featured: Boolean(meta?.featured),
-      accent: app.themeColor || meta?.accent || getFallbackAccent(app.slug),
+      accent: app.themeColor || meta?.accent || getFallbackAccent(metaKey),
     }
   })
 }

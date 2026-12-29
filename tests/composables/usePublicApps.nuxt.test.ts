@@ -79,4 +79,31 @@ describe('usePublicApps direct browser fetch', () => {
     expect(requestFetch).toHaveBeenCalledTimes(2)
     expect(fresh[0]?.name).toBe('Cook Fresh')
   })
+
+  it('probes missing curated slugs and distinguishes confirmed removals from plain 404 or upstream errors', async () => {
+    const httpError = (statusCode: number, data?: Record<string, unknown>) =>
+      Object.assign(new Error(`HTTP ${statusCode}`), { statusCode, ...(data ? { data } : {}) })
+
+    requestFetch.mockImplementation((url: string) => {
+      if (url.endsWith('/todo'))
+        return Promise.reject(httpError(404, { reasonCode: 'delisted' }))
+      if (url.endsWith('/yunyan'))
+        return Promise.reject(httpError(404))
+      if (url.endsWith('/life'))
+        return Promise.reject(httpError(502))
+      if (url.endsWith('/yunmerch'))
+        return Promise.resolve({ app: makeApp('yunmerch', { publicationStatus: 'suspended' }) })
+      return Promise.resolve({ app: makeApp('fallback') })
+    })
+
+    const removed = await usePublicApps().getRemovedCuratedSlugs([
+      makeApp('cook', { marketShortName: 'cook' }),
+    ])
+
+    expect(removed).toContain('todo')
+    expect(removed).toContain('yunmerch')
+    expect(removed).not.toContain('yunyan')
+    expect(removed).not.toContain('life')
+    expect(removed).not.toContain('cook')
+  })
 })

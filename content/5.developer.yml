@@ -13,7 +13,7 @@ hero:
     - label: 浏览官方应用
       icon: i-lucide-compass
       trailing: true
-      to: /explore
+      to: /apps
       size: xl
     - label: 查看开发者文档
       icon: i-lucide-book-open
@@ -42,6 +42,14 @@ features:
   title: 现在可以了解什么
   description: 开发者文档记录已经明确的接入边界，不代表第三方自助发布已经开放。
   items:
+    - title: 云言评论系统
+      description: 第一方统一账号评论服务、Vue SDK、Valaxy 插件与 Kotodama 审核后台。
+      icon: i-lucide-message-square-text
+      to: /apps/yunyan
+    - title: 云匣素材托管
+      description: 兼容 Git LFS 的素材托管、推送保护、桌面客户端与开源 CLI。
+      icon: i-lucide-hard-drive-upload
+      to: /apps/yunbox
     - title: 应用接入
       description: 了解应用信息、审核规范与接入准备。
       icon: i-lucide-blocks
@@ -52,11 +60,6 @@ features:
       icon: i-lucide-shield-check
       to: https://docs.yunle.fun/account/sso
       target: _blank
-    - title: 账号与支付
-      description: 了解云币、会员及平台账户能力的公开约定。
-      icon: i-lucide-wallet-cards
-      to: https://docs.yunle.fun/account/
-      target: _blank
 resources:
   headline: 继续了解
   title: 从真实可用的入口开始
@@ -65,7 +68,7 @@ resources:
     - title: 浏览应用
       description: 查看目前已经公开的云乐坊官方应用。
       icon: i-lucide-cloud-sun
-      to: /explore
+      to: /apps
     - title: 开发者文档
       description: 应用接入、账号、支付与 SSO 的统一文档入口。
       icon: i-lucide-book-open
@@ -85,7 +88,7 @@ cta:
   description: 从真实体验出发，了解云乐坊正在构建怎样的应用生态。
   links:
     - label: 浏览应用
-      to: /explore
+      to: /apps
       trailingIcon: i-lucide-arrow-right
     - label: 阅读开发者文档
       to: https://docs.yunle.fun

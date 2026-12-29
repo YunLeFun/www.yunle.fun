@@ -15,6 +15,10 @@ describe('login entry context', () => {
     expect(parseAuthEntry('/wallet?tab=coins')).toEqual({ kind: 'page', redirect: '/wallet?tab=coins', label: '钱包' })
     expect(parseAuthEntry('/clouds')).toEqual({ kind: 'page', redirect: '/clouds', label: '我的天空' })
     expect(parseAuthEntry('/settings/')).toMatchObject({ kind: 'page', label: '账号设置' })
+    expect(parseAuthEntry('/profile/apps')).toMatchObject({ kind: 'page', label: '我的应用' })
+    expect(parseAuthEntry('/profile/apps/new')).toMatchObject({ kind: 'page', label: '创建应用' })
+    expect(parseAuthEntry('/apps/play')).toMatchObject({ kind: 'page', label: '浏览应用' })
+    expect(parseAuthEntry('/explore?q=todo')).toMatchObject({ kind: 'page', label: '浏览应用' })
     expect(parseAuthEntry('/somewhere-new')).toMatchObject({ kind: 'page', label: null })
   })
 

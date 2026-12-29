@@ -1,4 +1,5 @@
 import type { AppRecord } from '~/types/app'
+import { isFallbackAppRecord } from '~/config/app-landings'
 
 const CLIENT_CACHE_FRESH_MS = 60_000
 const PUBLIC_APP_CACHE_MAX_ENTRIES = 128
@@ -19,6 +20,7 @@ interface UserAppsEntry {
   expiresAt: number
 }
 
+let cacheGeneration = 0
 let officialAppsEntry: OfficialAppsEntry | null = null
 let officialAppsInflight: Promise<AppRecord[]> | null = null
 
@@ -42,6 +44,7 @@ function normalizeKey(value: string): string {
 }
 
 export function clearPublicAppsClientCache(): void {
+  cacheGeneration += 1
   officialAppsEntry = null
   officialAppsInflight = null
   publicAppCache.clear()
@@ -53,11 +56,10 @@ export function clearPublicAppsClientCache(): void {
 /**
  * Seeds the client cache for an individual public app using only authoritative identifiers
  * (`_id`, `marketShortName`, and an optional verified lookup key such as the resolved route slug).
- * Never blindly seeds ambiguous raw `app.slug` values from catalog listings to avoid masking
- * owner-scoped slug collisions.
+ * Never blindly seeds ambiguous raw `app.slug` values or static `official-*` fallback records.
  */
 export function seedPublicAppCache(app: AppRecord, verifiedLookupKey?: string): void {
-  if (!app || app.isPublic === false)
+  if (!app || app.isPublic === false || isFallbackAppRecord(app))
     return
   const entry: PublicAppEntry = {
     app,
@@ -77,11 +79,12 @@ export function seedPublicAppCache(app: AppRecord, verifiedLookupKey?: string): 
 }
 
 export function seedOfficialAppsCache(apps: AppRecord[]): void {
+  const realApps = apps.filter(app => app && !isFallbackAppRecord(app))
   officialAppsEntry = {
-    apps,
+    apps: realApps,
     expiresAt: Date.now() + CLIENT_CACHE_FRESH_MS,
   }
-  for (const app of apps)
+  for (const app of realApps)
     seedPublicAppCache(app)
 }
 
@@ -95,9 +98,11 @@ export async function getCachedOfficialApps(
   if (!options.bypassCache && officialAppsInflight)
     return officialAppsInflight
 
+  const generation = cacheGeneration
   const promise = fetcher()
     .then((apps) => {
-      seedOfficialAppsCache(apps)
+      if (generation === cacheGeneration)
+        seedOfficialAppsCache(apps)
       return apps
     })
     .finally(() => {
@@ -131,9 +136,10 @@ export async function getCachedPublicApp(
       return existing
   }
 
+  const generation = cacheGeneration
   const promise = fetcher()
     .then((app) => {
-      if (app)
+      if (app && generation === cacheGeneration)
         seedPublicAppCache(app, key)
       return app
     })
@@ -168,16 +174,20 @@ export async function getCachedUserApps(
       return existing
   }
 
+  const generation = cacheGeneration
   const promise = fetcher()
     .then((apps) => {
-      setBoundedEntry(
-        userAppsCache,
-        key,
-        { apps, expiresAt: Date.now() + CLIENT_CACHE_FRESH_MS },
-        USER_APPS_CACHE_MAX_ENTRIES,
-      )
-      for (const app of apps)
-        seedPublicAppCache(app)
+      if (generation === cacheGeneration) {
+        const realApps = apps.filter(app => app && !isFallbackAppRecord(app))
+        setBoundedEntry(
+          userAppsCache,
+          key,
+          { apps: realApps, expiresAt: Date.now() + CLIENT_CACHE_FRESH_MS },
+          USER_APPS_CACHE_MAX_ENTRIES,
+        )
+        for (const app of realApps)
+          seedPublicAppCache(app)
+      }
       return apps
     })
     .finally(() => {

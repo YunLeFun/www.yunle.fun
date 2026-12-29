@@ -2,7 +2,7 @@
 import { getCloudJourneyPath } from '~/utils/cloud-journey'
 
 const props = withDefaults(defineProps<{
-  journey?: '/' | '/explore' | null
+  journey?: '/' | '/apps' | null
 }>(), {
   journey: undefined,
 })
@@ -213,7 +213,7 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-.cloud-journey[data-journey='/explore'] {
+.cloud-journey[data-journey='/apps'] {
   height: clamp(23rem, 31vw, 26rem);
 }
 
@@ -258,7 +258,7 @@ onBeforeUnmount(() => {
   transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.cloud-journey[data-journey='/explore'] .cloud-journey__camera {
+.cloud-journey[data-journey='/apps'] .cloud-journey__camera {
   transform: translate3d(0, -10%, 0) scale(1.06);
 }
 
@@ -306,7 +306,7 @@ onBeforeUnmount(() => {
   transition: opacity 400ms var(--ylf-ease-standard);
 }
 
-.cloud-journey[data-journey='/explore'] .cloud-journey__distant-rail {
+.cloud-journey[data-journey='/apps'] .cloud-journey__distant-rail {
   opacity: 0;
 }
 
@@ -483,7 +483,7 @@ onBeforeUnmount(() => {
   );
 }
 
-.cloud-journey[data-journey='/explore'] .cloud-journey__scrim {
+.cloud-journey[data-journey='/apps'] .cloud-journey__scrim {
   inset: 0 0 auto;
   height: 12rem;
   background: linear-gradient(to bottom, rgb(6 40 88 / 68%), rgb(6 40 88 / 62%) 57%, transparent);
@@ -496,7 +496,7 @@ onBeforeUnmount(() => {
   background: linear-gradient(to bottom, transparent, var(--ylf-atmo-page-bleed));
 }
 
-.cloud-journey[data-journey='/explore'] .cloud-journey__fade {
+.cloud-journey[data-journey='/apps'] .cloud-journey__fade {
   height: 9rem;
   background: linear-gradient(to bottom, transparent, var(--ui-bg));
 }
@@ -571,7 +571,7 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 767px) {
-  .cloud-journey[data-journey='/explore'] {
+  .cloud-journey[data-journey='/apps'] {
     height: 19.75rem;
   }
 

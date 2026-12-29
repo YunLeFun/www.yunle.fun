@@ -184,9 +184,9 @@ describe('appDetailPage', () => {
     const launchLink = wrapper.get('a[href="https://ai-sfc.yunle.fun/"]')
     expect(launchLink.text()).toContain('打开应用')
 
-    const backLink = wrapper.get('a[href="/explore"]')
+    const backLink = wrapper.get('a[href="/apps"]')
     expect(backLink.text()).toContain('浏览应用')
-    expect(wrapper.find('a[href="/apps"]').exists()).toBe(false)
+    expect(wrapper.find('a[href="/profile/apps"]').exists()).toBe(false)
 
     expect(wrapper.findAll('[data-testid="related-card"]').map(node => node.text())).toEqual(['Pixi Painter'])
   })
@@ -213,7 +213,7 @@ describe('appDetailPage', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('找不到这个应用')
-    expect(wrapper.get('a[href="/explore"]').exists()).toBe(true)
+    expect(wrapper.get('a[href="/apps"]').exists()).toBe(true)
   })
 
   it('shows retryable error state when loading fails', async () => {

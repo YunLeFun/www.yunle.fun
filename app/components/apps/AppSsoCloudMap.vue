@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { SsoAccountState, SsoExplorerApp } from '~/types/app-explorer'
 import { computed, shallowRef } from 'vue'
+import { getOfficialEntryPath } from '~/utils/appRoutes'
 import SsoAccountCloud from './SsoAccountCloud.vue'
 import SsoAppCloud from './SsoAppCloud.vue'
 import SsoCloudRoutes from './SsoCloudRoutes.vue'
@@ -83,7 +84,7 @@ function deactivate(appId: string) {
           <strong>{{ inspectedApp?.name || '每一朵云，都有新发现' }}</strong>
           <NuxtLink
             v-if="inspectedApp?.detailSlug"
-            :to="`/apps/${inspectedApp.detailSlug}`"
+            :to="getOfficialEntryPath(inspectedApp.detailSlug)"
             class="app-sso-cloud-map__detail"
             :aria-label="`查看 ${inspectedApp.name} 的站内详情`"
           >

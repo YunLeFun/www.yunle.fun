@@ -127,7 +127,7 @@ async function clearRecent() {
             {{ recent ? '使用记录' : '我的云居' }}<AppBadge color="neutral" :label="String(rows.length)" />
           </h2>
           <AppButton v-if="recent && rows.length" icon="i-lucide-trash-2" label="清空记录" size="sm" color="error" variant="soft" :disabled="busy" @click="clearRecent" />
-          <AppButton v-else to="/explore" variant="soft" icon="i-lucide-compass" label="浏览应用" />
+          <AppButton v-else to="/apps" variant="soft" icon="i-lucide-compass" label="浏览应用" />
         </div>
         <p v-if="!rows.length" class="py-8 text-center text-muted">
           {{ recent ? '打开过的应用会显示在这里。' : '选择喜欢的应用，添加到你的云居。' }}

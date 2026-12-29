@@ -66,18 +66,35 @@ export async function scanPages(previous, current, request = fetch) {
     if (!url.startsWith(`${origin}/`) || new URL(url).href !== url || /[?#]/.test(url))
       throw new Error('无效的快照网址')
     let response
+    const isRemovedCheck = !current.has(url)
     try {
-      response = await request(url, { redirect: 'error', signal: AbortSignal.timeout(15000) })
+      response = await request(url, {
+        redirect: isRemovedCheck ? 'manual' : 'error',
+        signal: AbortSignal.timeout(15000),
+      })
     }
     catch (error) {
       if (retry && error.name === 'TimeoutError')
         return inspect(url, false)
       throw error
     }
-    if (!current.has(url)) {
-      // 目录接口可能短时不可用。只有原公开页确实已移除时才通知搜索引擎。
+    if (isRemovedCheck) {
+      // 目录接口可能短时不可用。只有原公开页已移除或永久迁移至当前 sitemap 内的规范网址时才通知搜索引擎。
       await response.body?.cancel()
       if (response.status === 404 || response.status === 410) {
+        delete next[url]
+        changed.add(url)
+        allowed.add(url)
+      }
+      else if (response.status === 301 || response.status === 308) {
+        const location = response.headers.get('location')
+        if (!location)
+          throw new Error(`HTTP ${response.status} 缺少 Location`)
+        const targetUrl = new URL(location, url)
+        targetUrl.search = ''
+        targetUrl.hash = ''
+        if (!current.has(targetUrl.href))
+          throw new Error(`意外重定向到 ${targetUrl.href}`)
         delete next[url]
         changed.add(url)
         allowed.add(url)

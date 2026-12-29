@@ -10,6 +10,7 @@ import driveIcon from '~/assets/icons/drive-app-icon.svg?url&no-inline'
 import lifeIcon from '~/assets/icons/life-app-icon.svg?url&no-inline'
 import todoIcon from '~/assets/icons/todo-app-icon.svg?url&no-inline'
 import yunboxIcon from '~/assets/icons/yunbox-app-icon.svg?url&no-inline'
+import yunyanIcon from '~/assets/icons/yunyan-app-icon.svg?url&no-inline'
 import { isOfficialOwner } from './apps'
 
 // Full app icons include their own background and optical spacing. The card
@@ -30,6 +31,7 @@ export const appIcons: Readonly<Record<string, string>> = {
   'todo': todoIcon,
   'wenta': wentaIcon,
   'yunbox': yunboxIcon,
+  'yunyan': yunyanIcon,
 }
 
 // Drive owns its complete app icon. The local copy comes from

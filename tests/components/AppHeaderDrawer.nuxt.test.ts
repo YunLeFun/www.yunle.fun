@@ -55,7 +55,8 @@ describe('appHeaderDrawer', () => {
 
     expect(wrapper.get('[data-testid="sheet-title"]').text()).toBe('主导航')
     expect(wrapper.get('[data-testid="sheet-description"]').text()).toBe('浏览云乐坊的主要页面和账号入口')
-    expect(wrapper.find('a[href="/explore"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="/apps"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="/explore"]').exists()).toBe(false)
     expect(wrapper.find('a[href="/download"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/pricing"][aria-current="page"]').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('01')
@@ -89,7 +90,7 @@ describe('appHeaderDrawer', () => {
     await flushPromises()
     expect(wrapper.get('a[href="/wallet"]').attributes('aria-label')).toContain('127 云币')
     expect(wrapper.get('a[href="/wallet?asset=ai-points"]').attributes('aria-label')).toContain('22.5 点')
-    expect(wrapper.find('a[href="/apps"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="/profile/apps"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/settings"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="drawer-notif-bell"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('退出登录')

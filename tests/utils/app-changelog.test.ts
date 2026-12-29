@@ -9,17 +9,16 @@ import {
 } from '../../shared/utils/app-changelog'
 
 describe('app-changelog utilities', () => {
-  it('stays in sync with CURATED_APP_LANDING_SLUGS metadata', () => {
-    expect(Object.keys(APP_CHANGELOG_SOURCES).sort()).toEqual([...CURATED_APP_LANDING_SLUGS].sort())
-
-    for (const slug of CURATED_APP_LANDING_SLUGS) {
+  it('keeps every configured changelog source aligned with curated product metadata', () => {
+    for (const [slug, source] of Object.entries(APP_CHANGELOG_SOURCES)) {
+      expect(CURATED_APP_LANDING_SLUGS).toContain(slug)
       const landing = getAppLandingConfig(slug)
-      const source = APP_CHANGELOG_SOURCES[slug]
       expect(landing).not.toBeNull()
-      expect(source).toBeDefined()
-      expect(source!.githubRepo).toBe(landing!.fallbackRecord.githubRepo)
-      expect(source!.githubReleasesUrl).toBe(landing!.clients?.githubReleasesUrl)
+      expect(source.githubRepo).toBe(landing!.fallbackRecord.githubRepo)
+      expect(source.githubReleasesUrl).toBe(landing!.clients?.githubReleasesUrl)
     }
+    // 云言暂未配置独立 Release Feed，避免产生 404 日志入口。
+    expect(APP_CHANGELOG_SOURCES.yunyan).toBeUndefined()
   })
 
   it('isolates products sharing the Saier release feed before applying the entry limit', () => {

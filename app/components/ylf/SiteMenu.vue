@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { CheckIcon, ChevronDownIcon } from '@lucide/vue'
 
-const menuItems = [
-  { label: '官网', to: 'https://www.yunle.fun', current: true },
-  { label: '应用', to: '/explore' },
-  { label: '博客', to: '/blog' },
-  { label: '日志', to: '/changelog' },
-  { label: '工作室', to: 'https://studio.yunle.fun/' },
-]
+const route = useRoute()
+
+const menuItems = computed(() => [
+  { label: '官网', to: '/', current: route.path === '/' },
+  { label: '应用', to: '/apps', current: route.path === '/apps' || route.path.startsWith('/apps/') },
+  { label: '博客', to: '/blog', current: route.path.startsWith('/blog') },
+  { label: '日志', to: '/changelog', current: route.path.startsWith('/changelog') },
+  { label: '工作室', to: 'https://studio.yunle.fun/', current: false },
+])
 </script>
 
 <template>

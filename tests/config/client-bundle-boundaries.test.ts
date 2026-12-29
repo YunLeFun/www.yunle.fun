@@ -16,7 +16,7 @@ describe('client bundle boundaries', () => {
   })
 
   it('lets the public app atlas render without heavy app catalog state', async () => {
-    const page = await source('app/pages/explore.vue')
+    const page = await source('app/pages/apps/index.vue')
 
     expect(page).not.toMatch(/^import .* from ['"]~\/composables\/auth\//m)
     expect(page).not.toContain('useApps()')

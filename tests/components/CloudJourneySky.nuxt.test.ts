@@ -64,7 +64,7 @@ describe('cloud journey pure css/svg sky', () => {
     expect(wrapper.find('canvas').exists()).toBe(false)
   })
 
-  it.each(['/explore', '/explore/'])('renders the cloud sky for explore route %s without canvas', async (route) => {
+  it.each(['/apps', '/apps/'])('renders the cloud sky for apps route %s without canvas', async (route) => {
     setRoute(route)
     const wrapper = await mountSuspended(DefaultLayout, {
       route,
@@ -79,11 +79,11 @@ describe('cloud journey pure css/svg sky', () => {
     const sky = wrapper.get('.cloud-journey')
     expect(main.classes()).toContain('site-main--sky')
     expect(main.classes()).not.toContain('site-main--home-bleed')
-    expect(sky.attributes('data-journey')).toBe('/explore')
+    expect(sky.attributes('data-journey')).toBe('/apps')
     expect(wrapper.find('canvas').exists()).toBe(false)
   })
 
-  it('reuses the exact same .cloud-journey DOM node when navigating from / to /explore', async () => {
+  it('reuses the exact same .cloud-journey DOM node when navigating from / to /apps', async () => {
     setRoute('/')
     const wrapper = await mountSuspended(DefaultLayout, {
       route: '/',
@@ -97,13 +97,13 @@ describe('cloud journey pure css/svg sky', () => {
     const initialSkyEl = wrapper.get('.cloud-journey').element
     expect(initialSkyEl.getAttribute('data-journey')).toBe('/')
 
-    setRoute('/explore')
+    setRoute('/apps')
     await nextTick()
     await flushPromises()
 
     const nextSky = wrapper.get('.cloud-journey')
     expect(nextSky.element).toBe(initialSkyEl)
-    expect(nextSky.attributes('data-journey')).toBe('/explore')
+    expect(nextSky.attributes('data-journey')).toBe('/apps')
     expect(wrapper.get('#main-content').classes()).toContain('site-main--sky')
     expect(wrapper.get('#main-content').classes()).not.toContain('site-main--home-bleed')
   })

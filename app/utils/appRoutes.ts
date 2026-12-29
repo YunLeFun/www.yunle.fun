@@ -1,13 +1,25 @@
 import type { AppRecord } from '~/types/app'
+import { resolveCanonicalProductSlug } from '#shared/config/products'
+import { getMyAppEditPath, MY_APPS_NEW_PATH, MY_APPS_PATH } from '#shared/utils/app-routing'
 
-/** 官网详情归属到现有用户主页下；没有所有者的历史引用保留旧链接解析。 */
+export { getMyAppEditPath, MY_APPS_NEW_PATH, MY_APPS_PATH }
+
+/** 官方市场短名统一入口：全部规范路径位于 `/apps/:slug`（别名归一至旗舰短名）。 */
+export function getOfficialEntryPath(slug: string): string {
+  const canonicalProduct = resolveCanonicalProductSlug(slug)
+  if (canonicalProduct)
+    return `/apps/${canonicalProduct}`
+  return `/apps/${encodeURIComponent(slug)}`
+}
+
+/** 官网详情归属到规范路径；没有市场短名的作者作品保留 `/u/:owner/apps/:slug`。 */
 export function getAppDetailPath(app: Pick<AppRecord, 'slug'> & Partial<Pick<AppRecord, 'ownerLogin' | 'marketShortName'>>) {
   if (app.marketShortName)
-    return `/apps/${encodeURIComponent(app.marketShortName)}`
+    return getOfficialEntryPath(app.marketShortName)
   const slug = encodeURIComponent(app.slug)
   return app.ownerLogin
     ? `/u/${encodeURIComponent(app.ownerLogin.toLowerCase())}/apps/${slug}`
-    : `/apps/${slug}`
+    : getOfficialEntryPath(app.slug)
 }
 
 export function matchesAppOwner(app: Pick<AppRecord, 'ownerLogin'>, ownerLogin: string) {
@@ -16,5 +28,8 @@ export function matchesAppOwner(app: Pick<AppRecord, 'ownerLogin'>, ownerLogin: 
 
 /** 应用更新日志站内统一入口。 */
 export function getAppChangelogPath(slug: string) {
+  const canonicalProduct = resolveCanonicalProductSlug(slug)
+  if (canonicalProduct)
+    return `/apps/${canonicalProduct}/changelog`
   return `/apps/${encodeURIComponent(slug)}/changelog`
 }

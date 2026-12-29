@@ -11,7 +11,7 @@ export const homePage = {
     description: '在云乐坊发现在线工具、创作应用和小游戏。用云食册按食材查菜谱，用云待办管理跨端任务，或在云乐坊间和好友联机。无需注册即可浏览应用。',
   },
   hero: {
-    action: { label: '浏览应用', to: '/explore' },
+    action: { label: '浏览应用', to: '/apps' },
     balloons: [
       play,
       wenta,
@@ -35,7 +35,7 @@ export const homePage = {
         title: '浏览当前应用',
         description: '查看云乐坊已经公开的官方应用。',
         icon: 'i-lucide-compass',
-        to: '/explore',
+        to: '/apps',
         linkLabel: '浏览应用',
       },
       {
@@ -58,7 +58,7 @@ export const homePage = {
     links: [
       {
         label: '浏览应用',
-        to: '/explore',
+        to: '/apps',
         trailingIcon: 'i-lucide-arrow-right',
       },
       {
