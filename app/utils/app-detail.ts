@@ -10,6 +10,7 @@ import { appExplorerMeta } from '~/config/app-explorer'
 import { appIcons, resolveAppIconSrc } from '~/config/app-icons'
 import { getAppLandingConfig } from '~/config/app-landings'
 import { isSsoExplorerAppSlug, ssoExplorerApps } from '~/config/sso-explorer'
+import { formatAppDateTime } from '~/utils/app-date'
 import { normalizeExplorerApps } from '~/utils/app-explorer'
 import { getAppChangelogPath } from '~/utils/appRoutes'
 import { saierMacosFallback, saierWindowsFallback } from '~/utils/saier-release'
@@ -79,16 +80,6 @@ export interface AppReleaseSummary {
   dateLabel: string
 }
 
-const releaseDateFormat = new Intl.DateTimeFormat('zh-CN', {
-  timeZone: 'Asia/Shanghai',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
-
 // 同一次发版的各平台可能相差几秒。按展示精度合并，独立发版则按时间排列。
 function resolveReleases(manifest: ClientReleaseManifest | null, studio?: SaierWindowsRelease | null): AppReleaseSummary[] {
   const releases: AppReleaseSummary[] = []
@@ -96,7 +87,7 @@ function resolveReleases(manifest: ClientReleaseManifest | null, studio?: SaierW
     const timestamp = Date.parse(publishedAt)
     if (!Number.isFinite(timestamp))
       return
-    releases.push({ platform, version, publishedAt, dateLabel: releaseDateFormat.format(timestamp).replaceAll('/', '-') })
+    releases.push({ platform, version, publishedAt, dateLabel: formatAppDateTime(timestamp) })
   }
 
   if (manifest) {
@@ -567,11 +558,13 @@ export function resolveAppDetailMeta(
       || fallbackLandingClients?.linux?.actionLabel?.trim()
       || null
 
+  const changelog = getAppChangelogSource(landing?.slug)
   const explicitReleasesUrl
     = resolveVerifiedDownloadUrl(app.clients?.githubReleasesUrl, GITHUB_RELEASES_HOSTS)
       ?? resolveVerifiedDownloadUrl(overrides?.githubReleasesUrl, GITHUB_RELEASES_HOSTS)
       ?? resolveVerifiedDownloadUrl(fallbackLandingClients?.githubReleasesUrl, GITHUB_RELEASES_HOSTS)
-  const githubReleasesUrl = explicitReleasesUrl ?? (githubUrl ? `${githubUrl}/releases` : null)
+  // A curated app can share a repository or have no public releases at all.
+  const githubReleasesUrl = explicitReleasesUrl ?? (githubUrl && (!landing || changelog) ? `${githubUrl}/releases` : null)
   const releasesDescription
     = app.clients?.releasesDescription?.trim()
       || overrides?.releasesDescription?.trim()
@@ -594,7 +587,6 @@ export function resolveAppDetailMeta(
   )
   const hasAnyDownloadLink = Boolean(hasNativeClients || githubReleasesUrl)
 
-  const changelog = getAppChangelogSource(landing?.slug)
   const studio = !candidatePrefix && landing?.slug === 'saier' && app.isOfficial === true
     ? options.studioRelease ?? saierWindowsFallback
     : null

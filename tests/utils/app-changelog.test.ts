@@ -17,8 +17,9 @@ describe('app-changelog utilities', () => {
       expect(source.githubRepo).toBe(landing!.fallbackRecord.githubRepo)
       expect(source.githubReleasesUrl).toBe(landing!.clients?.githubReleasesUrl)
     }
-    // 云言暂未配置独立 Release Feed，避免产生 404 日志入口。
+    // 云言未独立发布，云生的发布源未公开。
     expect(APP_CHANGELOG_SOURCES.yunyan).toBeUndefined()
+    expect(APP_CHANGELOG_SOURCES.life).toBeUndefined()
   })
 
   it('isolates products sharing the Saier release feed before applying the entry limit', () => {
@@ -29,6 +30,34 @@ describe('app-changelog utilities', () => {
     expect(studio.map(entry => entry.tag)).toEqual(['studio-v0.5.5'])
     const merch = parseGitHubReleasesAtom(atom, APP_CHANGELOG_SOURCES.yunmerch!)
     expect(merch.map(entry => entry.tag)).toEqual(['merch-v0.2.1', 'merch-macos-v0.1.1', 'merch-windows-v0.1.1'])
+  })
+
+  it('separates install instructions from real changes and skips version-only or empty bodies', () => {
+    const downloads = `<h3>YunMerch Native Desktop Downloads</h3>
+      <ul><li>Official Homepage: https://www.yunle.fun/apps/yunmerch</li>
+      <li>macOS (arm64): installer.dmg</li><li>Windows (x86_64): app.zip</li></ul>
+      <h3>First-Launch Notes</h3><ul><li>Keep the runtime files together.</li></ul>`
+    const atom = [
+      downloads,
+      '<p>YunMerch v0.2.1</p>',
+      '',
+      '<ul><li>SHA256SUMS.txt</li></ul>',
+      `${downloads}<h3>更新内容</h3><ul><li>改进裁切预览</li></ul>`,
+      `<p>YunMerch v0.2.5</p>${downloads}`,
+      '<p><a href="/checksums">SHA256SUMS.txt</a></p>',
+    ].map((body, i) => `<entry><link href="https://github.com/YunYouJun/saier/releases/tag/merch-v0.2.${i}"/><content>${body}</content></entry>`).join('')
+    const results = parseGitHubReleasesAtom(atom, APP_CHANGELOG_SOURCES.yunmerch!)
+    expect(results).toHaveLength(7)
+    expect(results[0]).toMatchObject({
+      installationOnly: true,
+      platforms: ['macos', 'windows'],
+      bullets: ['macOS (arm64): installer.dmg', 'Windows (x86_64): app.zip', 'Keep the runtime files together.'],
+    })
+    expect(results.slice(1, 4).every(entry => !entry.bullets.length)).toBe(true)
+    expect(results[4]?.bullets).toEqual(['改进裁切预览'])
+    expect(results[4]?.installationOnly).toBeUndefined()
+    expect(results[5]).toMatchObject({ installationOnly: true, bullets: results[0]!.bullets })
+    expect(results[6]?.bullets).toEqual([])
   })
 
   it('links upcoming YunBox entries to its documented changelog path', () => {

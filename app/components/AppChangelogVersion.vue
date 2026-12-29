@@ -13,7 +13,14 @@ const props = defineProps<{
   illustration?: string
   title?: string
   latest?: boolean
+  /** 仅有正文的版本支持折叠。省略时保留主站时间线的常规排版。 */
+  collapsible?: boolean
+  expanded?: boolean
+  toggleLabel?: string
 }>()
+
+const emit = defineEmits<{ toggle: [] }>()
+const bodyId = useId()
 
 const imageSrc = computed(() => typeof props.image === 'string' ? props.image : props.image?.src)
 
@@ -31,21 +38,34 @@ const yearLabel = computed(() => parsedDate.value?.getUTCFullYear())
 </script>
 
 <template>
-  <article class="changelog-entry" :data-latest="latest ? '' : undefined">
+  <article class="changelog-entry" :class="{ 'changelog-entry--compact': $slots.meta }" :data-latest="latest ? '' : undefined">
     <div class="changelog-entry__date">
-      <time :datetime="date" class="changelog-entry__day">{{ dateLabel }}</time>
+      <time v-if="parsedDate" :datetime="date" class="changelog-entry__day">{{ dateLabel }}</time>
+      <span v-else class="changelog-entry__day">{{ dateLabel }}</span>
       <span v-if="yearLabel" class="changelog-entry__year">{{ yearLabel }}</span>
     </div>
 
     <span class="changelog-entry__node" aria-hidden="true" />
 
     <div class="changelog-entry__card">
-      <div class="flex flex-wrap items-center gap-2">
-        <h2 class="font-heading text-lg font-semibold tracking-tight text-foreground sm:text-xl">
-          {{ title }}
-        </h2>
-        <span v-if="latest" class="changelog-entry__badge">最新</span>
-      </div>
+      <h2 class="font-heading text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+        <component
+          :is="collapsible ? 'button' : 'span'"
+          :type="collapsible ? 'button' : undefined"
+          :aria-controls="collapsible ? bodyId : undefined"
+          :aria-expanded="collapsible ? expanded : undefined"
+          class="changelog-entry__heading"
+          @click="collapsible && emit('toggle')"
+        >
+          <span class="min-w-0 [overflow-wrap:anywhere]">{{ title }}</span>
+          <span v-if="latest" class="changelog-entry__badge">最新</span>
+          <span v-if="collapsible" class="ml-auto inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted">
+            <span v-if="toggleLabel">{{ toggleLabel }}</span>
+            <Icon name="i-lucide-chevron-down" class="size-4.5 transition-transform motion-reduce:transition-none" :class="{ 'rotate-180': expanded }" aria-hidden="true" />
+          </span>
+        </component>
+      </h2>
+      <slot name="meta" />
       <p v-if="description" class="text-sm leading-6 text-muted-foreground">
         {{ description }}
       </p>
@@ -59,7 +79,7 @@ const yearLabel = computed(() => parsedDate.value?.getUTCFullYear())
           loading="lazy"
         >
       </figure>
-      <div class="ylf-prose">
+      <div v-if="$slots.body" v-show="!collapsible || expanded" :id="collapsible ? bodyId : undefined" class="ylf-prose">
         <slot name="body" />
       </div>
     </div>
@@ -167,12 +187,52 @@ const yearLabel = computed(() => parsedDate.value?.getUTCFullYear())
     box-shadow var(--ylf-duration-normal) var(--ylf-ease-standard);
 }
 
+.changelog-entry--compact {
+  padding-bottom: 1.25rem;
+}
+
+.changelog-entry--compact .changelog-entry__card {
+  gap: 0.5rem;
+  padding: 0.875rem 1rem;
+}
+
+.changelog-entry__heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: start;
+}
+
+@media (max-width: 420px) {
+  .changelog-entry--compact .changelog-entry__heading {
+    font-size: 1rem;
+  }
+}
+
+.changelog-entry__heading[aria-expanded] {
+  min-height: 2.75rem;
+  margin-block: -0.375rem;
+  cursor: pointer;
+  border-radius: var(--ylf-radius);
+}
+
+.changelog-entry__heading[aria-expanded]:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 3px;
+}
+
+.changelog-entry__heading[aria-expanded]:hover {
+  color: var(--ui-primary);
+}
+
 .changelog-entry__card:hover {
   border-color: color-mix(in srgb, var(--ui-primary) 24%, var(--ui-border-muted));
   box-shadow: 0 16px 36px -28px color-mix(in srgb, #0b82c4 55%, transparent);
 }
 
 .changelog-entry__badge {
+  flex-shrink: 0;
   border-radius: 999px;
   padding: 0.125rem 0.5rem;
   color: var(--ylf-c-text-on-accent);
@@ -203,6 +263,14 @@ const yearLabel = computed(() => parsedDate.value?.getUTCFullYear())
     grid-template-columns: 8rem 1.5rem minmax(0, 1fr);
     column-gap: 1.25rem;
     padding-bottom: 3rem;
+  }
+
+  .changelog-entry--compact {
+    padding-bottom: 1.5rem;
+  }
+
+  .changelog-entry--compact .changelog-entry__card {
+    padding: 1rem 1.25rem;
   }
 
   .changelog-entry::before {

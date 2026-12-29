@@ -641,8 +641,6 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
         statusLabel: '离线指南预览开发中',
         description: '原生 Kotlin + Jetpack Compose 与 Material 3，支持离线浏览人生指南与本机「我的想做」清单',
       },
-      githubReleasesUrl: 'https://github.com/YunYouJun/life/releases',
-      releasesDescription: '查看开源仓库动态、内容指南数据更新与各平台构建说明',
     },
     fallbackRecord: {
       _id: 'official-life',

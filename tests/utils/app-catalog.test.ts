@@ -100,6 +100,18 @@ describe('app catalog admission, dedupe, and cache isolation', () => {
     expect(yunyan?.changelogPath).toBeNull()
   })
 
+  it('keeps unsupported changelogs and inferred release links out of curated product pages', () => {
+    const catalog = buildProductCatalogItems([])
+    for (const slug of ['yunyan', 'life']) {
+      const item = catalog.find(product => product.slug === slug)
+      expect(item?.changelogPath).toBeNull()
+      expect(item?.meta.changelogPath).toBeNull()
+      expect(item?.meta.clients.githubReleasesUrl).toBeNull()
+    }
+    expect(catalog.find(item => item.slug === 'life')?.meta.clients.iosTestFlightUrl).toBeTruthy()
+    expect(catalog.find(item => item.slug === 'yunmerch')?.changelogPath).toBe('/apps/yunmerch/changelog')
+  })
+
   it('merges products and cloud apps once per canonical slug and supports alias search', () => {
     const items = buildUnifiedExploreItems([
       makeApp('cook', { name: '云食册' }),

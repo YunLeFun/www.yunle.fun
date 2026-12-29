@@ -7,7 +7,7 @@ export interface AppChangelogSource {
   githubRepo: string
   releaseTagPrefix?: string
   githubReleasesUrl: string
-  changelogFileUrl: string
+  changelogFileUrl?: string
 }
 
 export interface AppChangelogEntry {
@@ -19,6 +19,7 @@ export interface AppChangelogEntry {
   platforms: AppChangelogEntryPlatform[]
   bullets: string[]
   upcoming?: boolean
+  installationOnly?: boolean
   source: 'releases-atom' | 'changelog-md'
 }
 
@@ -27,8 +28,10 @@ export interface AppChangelogResponse {
   appName: string
   githubRepo: string
   githubReleasesUrl: string
-  changelogFileUrl: string
-  fetchedAt: string
+  changelogFileUrl?: string
+  fetchedAt: string | null
+  stale: boolean
+  pending?: boolean
   entries: AppChangelogEntry[]
   degraded: boolean
 }
@@ -57,7 +60,6 @@ export const APP_CHANGELOG_SOURCES: Record<string, AppChangelogSource> = {
     releaseTagPrefix: 'studio-',
     githubRepo: 'YunYouJun/saier',
     githubReleasesUrl: 'https://github.com/YunYouJun/saier/releases',
-    changelogFileUrl: 'https://github.com/YunYouJun/saier/blob/main/CHANGELOG.md',
   },
   yunmerch: {
     slug: 'yunmerch',
@@ -65,14 +67,12 @@ export const APP_CHANGELOG_SOURCES: Record<string, AppChangelogSource> = {
     releaseTagPrefix: 'merch-',
     githubRepo: 'YunYouJun/saier',
     githubReleasesUrl: 'https://github.com/YunYouJun/saier/releases',
-    changelogFileUrl: 'https://github.com/YunYouJun/saier/blob/main/CHANGELOG.md',
   },
   cook: {
     slug: 'cook',
     appName: '云食册',
     githubRepo: 'YunYouJun/cook',
     githubReleasesUrl: 'https://github.com/YunYouJun/cook/releases',
-    changelogFileUrl: 'https://github.com/YunYouJun/cook/blob/main/CHANGELOG.md',
   },
   yunbox: {
     slug: 'yunbox',
@@ -81,13 +81,6 @@ export const APP_CHANGELOG_SOURCES: Record<string, AppChangelogSource> = {
     githubReleasesUrl: 'https://github.com/YunLeFun/yunbox/releases',
     changelogFileUrl: 'https://github.com/YunLeFun/yunbox/blob/main/docs/changelog.md',
   },
-  life: {
-    slug: 'life',
-    appName: '云生',
-    githubRepo: 'YunYouJun/life',
-    githubReleasesUrl: 'https://github.com/YunYouJun/life/releases',
-    changelogFileUrl: 'https://github.com/YunYouJun/life/blob/main/CHANGELOG.md',
-  },
 }
 
 const ASSET_BOILERPLATE_RE = /SHA256SUMS|Authenticode|统一下载入口|在账号面板打开「同步服务」/i
@@ -95,7 +88,7 @@ const CONVENTIONAL_COMMIT_STUB_RE = /^(?:feat|fix|chore|ci|docs|test|build|refac
 
 export function getAppChangelogSource(slug?: string | null): AppChangelogSource | null {
   const normalized = slug?.trim().toLowerCase()
-  if (!normalized)
+  if (!normalized || !Object.hasOwn(APP_CHANGELOG_SOURCES, normalized))
     return null
   return APP_CHANGELOG_SOURCES[normalized] ?? null
 }
@@ -192,7 +185,7 @@ export function extractBulletsFromReleaseHtml(rawHtml: string): string[] {
   const allItems = extractListItems(decoded)
   if (allItems.length > 0) {
     const nonBoilerplate = allItems.filter(item => !ASSET_BOILERPLATE_RE.test(item))
-    return dedupeBullets(nonBoilerplate.length > 0 ? nonBoilerplate : allItems)
+    return dedupeBullets(nonBoilerplate)
   }
 
   const paragraphs: string[] = []
@@ -205,10 +198,32 @@ export function extractBulletsFromReleaseHtml(rawHtml: string): string[] {
     pMatch = pRe.exec(decoded)
   }
   if (paragraphs.length > 0)
-    return dedupeBullets(paragraphs)
+    return dedupeBullets(paragraphs.filter(item => !/^SHA256SUMS(?:[.-]\S*)?$/i.test(item)))
 
   const plain = stripHtmlTags(decoded)
-  return plain ? [plain] : []
+  return plain && !ASSET_BOILERPLATE_RE.test(plain) ? [plain] : []
+}
+
+// Native desktop releases may contain only artifact and first-launch instructions.
+// Preserve useful installation details without presenting them as product changes.
+function releaseDetails(html: string, tag: string | null, title: string, githubRepo: string) {
+  const decoded = decodeHtmlEntities(html)
+  const hasDownloads = /<h[23]\b[^>]*>[^<]*\bDownloads\s*<\/h[23]>/i.test(decoded)
+  const changes = hasDownloads
+    ? decoded.replace(/<h[23]\b[^>]*>[^<]*(?:\bDownloads|First-Launch Notes)\s*<\/h[23]>[\s\S]*?(?=<h[23]\b|$)/gi, '')
+    : html
+  const bullets = extractBulletsFromReleaseHtml(changes)
+  const packages = hasDownloads ? extractListItems(decoded) : []
+  const platformHints = packages.filter(line => /^(?:macOS|Windows|Linux|Android|iOS)\s*\(/i.test(line))
+  const platforms = inferPlatformsFromRelease(tag, [title, ...platformHints].join(' '), githubRepo)
+  const only = bullets.length === 1 ? bullets[0] : null
+  const version = only?.match(/^(?:(?:YunMerch|Saier Studio)\s+)?(v?\d+\.\d+\.\d+(?:-\S+)?)$/i)?.[1]
+  const redundant = only && (only === title || only === tag || (version && tag?.endsWith(version)))
+  if (hasDownloads && (!bullets.length || redundant)) {
+    const instructions = packages.filter(line => !/^(?:Official Homepage|Web Online Trial|Release Manifest)\s*:/i.test(line))
+    return { platforms, bullets: dedupeBullets(instructions), installationOnly: true }
+  }
+  return { platforms, bullets: redundant ? [] : bullets }
 }
 
 function readTagText(block: string, tagName: string): string {
@@ -286,17 +301,13 @@ export function parseGitHubReleasesAtom(
       continue
     }
 
-    const bullets = extractBulletsFromReleaseHtml(rawContent)
-    const platforms = inferPlatformsFromRelease(tag, title, githubRepo)
-
     entries.push({
       id: id || `${githubRepo}:${tag ?? title}`,
       tag,
       title,
       date: updated,
       url,
-      platforms,
-      bullets,
+      ...releaseDetails(rawContent, tag, title, githubRepo),
       source: 'releases-atom',
     })
 

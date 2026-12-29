@@ -155,7 +155,7 @@ function handleLaunchClick() {
           <span :class="{ 'max-[420px]:sr-only': latest.platform }">发布于 </span><span class="max-[360px]:sr-only">{{ latest.dateLabel.slice(0, 5) }}</span>{{ latest.dateLabel.slice(5) }}
         </time>
         <span v-if="releaseLink" class="inline-flex items-center gap-0.5 font-medium whitespace-nowrap text-[var(--ylf-accent-blue-text)] underline-offset-4 group-hover:underline">
-          更新日志
+          {{ meta.changelogPath ? '更新日志' : 'GitHub Releases' }}
           <Icon :name="meta.changelogPath ? 'i-lucide-chevron-right' : 'i-lucide-arrow-up-right'" class="size-3.5 max-[360px]:hidden" aria-hidden="true" />
         </span>
       </component>

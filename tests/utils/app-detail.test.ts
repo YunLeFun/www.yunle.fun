@@ -215,6 +215,17 @@ describe('app-detail utilities', () => {
       expect(meta.clients.iosAppStoreUrl).toBe('https://apps.apple.com/app/id123')
     })
 
+    it('keeps an explicit release link separate from an unconfigured changelog', () => {
+      const meta = resolveAppDetailMeta(makeApp('yunyan', {
+        marketShortName: 'yunyan',
+        isOfficial: true,
+        githubRepo: 'YunLeFun/ylf',
+        clients: { githubReleasesUrl: 'https://github.com/YunLeFun/ylf/releases' },
+      }))
+      expect(meta.changelogPath).toBeNull()
+      expect(meta.clients.githubReleasesUrl).toBe('https://github.com/YunLeFun/ylf/releases')
+    })
+
     it('resolves cook and life curated landings cleanly', () => {
       const cookMeta = resolveAppDetailMeta(makeApp('cook', {
         marketShortName: 'cook',

@@ -1,92 +1,20 @@
+import type { H3Event } from 'h3'
 import type { AppChangelogResponse } from '../../shared/utils/app-changelog'
-import {
-  getAppChangelogSource,
-  mergeChangelogEntries,
-  parseChangelogMarkdownUpcoming,
-  parseGitHubReleasesAtom,
-} from '../../shared/utils/app-changelog'
-
-const loadAppChangelog = defineCachedFunction(async (slug: string): Promise<AppChangelogResponse> => {
-  const source = getAppChangelogSource(slug)
-  if (!source)
-    throw createError({ statusCode: 404, statusMessage: 'App changelog not found' })
-
-  const atomUrl = `https://github.com/${source.githubRepo}/releases.atom`
-  const changelogUrl = source.changelogFileUrl.replace(
-    `https://github.com/${source.githubRepo}/blob/main/`,
-    `https://raw.githubusercontent.com/${source.githubRepo}/main/`,
-  )
-
-  const [atomResult, markdownResult] = await Promise.allSettled([
-    $fetch<string>(atomUrl, {
-      responseType: 'text',
-      timeout: 5000,
-      retry: 0,
-      headers: {
-        accept: 'application/atom+xml, application/xml, text/xml',
-      },
-    }),
-    $fetch<string>(changelogUrl, {
-      responseType: 'text',
-      timeout: 4000,
-      retry: 0,
-      headers: {
-        accept: 'text/plain',
-      },
-    }),
-  ])
-
-  if (atomResult.status === 'rejected' && markdownResult.status === 'rejected')
-    throw new Error(`Failed to load changelog sources for ${source.githubRepo}`)
-
-  const released = atomResult.status === 'fulfilled'
-    ? parseGitHubReleasesAtom(atomResult.value, source)
-    : []
-  const upcoming = markdownResult.status === 'fulfilled'
-    ? parseChangelogMarkdownUpcoming(markdownResult.value, source)
-    : []
-
-  return {
-    slug: source.slug,
-    appName: source.appName,
-    githubRepo: source.githubRepo,
-    githubReleasesUrl: source.githubReleasesUrl,
-    changelogFileUrl: source.changelogFileUrl,
-    fetchedAt: new Date().toISOString(),
-    entries: mergeChangelogEntries(upcoming, released),
-    degraded: false,
-  }
-}, {
-  name: 'app-changelog',
-  maxAge: 600,
-  swr: true,
-  getKey: (slug: string) => {
-    const prefix = getAppChangelogSource(slug)?.releaseTagPrefix
-    return prefix ? `${slug}:${prefix}` : slug
-  },
-})
+import { createError, defineEventHandler, getQuery, setResponseHeader } from 'h3'
+import { getAppChangelogSource } from '../../shared/utils/app-changelog'
+import { loadAppChangelog } from '../utils/app-changelog-cache'
 
 export default defineEventHandler(async (event): Promise<AppChangelogResponse> => {
   const query = getQuery(event)
-  const slug = String(query.slug ?? '').trim().toLowerCase()
-  const source = getAppChangelogSource(slug)
+  const source = getAppChangelogSource(String(query.slug ?? ''))
   if (!source)
     throw createError({ statusCode: 404, statusMessage: 'App changelog not found' })
 
-  try {
-    return await loadAppChangelog(source.slug)
-  }
-  catch {
-    setResponseHeader(event, 'cache-control', 'no-store')
-    return {
-      slug: source.slug,
-      appName: source.appName,
-      githubRepo: source.githubRepo,
-      githubReleasesUrl: source.githubReleasesUrl,
-      changelogFileUrl: source.changelogFileUrl,
-      fetchedAt: new Date().toISOString(),
-      entries: [],
-      degraded: true,
-    }
-  }
+  const { waitUntil } = event as H3Event & { waitUntil?: (promise: Promise<unknown>) => void }
+  const mode = query.mode === 'preview' || query.mode === 'wait' ? query.mode : undefined
+  const result = await loadAppChangelog(useStorage(), source, { mode, waitUntil })
+  setResponseHeader(event, 'cache-control', !result.entries.length || result.stale || result.degraded
+    ? 'no-store'
+    : 'public, max-age=30, s-maxage=60')
+  return result
 })
