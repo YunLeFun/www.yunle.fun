@@ -8,8 +8,8 @@
  * 因此：凡是渲染「他人」昵称之处，一律走 displayUserName()；渲染手机号一律走 maskPhone()。
  */
 
-/** 中国大陆手机号：11 位、1[3-9] 开头 */
-const CN_MOBILE_RE = /^1[3-9]\d{9}$/
+/** 中国大陆手机号，包含带 86、+86 前缀的号码 */
+const CN_MOBILE_RE = /^(?:\+?86)?1[3-9]\d{9}$/
 
 /**
  * 手机号脱敏：`15906608053` → `159****8053`。
@@ -18,7 +18,7 @@ const CN_MOBILE_RE = /^1[3-9]\d{9}$/
 export function maskPhone(phone: string): string {
   const s = String(phone ?? '').trim()
   if (CN_MOBILE_RE.test(s))
-    return s.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2')
+    return s.replace(/(\d{3})\d{4}(\d{4})$/, '$1****$2')
   if (/^\d{7,}$/.test(s))
     return `${s.slice(0, 3)}****${s.slice(-2)}`
   return s

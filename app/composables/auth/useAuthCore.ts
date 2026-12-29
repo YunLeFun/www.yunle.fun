@@ -6,6 +6,7 @@ import type { User } from './types'
 import type { UserProfile } from '~/types/social'
 import { isTestAccountFeatureRestriction } from '~/utils/account-feature-restriction'
 import { normalizeAvatarSource } from '~/utils/avatar'
+import { accountLabel } from '~/utils/displayName'
 import { seedPublicProfileCache } from '~/utils/public-profile-client'
 import {
   generateTemporaryUsername,
@@ -137,16 +138,18 @@ export function useTcbAuthCore() {
       // OIDC identifies the account. Only the profile service supplies public display fields.
       const available = !accountAccess.restricted && !profileLookup.failed
       const profile = available ? profileLookup.profile : null
-      const nickname = profile?.nickname?.trim()
+      const login = profile?.login?.trim()
+      const avatar = normalizeAvatarSource(profile?.avatar)
+      const uncustomized = profile?.isDefaultNickname && !avatar && (!login || isTemporaryUsername(login))
       profileLoadFailed.value = !accountAccess.restricted && profileLookup.failed && !preservedFinalizedLogin
-      needsOnboarding.value = available && !nickname
+      needsOnboarding.value = available && (!profile?.nickname?.trim() || !!uncustomized)
       user.value = {
         id: info.sub,
-        login: available ? (profile?.login?.trim() || generateTemporaryUsername(info.sub)) : preservedFinalizedLogin,
+        login: available ? (login || generateTemporaryUsername(info.sub)) : preservedFinalizedLogin,
         email: oidcEmail,
         phone: oidcPhone,
-        nickname: nickname && !looksLikePhone(nickname) ? nickname : generateDefaultNickname(info.sub),
-        avatar: normalizeAvatarSource(profile?.avatar),
+        nickname: accountLabel(profile),
+        avatar,
         description: profile?.description || '',
         gender: '',
         role: 'USER',

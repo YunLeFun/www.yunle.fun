@@ -10,7 +10,7 @@ import {
 /**
  * 新用户首次引导弹层。
  *
- * 公开资料尚无昵称时，useAuthCore 提供展示用的默认名并置位 needsOnboarding。
+ * 资料尚未建立或只有系统分配的默认昵称时，useAuthCore 置位 needsOnboarding。
  * 仅当用户编辑时保存变更，按 UID 记录已引导状态，避免重复打扰。
  */
 const { user, fetchUser, needsOnboarding } = useTcbAuth()

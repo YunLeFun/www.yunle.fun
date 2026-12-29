@@ -547,8 +547,28 @@ describe('auth session persistence & dual-layer synchronization', () => {
     const fetched = await fetchPromise
 
     expect(fetched?.id).toBe('uid-9')
-    expect(fetched?.nickname).toMatch(/^云游者_/)
+    expect(fetched?.nickname).toBe('云乐坊账号')
     expect(core.needsOnboarding.value).toBe(true)
+    expect(h.upsertMyProfile).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { nickname: '云游者_uymn', isDefaultNickname: true, login: null, onboarding: true },
+    { nickname: '云游者_uymn', isDefaultNickname: true, login: 'alice', onboarding: false },
+    { nickname: '云游者_abcd', isDefaultNickname: false, login: null, onboarding: false },
+    { nickname: '小云', isDefaultNickname: false, login: null, onboarding: false },
+  ])('uses the server nickname without writing it back, onboarding=$onboarding ($nickname)', async ({ nickname, isDefaultNickname, login, onboarding }) => {
+    h.auth.getSession.mockResolvedValue({
+      data: { session: { access_token: 'access-default', user: { id: 'u1' } } },
+      error: null,
+    })
+    h.userInfo = { sub: 'u1', name: '用户1234', picture: 'https://assets.yunle.fun/avatars/old.webp' }
+    h.getProfile.mockResolvedValueOnce({ userId: 'u1', login, nickname, isDefaultNickname, avatar: null })
+    const core = useTcbAuthCore()
+    const fetched = await core.fetchUser()
+    expect(fetched?.nickname).toBe(nickname)
+    expect(fetched?.avatar).toBeFalsy()
+    expect(core.needsOnboarding.value).toBe(onboarding)
     expect(h.upsertMyProfile).not.toHaveBeenCalled()
   })
 
@@ -586,7 +606,7 @@ describe('auth session persistence & dual-layer synchronization', () => {
 
     expect(fetched?.id).toBe('uid-10')
     expect(fetched?.login).toBeNull()
-    expect(fetched?.nickname).toMatch(/^云游者_/)
+    expect(fetched?.nickname).toBe('云乐坊账号')
     expect(fetched?.avatar).toBeFalsy()
     expect(core.profileLoadFailed.value).toBe(true)
     expect(h.upsertMyProfile).not.toHaveBeenCalled()

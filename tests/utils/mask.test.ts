@@ -5,6 +5,7 @@ describe('maskPhone', () => {
   it('脱敏标准 11 位手机号', () => {
     expect(maskPhone('15906608053')).toBe('159****8053')
     expect(maskPhone('13800138000')).toBe('138****8000')
+    expect(maskPhone('+8613800138000')).toBe('+86138****8000')
   })
 
   it('容忍首尾空白', () => {

@@ -8,6 +8,8 @@ export interface UserProfile {
   login: string | null
   /** 昵称 */
   nickname: string
+  /** 仅当使用资料服务为该 UID 生成的默认昵称时为 true。 */
+  isDefaultNickname?: boolean
   /** 头像 URL */
   avatar: string | null
   /** 简介 */
