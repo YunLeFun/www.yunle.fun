@@ -4,7 +4,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { useState } from '#imports'
+import { useRuntimeConfig, useState } from '#imports'
 import LoginPage from '../../app/pages/login.vue'
 import SignupPage from '../../app/pages/signup.vue'
 
@@ -21,7 +21,6 @@ async function mount(route = '/login') {
     global: {
       stubs: {
         Icon: true,
-        AuthEntryBanner: true,
       },
     },
   })
@@ -50,13 +49,30 @@ describe('login interface', () => {
     const wrapper = await mount('/login?redirect=/wallet')
 
     expect(wrapper.find('[data-testid="oidc-login-entry"]').exists()).toBe(true)
+    expect(wrapper.get('h1').text()).toBe('登录云乐坊')
+    expect(wrapper.get('.auth-pass__flight').attributes('aria-hidden')).toBe('true')
+    const host = new URL(useRuntimeConfig().public.authOrigin || 'https://auth.yunle.fun').host
+    expect(wrapper.get('.auth-pass__notice bdi').text()).toBe(host)
+    expect(wrapper.text()).toContain('登录后前往钱包')
     const loginButton = wrapper.get('[data-testid="oidc-login-button"]')
     expect(loginButton.text()).toContain('前往 YunLeFun ID 登录')
+    expect(loginButton.attributes('aria-describedby')).toBe(wrapper.get('.auth-pass__notice').attributes('id'))
 
     await loginButton.trigger('click')
     await flushPromises()
 
     expect(h.state.auth.startLogin).toHaveBeenCalledExactlyOnceWith({ redirect: '/wallet' })
+  })
+
+  it('keeps the complete device code separate from the decorative flight', async () => {
+    const redirect = '/link?code=ABCD-EFGH'
+    const wrapper = await mount(`/login?redirect=${encodeURIComponent(redirect)}`)
+    expect(wrapper.get('h1').text()).toBe('登录以授权桌面应用')
+    expect(wrapper.get('code').text()).toBe('ABCD-EFGH')
+    expect(wrapper.get('code').attributes('aria-label')).toBe('设备码 A B C D - E F G H')
+    expect(wrapper.get('[data-testid="oidc-login-button"]').text()).toContain('登录并继续')
+    await wrapper.get('[data-testid="oidc-login-button"]').trigger('click')
+    expect(h.state.auth.startLogin).toHaveBeenCalledExactlyOnceWith({ redirect })
   })
 
   it('prevents duplicate OIDC redirects while login redirect is already pending', async () => {
@@ -69,6 +85,8 @@ describe('login interface', () => {
     const loginButton = wrapper.get('[data-testid="oidc-login-button"]')
     await loginButton.trigger('click')
     expect(loginButton.attributes('disabled')).toBeDefined()
+    expect(loginButton.attributes('aria-busy')).toBe('true')
+    expect(loginButton.get('[aria-live="polite"]').text()).toContain('正在前往 YunLeFun ID')
     expect(h.state.auth.startLogin).toHaveBeenCalledTimes(1)
 
     await loginButton.trigger('click')
@@ -100,6 +118,8 @@ describe('login interface', () => {
       color: 'error',
     }))
     expect(loginButton.attributes('disabled')).toBeUndefined()
+    expect(loginButton.attributes('aria-busy')).toBeUndefined()
+    expect(loginButton.text()).toBe('前往 YunLeFun ID 登录')
   })
 
   it('passes screenHint=signup and preserves redirect from /signup', async () => {
@@ -108,14 +128,17 @@ describe('login interface', () => {
       global: {
         stubs: {
           Icon: true,
-          AuthEntryBanner: true,
         },
       },
     })
     wrappers.push(wrapper)
     await flushPromises()
 
+    expect(wrapper.get('h1').text()).toBe('创建 YunLeFun ID')
+    expect(wrapper.get('a[href^="/login"]').attributes('href')).toBe('/login?redirect=%2Fwallet')
+    expect(wrapper.text()).toContain('登录后前往钱包')
     const signupBtn = wrapper.get('[data-testid="oidc-signup-button"]')
+    expect(signupBtn.text()).toBe('前往 YunLeFun ID 注册 / 登录')
     await signupBtn.trigger('click')
     await flushPromises()
 

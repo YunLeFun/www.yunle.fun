@@ -43,6 +43,7 @@ const deviceCode = computed(() => entry.value.kind === 'device' ? entry.value.us
   font-size: 1.125rem;
   font-weight: 600;
   letter-spacing: 0.16em;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 </style>

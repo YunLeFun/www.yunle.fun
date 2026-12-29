@@ -6,24 +6,34 @@ import { ref } from 'vue'
 import { useDesktopDevices } from '../../app/composables/useDesktopDevices'
 import LinkPage from '../../app/pages/link.vue'
 
-const { getSession } = vi.hoisted(() => ({
+const { getSession, route } = vi.hoisted(() => ({
+  route: { query: {} as { code?: string | string[] } },
   getSession: vi.fn(),
 }))
+mockNuxtImport('useRoute', () => () => route)
 mockNuxtImport('useYunleAuthClient', () => () => ({ getSession }))
-mockNuxtImport('useTcbAuth', () => () => ({ user: ref({ id: 'user-1' }) }))
+mockNuxtImport('useTcbAuth', () => () => ({ user: ref({ id: 'user-1', nickname: '云游君' }) }))
 
 const userCode = 'ABCD-1234'
 const device = { appId: 'yunle', deviceId: 'd1', deviceName: 'Laptop', createdAt: 1, lastSeenAt: 2 }
-const consent = { displayName: '云乐坊', scope: [], deviceName: device.deviceName }
+const consent = {
+  displayName: '云乐坊',
+  clientId: 'desktop-test',
+  scope: ['membership:read', 'ai:usage', 'other:read'],
+  deviceName: device.deviceName,
+}
 
 function httpResponse(body: unknown, status = 200) {
   return Object.assign(Response.json(body, { status }), { _data: body })
 }
 
+function mountPage() {
+  // 原生 submit 按钮只有在表单挂进文档后才会触发提交。
+  return mountSuspended(LinkPage, { attachTo: document.body })
+}
+
 async function mountLink() {
-  const page = await mountSuspended(LinkPage, {
-    global: { stubs: { Icon: true, AppButton: { template: '<button><slot /></button>' } } },
-  })
+  const page = await mountPage()
   await page.get('input').setValue(userCode)
   await page.get('button').trigger('click')
   await flushPromises()
@@ -32,6 +42,7 @@ async function mountLink() {
 
 beforeEach(() => {
   getSession.mockReset()
+  route.query = {}
 })
 enableAutoUnmount(afterEach)
 afterEach(() => vi.restoreAllMocks())
@@ -51,6 +62,82 @@ describe('desktop-auth via Bearer', () => {
     }
   }
 
+  it('requires one complete code and describes it without granting access', async () => {
+    const checkRequests = setupTransport(consent)
+    const page = await mountPage()
+    expect(page.get('.auth-pass__flight').attributes('aria-hidden')).toBe('true')
+    const input = page.get('input')
+    expect(page.get('label').attributes('for')).toBe(input.attributes('id'))
+    expect(page.get('.auth-pass__stub button').attributes('type')).toBe('submit')
+    for (const invalid of ['', '   ', 'ABC', 'ABCD-12345', 'ABC!-1234']) {
+      await input.setValue(invalid)
+      expect(page.get('button').attributes('disabled')).toBeDefined()
+      await page.get('form').trigger('submit')
+    }
+    checkRequests()
+    await input.setValue(' abcd 1234 ')
+    expect(page.get('button').attributes('disabled')).toBeUndefined()
+    checkRequests()
+    await page.get('form').trigger('submit')
+    await flushPromises()
+    expect(page.get('code').text()).toBe(userCode)
+    expect(document.activeElement).toBe(page.get('h1').element)
+    expect(page.get('code').attributes('aria-label')).toBe('授权码 A B C D - 1 2 3 4')
+    expect(page.text()).toContain('云游君')
+    expect(page.text()).toContain('Laptop')
+    expect(page.text()).toContain(consent.clientId)
+    expect(page.text()).toContain('读取你的会员等级与到期时间')
+    expect(page.text()).toContain('此权限不能调用模型或扣除点数')
+    expect(page.text()).toContain('other:read')
+    expect(page.get('.auth-pass__stub').findAll('button').map(el => el.text())).toEqual(['拒绝', '授权'])
+    checkRequests({ action: 'describeDevice', userCode, errorFormat: 'result' })
+  })
+
+  it('checks a complete link code once and waits for an explicit decision', async () => {
+    route.query.code = 'abcd1234'
+    const checkRequests = setupTransport(consent)
+    const page = await mountPage()
+    await flushPromises()
+    expect(page.get('code').text()).toBe(userCode)
+    await page.get('form').trigger('submit')
+    checkRequests({ action: 'describeDevice', userCode, errorFormat: 'result' })
+  })
+
+  it('does not pick an ambiguous code from a link', async () => {
+    route.query.code = [userCode, 'EFGH-2345']
+    const checkRequests = setupTransport()
+    const page = await mountPage()
+    expect(page.get('input').element.value).toBe('')
+    checkRequests()
+  })
+
+  it.each(['拒绝', '授权'])('locks both actions while %s is pending', async (label) => {
+    const checkRequests = setupTransport(consent)
+    const page = await mountLink()
+    let finish!: (value: ReturnType<typeof httpResponse>) => void
+    vi.mocked($fetch.raw).mockReturnValueOnce(new Promise((resolve) => {
+      finish = resolve
+    }))
+    const buttons = page.findAll('button')
+    const selected = buttons.find(button => button.text() === label)!
+    await selected.trigger('click')
+    await flushPromises()
+    expect(selected.attributes('aria-busy')).toBe('true')
+    for (const button of buttons) {
+      expect(button.attributes('disabled')).toBeDefined()
+      await button.trigger('click')
+    }
+    checkRequests(
+      { action: 'describeDevice', userCode, errorFormat: 'result' },
+      { action: label === '授权' ? 'approveDevice' : 'denyDevice', userCode, errorFormat: 'result' },
+    )
+    finish(httpResponse({ ok: true }))
+    await flushPromises()
+    expect(page.find('button').exists()).toBe(false)
+    expect(page.find('code').exists()).toBe(false)
+    expect(page.find('.auth-pass__stub').exists()).toBe(false)
+  })
+
   it.each([
     ['approveDevice', '授权', '授权成功'],
     ['denyDevice', '拒绝', '已拒绝授权'],
@@ -61,13 +148,40 @@ describe('desktop-auth via Bearer', () => {
     await page.findAll('button').find(button => button.text() === label)!.trigger('click')
     await flushPromises()
     expect(page.text()).toContain(confirmation)
+    expect(document.activeElement).toBe(page.get('h1').element)
     checkRequests({ action: 'describeDevice', userCode, errorFormat: 'result' }, { action, userCode, errorFormat: 'result' })
+  })
+
+  it('rejects an incomplete description and never shows provider text', async () => {
+    const checkRequests = setupTransport({ clientId: 'desktop-test', message: 'internal failure' })
+    const page = await mountLink()
+    expect(page.get('h1').text()).toContain('无法授权')
+    expect(page.text()).not.toContain('internal failure')
+    expect(page.findAll('button').map(button => button.text())).toEqual(['手动输入授权码'])
+    checkRequests({ action: 'describeDevice', userCode, errorFormat: 'result' })
+  })
+
+  it('allows a new code after a malformed link without sending the original value', async () => {
+    route.query.code = 'XYZ'
+    const checkRequests = setupTransport(consent)
+    const page = await mountPage()
+    expect(page.text()).toContain('授权码格式有误')
+    checkRequests()
+    await page.get('input').setValue(userCode)
+    expect(page.text()).not.toContain('授权码格式有误')
+    await page.get('button').trigger('click')
+    await flushPromises()
+    expect(page.get('code').text()).toBe(userCode)
+    checkRequests({ action: 'describeDevice', userCode, errorFormat: 'result' })
   })
 
   it('shows an expired code from a result envelope', async () => {
     const checkRequests = setupTransport({ ok: false, error: { code: 'device_code_expired' } })
     const page = await mountLink()
-    expect(page.text()).toContain('授权码已过期')
+    expect(page.get('[role="alert"]').text()).toContain('授权码已过期')
+    await page.get('button').trigger('click')
+    expect(page.get('input').element.value).toBe('')
+    expect(page.get('button').attributes('disabled')).toBeDefined()
     checkRequests({ action: 'describeDevice', userCode, errorFormat: 'result' })
   })
 

@@ -3,17 +3,11 @@ import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
 import { Card } from '@/components/ui/card'
 
 const route = useRoute()
-const showMascot = computed(() => route.path === '/login' || route.path === '/signup')
-const passwordFocused = shallowRef(false)
-
-function trackFocus(event: FocusEvent) {
-  const target = event.target
-  passwordFocused.value = target instanceof HTMLInputElement && target.type === 'password'
-}
+const boarding = computed(() => route.name === 'login' || route.name === 'signup' || route.name === 'link')
 </script>
 
 <template>
-  <div class="ylf-auth-shell relative min-h-screen min-h-dvh overflow-x-hidden">
+  <div class="ylf-auth-shell relative min-h-screen min-h-dvh overflow-x-hidden" :class="{ 'ylf-auth-boarding': boarding }">
     <div class="ylf-auth-clouds pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
       <YlfCuteCloud shape="long" class="ylf-auth-cloud ylf-auth-cloud--near" />
       <YlfCuteCloud shape="small" class="ylf-auth-cloud ylf-auth-cloud--far" />
@@ -34,13 +28,12 @@ function trackFocus(event: FocusEvent) {
       </AppButton>
     </div>
 
-    <!-- 各端统一顶部锚定，避免短授权状态贴底并被系统浏览器工具栏遮挡。 -->
-    <!-- 长表单向下生长，由页面自然滚动承接；安全区留白放在卡片外。 -->
+    <!-- 短状态和长设备码都从安全区下方开始，内容超高时由页面自然滚动。 -->
     <main class="ylf-auth-main relative z-10 flex min-h-screen min-h-dvh flex-col items-center justify-start px-4 pt-[calc(env(safe-area-inset-top)_+_5rem)] pb-[calc(env(safe-area-inset-bottom)_+_1rem)] sm:px-6 sm:pb-6 sm:pt-[clamp(4.75rem,8vh,7rem)]">
+      <slot v-if="boarding" />
       <Card
+        v-else
         class="ylf-auth-card ylf-liquid-surface ylf-liquid-surface--strong relative isolate mx-auto w-full max-w-sm gap-0 border py-0 ring-0"
-        @focusin="trackFocus"
-        @focusout="passwordFocused = false"
       >
         <div class="ylf-auth-card-content relative z-10 space-y-5 p-4 sm:p-5">
           <div class="flex min-h-8 items-center justify-between gap-3 border-b border-border/60 pb-4 shadow-[0_1px_0_0_var(--ylf-liquid-specular-side)]">
@@ -48,13 +41,6 @@ function trackFocus(event: FocusEvent) {
               <YlfLogo class="h-5 w-7 text-primary" aria-hidden="true" />
               云乐坊账号
             </NuxtLink>
-            <YlfCuteCloud
-              v-if="showMascot"
-              class="ylf-auth-mascot"
-              face
-              :animated="false"
-              :look="passwordFocused ? { x: -1, y: -1 } : { x: -0.6, y: 0.5 }"
-            />
           </div>
           <slot />
         </div>
@@ -116,12 +102,6 @@ function trackFocus(event: FocusEvent) {
   opacity: 0.16;
 }
 
-.ylf-auth-mascot {
-  width: 3rem;
-  flex: none;
-  filter: drop-shadow(-2px 3px 0 color-mix(in srgb, var(--ylf-paper-shadow-color) 24%, transparent));
-}
-
 .ylf-auth-back {
   border: 1px solid var(--ylf-liquid-control-border);
   background-color: var(--ylf-liquid-control-bg);
@@ -154,6 +134,28 @@ function trackFocus(event: FocusEvent) {
   .ylf-auth-main {
     padding-top: calc(env(safe-area-inset-top) + 4rem);
     padding-bottom: 1rem;
+  }
+}
+
+.ylf-auth-boarding {
+  --ylf-paper-grain: none;
+  /* 深色模式只剩一层光晕，不沿用纸纹的 64px 平铺。 */
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+.ylf-auth-boarding .ylf-auth-cloud {
+  opacity: 0.35;
+  filter: none;
+}
+
+.dark .ylf-auth-boarding .ylf-auth-cloud {
+  opacity: 0.1;
+}
+
+@media (min-width: 640px) and (min-height: 640px) {
+  .ylf-auth-boarding .ylf-auth-main {
+    padding-top: clamp(6rem, 20svh, 15rem);
   }
 }
 </style>
