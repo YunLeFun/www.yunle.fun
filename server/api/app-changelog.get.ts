@@ -10,9 +10,13 @@ export default defineEventHandler(async (event): Promise<AppChangelogResponse> =
   if (!source)
     throw createError({ statusCode: 404, statusMessage: 'App changelog not found' })
 
+  const page = query.page ?? '1'
+  if (typeof page !== 'string' || !/^[1-9]\d{0,3}$/.test(page))
+    throw createError({ statusCode: 400, statusMessage: 'Invalid changelog page' })
+
   const { waitUntil } = event as H3Event & { waitUntil?: (promise: Promise<unknown>) => void }
   const mode = query.mode === 'preview' || query.mode === 'wait' ? query.mode : undefined
-  const result = await loadAppChangelog(useStorage(), source, { mode, waitUntil })
+  const result = await loadAppChangelog(useStorage(), source, { mode, page: Number(page), waitUntil })
   setResponseHeader(event, 'cache-control', !result.entries.length || result.stale || result.degraded
     ? 'no-store'
     : 'public, max-age=30, s-maxage=60')

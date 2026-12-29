@@ -1,5 +1,5 @@
 import type { AppChangelogEntry, AppChangelogResponse, AppChangelogSource } from '#shared/utils/app-changelog'
-import { APP_CHANGELOG_PLATFORM_LABELS } from '#shared/utils/app-changelog'
+import { APP_CHANGELOG_PLATFORM_LABELS, CHANGELOG_CATEGORIES } from '#shared/utils/app-changelog'
 
 function validEntry(entry: AppChangelogEntry, source: AppChangelogSource): boolean {
   if (!entry || typeof entry.id !== 'string' || typeof entry.title !== 'string' || typeof entry.url !== 'string'
@@ -9,9 +9,16 @@ function validEntry(entry: AppChangelogEntry, source: AppChangelogSource): boole
     return false
   }
 
+  if (entry.groups !== undefined && (!Array.isArray(entry.groups)
+    || !entry.groups.every((group, i, all) => group && Object.hasOwn(CHANGELOG_CATEGORIES, group.category)
+      && Number.isSafeInteger(group.start) && group.start < entry.bullets.length
+      && (i === 0 ? group.start === 0 : group.start > all[i - 1]!.start)))) {
+    return false
+  }
+
   if (entry.source === 'changelog-md')
     return entry.upcoming === true && entry.tag === null && entry.url === source.changelogFileUrl
-  return entry.source === 'releases-atom' && !entry.upcoming
+  return (entry.source === 'releases' || entry.source === 'releases-atom') && !entry.upcoming
     && typeof entry.tag === 'string' && entry.tag.startsWith(source.releaseTagPrefix ?? '')
     && (entry.url === source.githubReleasesUrl || entry.url.startsWith(`${source.githubReleasesUrl}/tag/`))
 }
@@ -24,8 +31,8 @@ export function resolveAppChangelogSnapshot(
   const key = `ylf:app-changelog:v1:${source.slug}`
   try {
     if (current && !current.stale && !current.degraded && current.entries.length && current.fetchedAt) {
-      const { fetchedAt, entries } = current
-      localStorage.setItem(key, JSON.stringify({ fetchedAt, entries }))
+      const { fetchedAt, entries, nextPage } = current
+      localStorage.setItem(key, JSON.stringify({ fetchedAt, entries, nextPage }))
       return current
     }
 
@@ -39,7 +46,9 @@ export function resolveAppChangelogSnapshot(
     }
     if (current?.entries.length && !current.degraded && current.fetchedAt && Date.parse(current.fetchedAt) >= Date.parse(saved.fetchedAt))
       return current
-    return { ...source, entries: saved.entries, fetchedAt: saved.fetchedAt, stale: true, degraded: false }
+    if (saved.nextPage !== undefined && (!Number.isSafeInteger(saved.nextPage) || saved.nextPage < 2))
+      return current
+    return { ...source, entries: saved.entries, nextPage: saved.nextPage, fetchedAt: saved.fetchedAt, stale: true, degraded: false }
   }
   catch {
     // Quota, blocked storage or an invalid previous value must not interrupt rendering.

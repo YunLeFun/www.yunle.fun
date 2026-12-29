@@ -54,6 +54,9 @@ describe('public changelog browser fallback', () => {
       JSON.stringify(response(studio)),
       JSON.stringify({ ...current, entries: [{ ...current.entries[0], url: 'https://other.example/' }] }),
       JSON.stringify({ ...current, entries: [{ ...current.entries[0], platforms: null }] }),
+      JSON.stringify({ ...current, nextPage: 'unsafe' }),
+      JSON.stringify({ ...current, entries: [{ ...current.entries[0], bullets: ['a'], groups: [{ category: 'random', start: 0 }] }] }),
+      JSON.stringify({ ...current, entries: [{ ...current.entries[0], bullets: ['a'], groups: [{ category: 'fix', start: 12 }] }] }),
     ]) {
       copies.set(key, raw)
       expect(resolveAppChangelogSnapshot(merch, undefined)).toBeUndefined()

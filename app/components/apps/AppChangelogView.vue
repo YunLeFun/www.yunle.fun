@@ -4,6 +4,7 @@ import { resolveCanonicalProductSlug } from '#shared/config/products'
 import { getAppChangelogSource } from '#shared/utils/app-changelog'
 import { isValidReleasePrefix } from '#shared/utils/client-release-manifest'
 import { useAppChangelog } from '~/composables/useAppChangelog'
+import { useAppChangelogHistory } from '~/composables/useAppChangelogHistory'
 import { getAppLandingConfig, resolveLandingClientOverrides } from '~/config/app-landings'
 import { formatAppDateTime } from '~/utils/app-date'
 import { resolveAppDetailMeta } from '~/utils/app-detail'
@@ -50,6 +51,7 @@ const { data: hasNativeDownloads } = useAsyncData(`app-changelog-downloads:${slu
 
 const changelog = source ? await useAppChangelog(source) : null
 const data = computed(() => changelog?.data.value)
+const { entries, nextPage, loading, loadError, loadOlder } = useAppChangelogHistory(data)
 const isDegraded = computed(() => Boolean(changelog?.error.value || data.value?.degraded))
 const lastSync = computed(() => data.value?.stale && data.value.fetchedAt
   ? formatAppDateTime(Date.parse(data.value.fetchedAt))
@@ -86,9 +88,13 @@ const lastSync = computed(() => data.value?.stale && data.value.fetchedAt
       </SubpageHero>
 
       <AppChangelogTimeline
-        v-if="data?.entries.length"
-        :entries="data.entries"
+        v-if="data && (entries.length || nextPage)"
+        :entries="entries"
+        :has-more="Boolean(nextPage)"
+        :loading="loading"
+        :load-error="loadError"
         :show-latest="!data.stale && !isDegraded"
+        @more="loadOlder"
       >
         <template #actions>
           <AppButton

@@ -10,15 +10,18 @@ const merch = 'merch-v0.2.1'
 const studio = 'studio-v0.5.5'
 
 function feed(...tags: string[]) {
-  return new Response(`<feed>${tags.map(tag =>
-    `<entry><link href="https://github.com/YunYouJun/saier/releases/tag/${tag}"/></entry>`).join('')}</feed>`)
+  return Response.json(tags.map(tag => ({
+    tag_name: tag,
+    published_at: '2026-12-12T12:00:00Z',
+    body_html: '<h3>更新内容</h3><h4>✨ 新功能</h4><ul><li>新增模板</li></ul>',
+  })))
 }
 
-function request(slug: string, mode?: 'preview' | 'wait') {
+function request(slug: string, mode?: 'preview' | 'wait', page?: string) {
   const background: Promise<unknown>[] = []
   const headers: Record<string, string> = {}
   const event = {
-    path: `/api/app-changelog?slug=${slug}${mode ? `&mode=${mode}` : ''}`,
+    path: `/api/app-changelog?slug=${slug}${mode ? `&mode=${mode}` : ''}${page ? `&page=${page}` : ''}`,
     node: { res: { setHeader: (key: string, value: string) => { headers[key] = value } } },
     waitUntil: (job: Promise<unknown>) => background.push(job),
   } as unknown as H3Event
@@ -53,12 +56,71 @@ describe('app changelog snapshots', () => {
     expect(c).toEqual(a)
     expect(await storage.getKeys()).toHaveLength(2)
     expect(upstream).toHaveBeenCalledTimes(1)
-    expect(upstream).toHaveBeenCalledWith('https://github.com/YunYouJun/saier/releases.atom', expect.objectContaining({ credentials: 'omit' }))
+    expect(upstream).toHaveBeenCalledWith('https://api.github.com/repos/YunYouJun/saier/releases?per_page=10&page=1', expect.objectContaining({ credentials: 'omit' }))
     vi.advanceTimersByTime(599_999)
     const fresh = request('yunmerch', 'wait')
     expect(await fresh.result).toEqual(a)
     expect(fresh.headers['cache-control']).toContain('public')
     expect(upstream).toHaveBeenCalledTimes(1)
+  })
+
+  it('loads older public releases once per page and never edits the first page or repeats upcoming notes', async () => {
+    for (const invalid of ['-1', '0', '2.1', '99999', '1%26foo', 'bar'])
+      await expect(request('saier', 'wait', invalid).result).rejects.toMatchObject({ statusCode: 400 })
+    expect(upstream).not.toHaveBeenCalled()
+    const latest = feed('v2')
+    latest.headers.set('Link', '<https://api.github.com/example?page=2>; rel="next"')
+    upstream.mockResolvedValueOnce(latest).mockResolvedValueOnce(new Response('## 未发布\n- 待发'))
+    const first = await request('todo', 'preview').result
+    expect(first).toMatchObject({ nextPage: 2, entries: [{ upcoming: true }, { tag: 'v2' }] })
+    upstream.mockResolvedValueOnce(feed('v1'))
+    const second = await request('todo', 'wait', '2').result
+    expect(second.nextPage).toBeUndefined()
+    expect(second.entries.map(entry => entry.tag)).toEqual(['v1'])
+    expect(second.entries[0]?.groups).toEqual([{ start: 0, category: 'feature' }])
+    expect(await request('todo', 'wait').result).toEqual(first)
+    expect(await request('todo', 'wait', '2').result).toEqual(second)
+    expect(upstream).toHaveBeenCalledTimes(3)
+    expect(upstream.mock.calls[2]?.[0]).toContain('per_page=10&page=2')
+  })
+
+  it('stops at the first product builds instead of paging through unrelated packages', async () => {
+    const history = feed(merch, 'merch-macos-v0.1.1', 'merch-windows-v0.1.1', studio)
+    history.headers.set('Link', '<https://api.github.com/example?page=2>; rel="next"')
+    upstream.mockResolvedValueOnce(history)
+    const [a, b] = await Promise.all([request('yunmerch').result, request('saier').result])
+    expect(a.nextPage).toBeUndefined()
+    expect(b.nextPage).toBe(2)
+    expect(upstream).toHaveBeenCalledTimes(1)
+  })
+
+  it('uses publication dates and skips drafts, unpublished tags and unrelated products', async () => {
+    const record = {
+      tag_name: merch,
+      published_at: '2026-12-20T12:00:00Z',
+      updated_at: '2026-12-30T12:00:00Z',
+      body_html: null,
+    }
+    upstream.mockResolvedValueOnce(Response.json([record, { ...record, draft: true }, { ...record, published_at: null }, { ...record, tag_name: studio }]))
+    const result = await request('yunmerch').result
+    expect(result.entries).toHaveLength(1)
+    expect(result.entries[0]).toMatchObject({ tag: merch, date: '2026-12-20T12:00:00.000Z', bullets: [] })
+  })
+
+  it('can read public release pages during GitHub rate limiting and falls back to Atom on a cold failure', async () => {
+    const html = `<section id="release-${merch}">
+      <a href="/YunYouJun/saier/releases/tag/${merch}">云造</a>
+      <relative-time datetime="2026-12-01T12:34:56Z"></relative-time>
+      <div data-test-selector="body-content"><h3>更新内容</h3><h4>🐛 问题修复</h4><ul><li>修复闪退</li></ul></div>
+      </section><a class="next_page" rel="next" href="/next">Next</a>`
+    upstream.mockResolvedValueOnce(new Response('', { status: 403 })).mockResolvedValueOnce(new Response(html))
+    expect(await request('yunmerch').result).toMatchObject({
+      nextPage: 2,
+      entries: [{ title: '云造', date: '2026-12-01T12:34:56.000Z', groups: [{ category: 'fix', start: 0 }] }],
+    })
+    expect(upstream.mock.calls[1]?.[0]).toBe('https://github.com/YunYouJun/saier/releases?page=1')
+    upstream.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(new Response(`<feed><entry><link href="https://github.com/YunYouJun/saier/releases/tag/${studio}"/></entry></feed>`))
+    expect((await request('saier').result).entries[0]?.source).toBe('releases-atom')
   })
 
   it('serves a bundled snapshot before a hanging body times out, then recovers without losing the sync time', async () => {
@@ -178,7 +240,8 @@ describe('app changelog snapshots', () => {
     vi.advanceTimersByTime(30_000)
     upstream.mockResolvedValueOnce(feed('v1'))
     expect(await request('todo', 'wait').result).toMatchObject({ degraded: false, stale: false, entries: [{ upcoming: true }, { tag: 'v1' }] })
-    expect(upstream).toHaveBeenCalledTimes(3)
+    expect(upstream).toHaveBeenCalledTimes(4)
+    expect(upstream.mock.calls.filter(([url]) => String(url).includes('raw.githubusercontent.com'))).toHaveLength(1)
   })
 
   it('keeps usable results when the cache is unavailable', async () => {

@@ -6,9 +6,19 @@ export interface AppChangelogSource {
   appName: string
   githubRepo: string
   releaseTagPrefix?: string
+  /** A shared repository can contain years of unrelated releases before the first desktop builds. */
+  firstReleaseTags?: readonly string[]
   githubReleasesUrl: string
   changelogFileUrl?: string
 }
+
+export const CHANGELOG_CATEGORIES = {
+  feature: '新功能',
+  improvement: '体验优化',
+  fix: '问题修复',
+} as const
+
+export type ChangelogCategory = keyof typeof CHANGELOG_CATEGORIES
 
 export interface AppChangelogEntry {
   id: string
@@ -18,9 +28,11 @@ export interface AppChangelogEntry {
   url: string
   platforms: AppChangelogEntryPlatform[]
   bullets: string[]
+  /** Indexes into bullets keep the wire format compact and flat clients compatible. */
+  groups?: { category: ChangelogCategory, start: number }[]
   upcoming?: boolean
   installationOnly?: boolean
-  source: 'releases-atom' | 'changelog-md'
+  source: 'releases-atom' | 'releases' | 'changelog-md'
 }
 
 export interface AppChangelogResponse {
@@ -32,6 +44,7 @@ export interface AppChangelogResponse {
   fetchedAt: string | null
   stale: boolean
   pending?: boolean
+  nextPage?: number
   entries: AppChangelogEntry[]
   degraded: boolean
 }
@@ -58,6 +71,7 @@ export const APP_CHANGELOG_SOURCES: Record<string, AppChangelogSource> = {
     slug: 'saier',
     appName: '云绘',
     releaseTagPrefix: 'studio-',
+    firstReleaseTags: ['studio-v0.1.0'],
     githubRepo: 'YunYouJun/saier',
     githubReleasesUrl: 'https://github.com/YunYouJun/saier/releases',
   },
@@ -65,6 +79,7 @@ export const APP_CHANGELOG_SOURCES: Record<string, AppChangelogSource> = {
     slug: 'yunmerch',
     appName: '云造',
     releaseTagPrefix: 'merch-',
+    firstReleaseTags: ['merch-macos-v0.1.1', 'merch-windows-v0.1.1'],
     githubRepo: 'YunYouJun/saier',
     githubReleasesUrl: 'https://github.com/YunYouJun/saier/releases',
   },
@@ -143,7 +158,7 @@ export function inferPlatformsFromRelease(
   return found.size > 0 ? Array.from(found) : ['general']
 }
 
-function dedupeBullets(items: string[], max = 20): string[] {
+function dedupeBullets(items: string[]): string[] {
   const seen = new Set<string>()
   const result: string[] = []
   for (const raw of items) {
@@ -152,8 +167,6 @@ function dedupeBullets(items: string[], max = 20): string[] {
       continue
     seen.add(cleaned)
     result.push(cleaned)
-    if (result.length >= max)
-      break
   }
   return result
 }
@@ -204,6 +217,33 @@ export function extractBulletsFromReleaseHtml(rawHtml: string): string[] {
   return plain && !ASSET_BOILERPLATE_RE.test(plain) ? [plain] : []
 }
 
+function groupedChanges(html: string): Pick<AppChangelogEntry, 'bullets' | 'groups'> | undefined {
+  const section = /<h[23]\b[^>]*>\s*更新内容\s*<\/h[23]>([\s\S]*?)(?=<h[123]\b|$)/i.exec(html)?.[1]
+  if (!section)
+    return
+
+  const bullets: string[] = []
+  const groups: NonNullable<AppChangelogEntry['groups']> = []
+  const seen = new Set<string>()
+  for (const [, heading, body] of section.matchAll(/<h4\b[^>]*>([\s\S]*?)<\/h4>([\s\S]*?)(?=<h4\b|$)/gi)) {
+    const name = stripHtmlTags(heading ?? '').replace(/^\P{L}+/u, '')
+    const category = (Object.keys(CHANGELOG_CATEGORIES) as ChangelogCategory[])
+      .find(key => CHANGELOG_CATEGORIES[key] === name)
+    if (!category)
+      return // An unknown heading must not hide the rest of an editorial release.
+    const items = dedupeBullets(extractListItems(body ?? '')).filter(text => !seen.has(text))
+    if (!items.length)
+      continue
+    groups.push({ category, start: bullets.length })
+    for (const text of items) {
+      seen.add(text)
+      bullets.push(text)
+    }
+  }
+  if (groups.length)
+    return { bullets, groups }
+}
+
 // Native desktop releases may contain only artifact and first-launch instructions.
 // Preserve useful installation details without presenting them as product changes.
 function releaseDetails(html: string, tag: string | null, title: string, githubRepo: string) {
@@ -212,10 +252,14 @@ function releaseDetails(html: string, tag: string | null, title: string, githubR
   const changes = hasDownloads
     ? decoded.replace(/<h[23]\b[^>]*>[^<]*(?:\bDownloads|First-Launch Notes)\s*<\/h[23]>[\s\S]*?(?=<h[23]\b|$)/gi, '')
     : html
-  const bullets = extractBulletsFromReleaseHtml(changes)
   const packages = hasDownloads ? extractListItems(decoded) : []
-  const platformHints = packages.filter(line => /^(?:macOS|Windows|Linux|Android|iOS)\s*\(/i.test(line))
+  // Only the leading OS label is a platform. “Apple Silicon” is a macOS CPU family.
+  const platformHints = packages.map(line => /^(macOS|Windows|Android|iOS)\b[^:()]*\(/i.exec(line)?.[1]).filter(Boolean)
   const platforms = inferPlatformsFromRelease(tag, [title, ...platformHints].join(' '), githubRepo)
+  const grouped = groupedChanges(decoded)
+  if (grouped)
+    return { platforms, ...grouped }
+  const bullets = extractBulletsFromReleaseHtml(changes)
   const only = bullets.length === 1 ? bullets[0] : null
   const version = only?.match(/^(?:(?:YunMerch|Saier Studio)\s+)?(v?\d+\.\d+\.\d+(?:-\S+)?)$/i)?.[1]
   const redundant = only && (only === title || only === tag || (version && tag?.endsWith(version)))
@@ -266,6 +310,27 @@ function normalizeIsoDate(raw: string): string | null {
     return null
   const parsed = new Date(raw)
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString()
+}
+
+export interface PublishedRelease {
+  tag: string
+  title: string
+  date: string
+  html: string
+}
+
+export function publishedChangelogEntries(releases: PublishedRelease[], source: AppChangelogSource): AppChangelogEntry[] {
+  return releases
+    .filter(({ tag }) => tag.startsWith(source.releaseTagPrefix ?? ''))
+    .map(({ tag, title, date, html }) => ({
+      id: `${source.githubRepo}:${tag}`,
+      tag,
+      title,
+      date: normalizeIsoDate(date),
+      url: `${source.githubReleasesUrl}/tag/${encodeURIComponent(tag)}`,
+      ...releaseDetails(html, tag, title, source.githubRepo),
+      source: 'releases' as const,
+    }))
 }
 
 export function parseGitHubReleasesAtom(

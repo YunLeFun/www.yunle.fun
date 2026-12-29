@@ -80,7 +80,7 @@ const yearLabel = computed(() => parsedDate.value?.getUTCFullYear())
         >
       </figure>
       <div v-if="$slots.body" v-show="!collapsible || expanded" :id="collapsible ? bodyId : undefined" class="ylf-prose">
-        <slot name="body" />
+        <slot v-if="!collapsible || expanded" name="body" />
       </div>
     </div>
   </article>

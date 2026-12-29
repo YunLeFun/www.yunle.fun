@@ -60,6 +60,22 @@ describe('app-changelog utilities', () => {
     expect(results[6]?.bullets).toEqual([])
   })
 
+  it('extracts categorized user notes without duplicated translations, installers or spurious iOS badges', () => {
+    const body = `<h3>更新内容</h3>
+      <h4>✨ 新功能</h4><ul><li>导出 PDF</li><li>导出 PDF</li></ul>
+      <h4>⚡ 体验优化</h4><ul><li>缩放更流畅</li></ul>
+      <h4>🐛 问题修复</h4><ul><li>修复闪退</li><li>缩放更流畅</li></ul>
+      <h3>English highlights</h3><ul><li>PDF support</li></ul>
+      <h3>Saier Studio Downloads</h3><ul><li>macOS Flagship Native (Apple Silicon arm64): a.dmg</li><li>Windows (x64): a.zip</li></ul>
+      <h3>First-Launch Notes</h3><ul><li>Instructions</li></ul>`
+    const atom = `<entry><link href="https://github.com/YunYouJun/saier/releases/tag/studio-v1"/><content>${body.replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</content></entry>`
+    expect(parseGitHubReleasesAtom(atom, APP_CHANGELOG_SOURCES.saier!)[0]).toMatchObject({
+      platforms: ['macos', 'windows'],
+      bullets: ['导出 PDF', '缩放更流畅', '修复闪退'],
+      groups: [{ category: 'feature', start: 0 }, { category: 'improvement', start: 1 }, { category: 'fix', start: 2 }],
+    })
+  })
+
   it('links upcoming YunBox entries to its documented changelog path', () => {
     const [entry] = parseChangelogMarkdownUpcoming('## 未发布\n\n- 改进推送检查', APP_CHANGELOG_SOURCES.yunbox!)
     expect(entry?.url).toBe('https://github.com/YunLeFun/yunbox/blob/main/docs/changelog.md')
