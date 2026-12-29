@@ -817,7 +817,7 @@ async function handleDelete() {
                 <FollowButton
                   v-if="!isOwner && creatorId"
                   :target-id="creatorId"
-                  size="xs"
+                  size="sm"
                 />
               </div>
             </section>
