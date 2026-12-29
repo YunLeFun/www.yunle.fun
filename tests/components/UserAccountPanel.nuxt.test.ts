@@ -44,6 +44,17 @@ describe('userAccountPanel', () => {
     loading.value = false
   })
 
+  it.each(['', '13800001234', undefined])('shows the shared neutral label for an unavailable nickname (%s)', async (nickname) => {
+    const wrapper = await mountSuspended(UserAccountPanel, {
+      props: { user: { ...user, nickname } },
+      global: { stubs: globalStubs },
+    })
+    const identity = wrapper.get('[data-testid="account-profile-link"]')
+    expect(identity.text()).toContain('云乐坊账号')
+    expect(identity.text()).not.toContain(user.login)
+    expect(identity.text()).not.toContain('13800001234')
+  })
+
   it('organizes identity, high-value shortcuts, utilities, and logout into separate levels', async () => {
     balances.value = { coin: 128, points: 12500 }
     const wrapper = await mountSuspended(UserAccountPanel, {

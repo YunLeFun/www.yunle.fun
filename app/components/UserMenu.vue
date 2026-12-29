@@ -17,12 +17,14 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet'
 import { useTcbAuthSession } from '~/composables/auth/useAuthSession'
+import { accountLabel } from '~/utils/displayName'
 
 /**
  * 用户菜单组件
  * 桌面端支持悬停预览与点击保持，移动端使用底部抽屉。
  */
 const { user, authStatus, authReady, logout, checkAuthStatus } = useTcbAuthSession()
+const accountName = computed(() => accountLabel(user.value))
 const coin = useCoin()
 const { equipped: equippedCloud } = useCloudAchievementDisplay()
 const route = useRoute()
@@ -173,14 +175,14 @@ onBeforeUnmount(() => {
             <MemberAvatar
               :user-id="user.id"
               :src="user.avatar"
-              :alt="user.nickname || user.login || 'User'"
+              :alt="accountName"
               size="xs"
               :is-member="coin.isMember.value"
               :equipped-cloud="equippedCloud"
               class="ylf-user-menu-trigger__avatar"
             />
             <span class="hidden w-16 truncate text-sm lg:inline-block">
-              {{ user.nickname || user.login }}
+              {{ accountName }}
             </span>
             <Icon
               name="i-lucide-chevron-down"
@@ -233,7 +235,7 @@ onBeforeUnmount(() => {
           <MemberAvatar
             :user-id="user.id"
             :src="user.avatar"
-            :alt="user.nickname || user.login || 'User'"
+            :alt="accountName"
             size="xs"
             :is-member="coin.isMember.value"
             :equipped-cloud="equippedCloud"

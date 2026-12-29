@@ -2,13 +2,14 @@
 import { AlertCircleIcon, ArrowRightIcon, CheckCircleIcon, ShieldCheckIcon, XCircleIcon } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import { accountLabel } from '~/utils/displayName'
 
 // 桌面应用的 /link?code=… 由全局中间件保护。带码进入也只查询详情，等待本人确认。
 definePageMeta({ layout: 'auth' })
 useSeoMeta({ title: '连接桌面应用', robots: 'noindex' })
 
 const { user } = useTcbAuth()
-const account = computed(() => user.value?.nickname || user.value?.login || '已登录用户')
+const account = computed(() => accountLabel(user.value))
 const { status, draft, complete, invalid, device, message, deciding, describe, decide, reset } = useDeviceAuthorization()
 const entering = computed(() => status.value === 'input' || status.value === 'loading')
 const confirming = computed(() => status.value === 'ready' || deciding.value)

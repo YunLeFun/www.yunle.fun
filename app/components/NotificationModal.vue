@@ -3,7 +3,7 @@
  * 通知列表弹窗（懒加载分页）。打开即拉列表并标记全部已读、清红点。
  */
 import type { NotificationItem } from '~/types/social'
-import { displayUserName } from '~/utils/mask'
+import { accountLabel } from '~/utils/displayName'
 
 const open = defineModel<boolean>('open', { default: false })
 const { userId, list, markRead, unread, restricted } = useNotifications()
@@ -117,13 +117,13 @@ function fmt(ts: number) {
               <MemberAvatar
                 :user-id="item.actor.userId"
                 :src="item.actor.avatar"
-                :alt="displayUserName(item.actor.nickname)"
+                :alt="accountLabel(item.actor)"
                 :is-member="item.actor.isMember"
                 size="md"
               />
               <div class="min-w-0 flex-1">
                 <p class="text-sm text-highlighted">
-                  <span class="font-medium">{{ displayUserName(item.actor.nickname) }}</span>
+                  <span class="font-medium">{{ accountLabel(item.actor) }}</span>
                   <span class="text-muted"> 关注了你</span>
                 </p>
                 <span class="text-xs text-muted">{{ fmt(item.createdAt) }}</span>

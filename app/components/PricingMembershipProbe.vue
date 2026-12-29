@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useTcbAuthSession } from '~/composables/auth/useAuthSession'
+import { accountLabel } from '~/utils/displayName'
 
 interface PricingMembershipView {
   isMember: boolean
@@ -36,7 +37,7 @@ function formatSerial(id?: string) {
 function emitView() {
   emit('update', {
     isMember: isActive.value,
-    name: user.value?.nickname || user.value?.login || '晴空会员',
+    name: user.value ? accountLabel(user.value) : '晴空会员',
     expire: formatExpire(state.value?.expireAt),
     expireAt: state.value?.expireAt ?? null,
     paidExpireAt: state.value?.paidExpireAt ?? null,

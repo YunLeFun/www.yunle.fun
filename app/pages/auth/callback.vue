@@ -4,6 +4,7 @@ import YlfProgress from '@yunlefun/vue/components/YlfProgress.vue'
 import { useAuthAcquisition } from '~/composables/auth/useAcquisition'
 import { navigateAfterAuth } from '~/utils/authNavigation'
 import { authLink, resolvePostAuthDestination } from '~/utils/authRoutes'
+import { accountLabel } from '~/utils/displayName'
 import { isSilentAuthError } from '~/utils/yunle-oidc'
 
 /**
@@ -193,7 +194,7 @@ onMounted(async () => {
     if (!silent) {
       toast.add({
         title: '登录成功',
-        description: `欢迎回来，${user.value.nickname || user.value.login}！`,
+        description: `欢迎回来，${accountLabel(user.value)}！`,
         color: 'success',
       })
     }

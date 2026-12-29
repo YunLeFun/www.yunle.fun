@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import CloudAchievementCollection from '~/components/achievements/CloudAchievementCollection.vue'
 import AppSurfaceList from '~/components/apps/AppSurfaceList.vue'
 import { getEquippedCloud } from '~/utils/cloud-achievements'
-import { displayUserName } from '~/utils/mask'
+import { accountLabel } from '~/utils/displayName'
 import { getCachedPublicProfileDirect } from '~/utils/public-profile-client'
 import { resolveFinanceOrigin } from '~/utils/yunle-finance-http'
 
@@ -102,7 +102,7 @@ const profileClouds = computed(() => {
     : profile.value?.cloudAchievements
 })
 const equippedCloud = computed(() => getEquippedCloud(profileClouds.value))
-const displayName = computed(() => displayUserName(profile.value?.nickname, profile.value?.login || '云乐坊用户'))
+const displayName = computed(() => accountLabel(profile.value))
 useSeoMeta({
   title: computed(() => (profile.value ? displayName.value : '用户')),
   description: computed(() => profile.value?.description || '云乐坊用户主页'),

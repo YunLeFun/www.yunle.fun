@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import MarketPanel from '~/components/apps/MarketPanel.vue'
+import { accountLabel } from '~/utils/displayName'
 
 useSeoMeta({ title: '账号管理' })
 useRequireAuth()
@@ -14,7 +15,7 @@ function switchAccount() {
 <template>
   <MarketPanel title="账号管理" description="使用 YunLeFun ID 切换账号。" v-bind="{ busy, error }">
     <section class="ylf-card panel space-y-4">
-      <h2>{{ user?.nickname || user?.login }}</h2>
+      <h2>{{ accountLabel(user) }}</h2>
       <p class="text-sm text-muted">
         切换后，本窗口会使用新账号。请先保存未提交的编辑。
       </p>

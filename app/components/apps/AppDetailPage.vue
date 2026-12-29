@@ -24,6 +24,7 @@ import {
   selectRelatedApps,
 } from '~/utils/app-detail'
 import { getAppDetailPath, getOfficialEntryPath, MY_APPS_PATH } from '~/utils/appRoutes'
+import { accountLabel } from '~/utils/displayName'
 import { seedPublicAppCache } from '~/utils/public-apps-client'
 import { getCachedPublicProfileDirect } from '~/utils/public-profile-client'
 import { resolveSaierWindowsRelease, saierManifestUrl } from '~/utils/saier-release'
@@ -240,9 +241,7 @@ const detailMeta = computed(() => {
 const creatorId = computed(() => creatorProfile.value?.userId || ownerId.value)
 const creatorDisplayName = computed(() =>
   appData.value?.developerName?.trim()
-  || creatorProfile.value?.nickname?.trim()
-  || appData.value?.ownerLogin
-  || '云乐坊创作者',
+  || accountLabel(creatorProfile.value),
 )
 
 const canonicalDirectory = { to: '/apps', label: '浏览应用' }

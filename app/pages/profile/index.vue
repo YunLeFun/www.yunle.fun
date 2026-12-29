@@ -4,6 +4,7 @@ import type { UserProfile } from '~/types/social'
 import type { SkyGreeting } from '~/utils/skyGreeting'
 import AppSurfaceList from '~/components/apps/AppSurfaceList.vue'
 import MarketNav from '~/components/apps/MarketNav.vue'
+import { accountLabel } from '~/utils/displayName'
 import { getPublicProfilePath } from '~/utils/publicProfilePath'
 import { isTemporaryUsername } from '~/utils/username'
 
@@ -43,7 +44,7 @@ const joinDate = computed(() => {
   })
 })
 
-const displayName = computed(() => user.value?.nickname || user.value?.login || '未设置')
+const displayName = computed(() => accountLabel(user.value))
 
 // 问候语跟随当地天色；挂载后计算，避免服务端与浏览器时区不一致
 const greeting = ref<SkyGreeting | null>(null)

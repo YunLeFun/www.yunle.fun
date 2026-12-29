@@ -3,6 +3,7 @@ import type { User } from '~/composables/auth/types'
 import type { CloudAchievement } from '~/types/cloud-achievements'
 import { Button } from '@/components/ui/button'
 import { liquidTile } from '@/components/ui/surface'
+import { accountLabel } from '~/utils/displayName'
 import { maskPhone } from '~/utils/mask'
 
 type AccountPanelUser = Pick<User, 'id' | 'login' | 'email' | 'phone' | 'nickname' | 'avatar'>
@@ -30,7 +31,7 @@ const secondaryLinks = [
   { to: '/profile/apps', icon: 'i-lucide-layout-grid', label: '我的应用', testId: 'account-apps-link' },
   { to: '/settings', icon: 'i-lucide-settings', label: '账户设置', testId: 'account-settings-link' },
 ]
-const displayName = computed(() => props.user.nickname || props.user.login || '用户')
+const displayName = computed(() => accountLabel(props.user))
 const secondaryIdentity = computed(() =>
   props.user.email
   || (props.user.phone ? maskPhone(props.user.phone) : '')

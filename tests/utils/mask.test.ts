@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { displayUserName, looksLikePhone, maskPhone } from '../../app/utils/mask'
+import { looksLikePhone, maskPhone } from '../../app/utils/mask'
 
 describe('maskPhone', () => {
   it('脱敏标准 11 位手机号', () => {
@@ -34,21 +34,5 @@ describe('looksLikePhone', () => {
     expect(looksLikePhone(undefined)).toBe(false)
     // 12345678901 不是合法手机号段（1 后非 3-9）
     expect(looksLikePhone('12345678901')).toBe(false)
-  })
-})
-
-describe('displayUserName', () => {
-  it('手机号昵称 → 脱敏', () => {
-    expect(displayUserName('15906608053')).toBe('159****8053')
-  })
-
-  it('正常昵称 → 原样', () => {
-    expect(displayUserName('云游君')).toBe('云游君')
-  })
-
-  it('空昵称 → 占位名（默认 / 自定义）', () => {
-    expect(displayUserName('')).toBe('云乐坊用户')
-    expect(displayUserName(null)).toBe('云乐坊用户')
-    expect(displayUserName(undefined, 'yunyoujun')).toBe('yunyoujun')
   })
 })

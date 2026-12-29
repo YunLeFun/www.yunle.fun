@@ -6,7 +6,7 @@ import type { User } from './types'
 import type { UserProfile } from '~/types/social'
 import { isTestAccountFeatureRestriction } from '~/utils/account-feature-restriction'
 import { normalizeAvatarSource } from '~/utils/avatar'
-import { accountLabel } from '~/utils/displayName'
+import { profileNickname } from '~/utils/displayName'
 import { seedPublicProfileCache } from '~/utils/public-profile-client'
 import {
   generateTemporaryUsername,
@@ -139,16 +139,17 @@ export function useTcbAuthCore() {
       const available = !accountAccess.restricted && !profileLookup.failed
       const profile = available ? profileLookup.profile : null
       const login = profile?.login?.trim()
+      const nickname = profileNickname(profile)
       const avatar = normalizeAvatarSource(profile?.avatar)
       const uncustomized = profile?.isDefaultNickname && !avatar && (!login || isTemporaryUsername(login))
       profileLoadFailed.value = !accountAccess.restricted && profileLookup.failed && !preservedFinalizedLogin
-      needsOnboarding.value = available && (!profile?.nickname?.trim() || !!uncustomized)
+      needsOnboarding.value = available && (!nickname || !!uncustomized)
       user.value = {
         id: info.sub,
         login: available ? (login || generateTemporaryUsername(info.sub)) : preservedFinalizedLogin,
         email: oidcEmail,
         phone: oidcPhone,
-        nickname: accountLabel(profile),
+        nickname,
         avatar,
         description: profile?.description || '',
         gender: '',

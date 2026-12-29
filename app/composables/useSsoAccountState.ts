@@ -1,6 +1,7 @@
 import type { User } from '~/composables/auth/types'
 import type { SsoAccountState } from '~/types/app-explorer'
 import { computed, onMounted, shallowRef } from 'vue'
+import { accountLabel } from '~/utils/displayName'
 
 export function useSsoAccountState(redirectTo = '/') {
   // 云图只读取页头恢复后的共享状态，避免公开页为了展示账号节点同步拉取认证 SDK。
@@ -22,9 +23,7 @@ export function useSsoAccountState(redirectTo = '/') {
   const accountState = computed<SsoAccountState>(() => ({
     status: status.value,
     userId: user.value?.id,
-    displayName: user.value?.nickname
-      || user.value?.login
-      || '云乐坊账号',
+    displayName: accountLabel(user.value),
     avatar: user.value?.avatar,
     to: status.value === 'authenticated' ? '/profile' : loginTarget,
   }))

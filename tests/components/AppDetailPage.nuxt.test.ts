@@ -204,6 +204,17 @@ describe('appDetailPage', () => {
     expect(wrapper.get('[data-testid="follow-creator"]').attributes('data-target-id')).toBe('author-id')
   })
 
+  it('keeps the creator handle separate from the shared display label', async () => {
+    h.ssrApp.value = { ...aiSfcApp, ownerLogin: 'new-author' }
+    h.getCachedPublicProfileDirect.mockResolvedValue({ userId: 'author-id', login: 'new-author', nickname: '13800001234' })
+    const wrapper = await mountDetailPage()
+    await flushPromises()
+    const identity = wrapper.get('[aria-labelledby="creator-title"] a[href="/u/new-author"]')
+    expect(identity.text()).toContain('云乐坊账号')
+    expect(identity.text()).toContain('@new-author')
+    expect(identity.text()).not.toContain('13800001234')
+  })
+
   it('shows not-found state with explore CTA when app is missing', async () => {
     vi.useFakeTimers()
     h.getAppBySlug.mockResolvedValue(null)

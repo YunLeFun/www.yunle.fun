@@ -7,6 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { accountLabel } from '~/utils/displayName'
 /**
  * 新用户首次引导弹层。
  *
@@ -202,7 +203,7 @@ async function goToSecuritySettings() {
               <MemberAvatar
                 :user-id="user?.id"
                 :src="form.avatar || user?.avatar || undefined"
-                :alt="form.nickname || 'User'"
+                :alt="accountLabel(form)"
                 size="2xl"
               />
               <Button

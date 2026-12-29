@@ -8,7 +8,7 @@
 import type { FeedItem } from '~/types/social'
 import { resolveAppIconSrc } from '~/config/app-icons'
 import { getAppDetailPath } from '~/utils/appRoutes'
-import { displayUserName } from '~/utils/mask'
+import { accountLabel } from '~/utils/displayName'
 
 definePageMeta({ layout: 'default' })
 
@@ -96,11 +96,11 @@ function formatTime(ts: number) {
             <MemberAvatar
               :user-id="item.owner.userId"
               :src="item.owner.avatar"
-              :alt="displayUserName(item.owner.nickname)"
+              :alt="accountLabel(item.owner)"
               :is-member="item.owner.isMember"
               size="sm"
             />
-            <span class="truncate text-sm font-medium text-highlighted transition-colors group-hover/owner:text-primary">{{ displayUserName(item.owner.nickname) }}</span>
+            <span class="truncate text-sm font-medium text-highlighted transition-colors group-hover/owner:text-primary">{{ accountLabel(item.owner) }}</span>
             <span class="shrink-0 text-xs text-muted">发布了应用 · {{ formatTime(item.updatedAt) }}</span>
           </NuxtLink>
 

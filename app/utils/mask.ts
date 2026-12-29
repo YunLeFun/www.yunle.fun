@@ -1,12 +1,4 @@
-/**
- * 隐私脱敏工具。
- *
- * 手机 OTP 注册的历史用户，默认昵称可能是「完整手机号」。
- * 该昵称会经公开资料流向关注/粉丝列表、动态流、公开主页、通知等「展示他人身份」的位置——
- * 若不脱敏，等于把对方手机号公开。
- *
- * 因此：凡是渲染「他人」昵称之处，一律走 displayUserName()；渲染手机号一律走 maskPhone()。
- */
+/** 联系方式用 maskPhone 脱敏。展示昵称统一调用 displayName.ts 的 accountLabel。 */
 
 /** 中国大陆手机号，包含带 86、+86 前缀的号码 */
 const CN_MOBILE_RE = /^(?:\+?86)?1[3-9]\d{9}$/
@@ -27,20 +19,4 @@ export function maskPhone(phone: string): string {
 /** 判断一个展示名是否其实是裸手机号（OTP 默认昵称的典型形态） */
 export function looksLikePhone(name?: string | null): boolean {
   return !!name && CN_MOBILE_RE.test(name.trim())
-}
-
-/**
- * 安全展示「他人」用户名：
- * - 昵称为空 → 占位名（fallback）
- * - 昵称其实是手机号 → 脱敏（159****8053）
- * - 否则原样返回
- *
- * @param name 用户昵称（可能为空 / 可能是手机号）
- * @param fallback 空昵称时的占位名
- */
-export function displayUserName(name?: string | null, fallback = '云乐坊用户'): string {
-  const s = (name ?? '').trim()
-  if (!s)
-    return fallback
-  return looksLikePhone(s) ? maskPhone(s) : s
 }

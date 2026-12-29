@@ -6,7 +6,7 @@
  * 首次打开才加载；切换 userId/type 时重置。
  */
 import type { FollowListItem } from '~/types/social'
-import { displayUserName } from '~/utils/mask'
+import { accountLabel } from '~/utils/displayName'
 
 const props = defineProps<{
   userId: string
@@ -88,12 +88,12 @@ watch(() => [props.userId, props.type], () => {
               <MemberAvatar
                 :user-id="item.userId"
                 :src="item.avatar"
-                :alt="displayUserName(item.nickname)"
+                :alt="accountLabel(item)"
                 :is-member="item.isMember"
                 size="md"
               />
               <div class="min-w-0">
-                <span class="block truncate text-sm font-medium text-highlighted">{{ displayUserName(item.nickname) }}</span>
+                <span class="block truncate text-sm font-medium text-highlighted">{{ accountLabel(item) }}</span>
                 <span v-if="item.login" class="block truncate text-xs text-muted">@{{ item.login }}</span>
               </div>
             </NuxtLink>

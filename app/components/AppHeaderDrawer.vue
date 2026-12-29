@@ -9,6 +9,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { liquidPill, liquidTile } from '@/components/ui/surface'
+import { accountLabel } from '~/utils/displayName'
 
 interface DrawerNavItem {
   label: string
@@ -33,6 +34,7 @@ const open = defineModel<boolean>('open', { default: false })
 const route = useRoute()
 // 只读登录态展示账号卡片；登录恢复由全局中间件负责
 const user = useState<User | null>('auth_user', () => null)
+const accountName = computed(() => accountLabel(user.value))
 const { equipped: equippedCloud } = useCloudAchievementDisplay()
 const loggingOut = shallowRef(false)
 
@@ -112,13 +114,13 @@ async function handleLogout() {
             <MemberAvatar
               :user-id="user.id"
               :src="user.avatar"
-              :alt="user.nickname || user.login || '我'"
+              :alt="accountName"
               size="md"
               :equipped-cloud="equippedCloud"
             />
             <span class="min-w-0 flex-1">
               <span class="block truncate text-sm font-semibold text-foreground">
-                {{ user.nickname || user.login || '我的账号' }}
+                {{ accountName }}
               </span>
               <span class="block truncate text-xs text-muted-foreground">
                 {{ user.login ? `@${user.login}` : '个人中心' }}

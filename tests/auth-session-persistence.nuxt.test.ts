@@ -547,7 +547,7 @@ describe('auth session persistence & dual-layer synchronization', () => {
     const fetched = await fetchPromise
 
     expect(fetched?.id).toBe('uid-9')
-    expect(fetched?.nickname).toBe('云乐坊账号')
+    expect(fetched?.nickname).toBeUndefined()
     expect(core.needsOnboarding.value).toBe(true)
     expect(h.upsertMyProfile).not.toHaveBeenCalled()
   })
@@ -606,7 +606,7 @@ describe('auth session persistence & dual-layer synchronization', () => {
 
     expect(fetched?.id).toBe('uid-10')
     expect(fetched?.login).toBeNull()
-    expect(fetched?.nickname).toBe('云乐坊账号')
+    expect(fetched?.nickname).toBeUndefined()
     expect(fetched?.avatar).toBeFalsy()
     expect(core.profileLoadFailed.value).toBe(true)
     expect(h.upsertMyProfile).not.toHaveBeenCalled()

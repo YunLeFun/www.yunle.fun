@@ -34,6 +34,7 @@ import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { accountLabel } from '~/utils/displayName'
 import { isTemporaryUsername } from '~/utils/username'
 
 const props = withDefaults(defineProps<{
@@ -51,6 +52,7 @@ const emit = defineEmits<{
 
 const tcbAuth = useTcbAuth()
 const { user, fetchUser } = tcbAuth
+const accountName = computed(() => accountLabel(user.value))
 const profileLoadFailed = computed(() => Boolean(tcbAuth.profileLoadFailed?.value))
 const authLoading = computed(() => Boolean(tcbAuth.loading?.value))
 const profileApi = useUserProfile()
@@ -373,7 +375,7 @@ async function save() {
             <MemberAvatar
               :user-id="user?.id"
               :src="form.avatar || undefined"
-              :alt="user?.nickname || user?.login || 'User'"
+              :alt="accountName"
               size="3xl"
               ring-class="ring-(color:--ylf-surface)"
             />
@@ -579,13 +581,13 @@ async function save() {
             <MemberAvatar
               :user-id="user?.id"
               :src="user?.avatar || undefined"
-              :alt="user?.nickname || user?.login || 'User'"
+              :alt="accountName"
               size="3xl"
               ring-class="ring-(color:--ylf-surface)"
             />
             <div class="min-w-0 flex-1">
               <p class="truncate font-heading text-lg font-semibold text-foreground">
-                {{ user?.nickname || '未设置昵称' }}
+                {{ accountName }}
               </p>
               <div v-if="user?.login || (canChangeUsername && !syncRestricted)" class="mt-0.5 flex flex-wrap items-center gap-2">
                 <p v-if="user?.login" class="truncate font-mono text-sm text-muted-foreground">
