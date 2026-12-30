@@ -34,6 +34,15 @@ describe('cloud home application references', () => {
     expect(byReference.has('status-codes')).toBe(false)
   })
 
+  it('resolves the reserved yun-home reference only through the published Home entry', () => {
+    const home = { ...published, slug: 'home', marketShortName: 'home', websiteUrl: 'https://home.yunle.fun/' }
+    const other = { ...published, _id: 'other', slug: 'yun-home', websiteUrl: 'https://example.org/' }
+    expect(indexHomeApps([home], []).byReference.get('yun-home')).toBe(home)
+    expect(indexHomeApps([other], []).byReference.has('yun-home')).toBe(false)
+    expect(indexHomeApps([{ ...home, websiteUrl: other.websiteUrl }], []).byReference.has('yun-home')).toBe(false)
+    expect(indexHomeApps([home], [], [{ appId: 'yun-home', ownerLogin: 'alice' }]).byReference.has('yun-home')).toBe(false)
+  })
+
   it('never uses a short name to revive an unavailable or scoped app', () => {
     for (const app of [
       { ...published, isPublic: false },

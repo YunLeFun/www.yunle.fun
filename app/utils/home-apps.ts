@@ -14,7 +14,11 @@ export function indexHomeApps(market: AppRecord[], scoped: AppRecord[], sources:
     const shortName = getPublicOfficialSlug(app)
     if (!shortName)
       continue
-    for (const key of [shortName, app.slug]) {
+    // Native layouts reserve yun-home for the former built-in smart home client.
+    const keys = [shortName, app.slug].filter(key => key !== 'yun-home')
+    if (shortName === 'home' && /^https:\/\/home\.yunle\.fun\/?$/.test(app.websiteUrl ?? ''))
+      keys.push('yun-home')
+    for (const key of keys) {
       if (!key || byReference.has(key) || authorReferences.has(key))
         continue
       const current = aliases.get(key)
