@@ -185,7 +185,7 @@ async function toggle() {
   inset: -0.07em auto auto -0.16em;
   width: 1.9em;
   height: 1.9em;
-  mask: url('~/assets/icons/bot-mark.svg') center / contain no-repeat;
+  mask: url('@yunlefun/vue/components/avatar/bot-mark.svg') center / contain no-repeat;
   background: currentColor;
 }
 

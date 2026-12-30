@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { ylfAvatarSky } from '@yunlefun/vue'
+import YlfAvatar from '@yunlefun/vue/components/YlfAvatar.vue'
 import YlfCuteCloud from '@yunlefun/vue/components/YlfCuteCloud.vue'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 
 const route = useRoute()
 const slug = computed(() => route.params.slug as string)
@@ -86,12 +87,12 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
               :rel="author.to ? 'noopener noreferrer' : undefined"
               class="blog-author"
             >
-              <Avatar class="size-7">
-                <AvatarImage v-if="author.avatar" :src="author.avatar.src" :alt="author.name || '作者头像'" />
-                <AvatarFallback class="text-xs">
-                  {{ (author.name || '作').slice(0, 1) }}
-                </AvatarFallback>
-              </Avatar>
+              <YlfAvatar
+                class="blog-author__avatar"
+                :src="author.avatar?.src"
+                :sky="ylfAvatarSky(author.name)"
+                aria-hidden="true"
+              />
               <span class="text-sm font-medium text-foreground">{{ author.name }}</span>
             </component>
           </div>
@@ -181,6 +182,11 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
   padding: 0.25rem 0.75rem 0.25rem 0.25rem;
   background: var(--ylf-surface);
   transition: border-color var(--ylf-duration-fast) var(--ylf-ease-standard);
+}
+
+.blog-author__avatar {
+  width: 1.75rem;
+  height: 1.75rem;
 }
 
 a.blog-author:hover {

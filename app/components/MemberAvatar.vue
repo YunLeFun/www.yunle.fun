@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { CloudAchievement } from '~/types/cloud-achievements'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { ylfAvatarSky } from '@yunlefun/vue'
+import YlfAvatar from '@yunlefun/vue/components/YlfAvatar.vue'
 import AchievementCloud from '~/components/achievements/AchievementCloud.vue'
 import MemberCloudMark from '~/components/MemberCloudMark.vue'
-import { defaultAvatarGradient } from '~/utils/avatar'
+import { normalizeAvatarSource } from '~/utils/avatar'
 
 /**
  * 带会员角标的头像。
@@ -30,7 +31,7 @@ const props = withDefaults(defineProps<{
   ringClass: 'ring-(color:--ui-bg)',
 })
 
-const resolvedSrc = useAvatarUrl(() => props.src)
+const resolvedSrc = computed(() => normalizeAvatarSource(props.src) ?? undefined)
 const AVATAR: Record<AvatarSize, string> = {
   '3xs': '1.25rem',
   '2xs': '1.5rem',
@@ -54,19 +55,12 @@ const visibleCloud = computed(() => props.equippedCloud?.unlockedAt != null ? pr
     :style="{ '--avatar-base-size': AVATAR[size] }"
   >
     <span class="member-avatar__frame relative inline-flex">
-      <Avatar :style="{ width: 'var(--avatar-render-size)', height: 'var(--avatar-render-size)' }">
-        <AvatarImage
-          v-if="resolvedSrc"
-          :src="resolvedSrc"
-          :alt="alt || ''"
-        />
-        <AvatarFallback
-          class="member-avatar__fallback"
-          role="img"
-          :aria-label="alt || '小云默认头像'"
-          :style="{ backgroundImage: defaultAvatarGradient(userId || alt) }"
-        />
-      </Avatar>
+      <YlfAvatar
+        class="member-avatar__image"
+        :src="resolvedSrc"
+        :alt="alt || (resolvedSrc ? '用户头像' : '小云默认头像')"
+        :sky="ylfAvatarSky(userId || alt)"
+      />
       <span
         v-if="isMember"
         class="member-avatar__mark absolute rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -100,25 +94,9 @@ const visibleCloud = computed(() => props.equippedCloud?.unlockedAt != null ? pr
   padding-inline-end: calc(var(--avatar-render-size) * 0.28);
 }
 
-/* 轮廓来自 YunLeFun/icons 的 assets/apps/bot/v1/bot-mark.svg（MIT）。
-   保留小云 Bot 应用图标的镂空眼睛、比例与底部投影。 */
-.member-avatar__fallback {
-  /* 云朵底部较宽，48px 头像中只把白云和它的影子上提约 1px。 */
-  --cloud-offset: -2.35%;
-  position: relative;
-}
-.member-avatar__fallback::before,
-.member-avatar__fallback::after {
-  content: '';
-  position: absolute;
-  inset: 5.7%;
-  translate: 0 var(--cloud-offset);
-  mask: url('~/assets/icons/bot-mark.svg') center / contain no-repeat;
-  background: white;
-}
-.member-avatar__fallback::before {
-  translate: 0 calc(var(--cloud-offset) + 1.75%);
-  background: rgb(0 33 94 / 18%);
+.member-avatar__image {
+  width: var(--avatar-render-size);
+  height: var(--avatar-render-size);
 }
 
 .member-avatar[data-member] .member-avatar__frame::before {

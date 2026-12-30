@@ -1,7 +1,8 @@
 import type { CloudAchievement } from '../../app/types/cloud-achievements'
 // @vitest-environment nuxt
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { describe, expect, it } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { h } from 'vue'
 import MemberAvatar from '../../app/components/MemberAvatar.vue'
 
@@ -19,13 +20,38 @@ describe('memberAvatar', () => {
     wrapper.unmount()
   })
 
-  it('renders a formal assets CDN avatar URL', async () => {
+  it('replaces Xiaoyun with the loaded CDN avatar and restores it on a failed update', async () => {
+    const pending: HTMLImageElement[] = []
+    vi.stubGlobal('Image', class extends window.Image {
+      constructor() {
+        super()
+        pending.push(this)
+      }
+    })
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
     const url = 'https://assets.yunle.fun/avatars/user-1.webp'
     const wrapper = await mountSuspended(MemberAvatar, {
-      props: { src: url, alt: 'Assets User' },
+      attachTo: document.body,
+      props: { userId: 'user-1', src: url, alt: 'Assets User' },
     })
 
     expect(wrapper.get('img[role="img"]').attributes('src')).toBe(url)
+    expect(pending.at(-1)?.src).toBe(url)
+    pending.at(-1)!.dispatchEvent(new Event('load'))
+    await flushPromises()
+    expect(wrapper.get('img').isVisible()).toBe(true)
+    expect(wrapper.find('[data-sky]').exists()).toBe(false)
+
+    const missing = 'https://assets.yunle.fun/avatars/missing.webp'
+    await wrapper.setProps({ src: missing })
+    expect(pending.at(-1)?.src).toBe(missing)
+    pending.at(-1)!.dispatchEvent(new Event('error'))
+    await flushPromises()
+    expect(wrapper.get('img').isVisible()).toBe(false)
+    expect(wrapper.get('[data-sky="2"]').isVisible()).toBe(true)
+    wrapper.unmount()
   })
 
   it.each([
@@ -58,15 +84,16 @@ describe('memberAvatar', () => {
     const wrapper = await mountSuspended(MemberAvatar, {
       props: { userId: 'user-1', alt: '风信子' },
     })
-    const sky = () => wrapper.get('[data-slot="avatar-fallback"]').attributes('style')
+    const sky = () => wrapper.get('[data-slot="avatar-fallback"]').attributes('data-sky')
     const original = sky()
-    expect(original).toContain('linear-gradient')
+    expect(original).toBe('2')
+    expect(wrapper.html()).not.toContain('user-1')
     expect(wrapper.text()).not.toContain('风')
     await wrapper.setProps({ alt: '晴空旅人', size: '3xl', isMember: true })
     expect(sky()).toBe(original)
     expect(wrapper.get('[data-slot="avatar-fallback"]').attributes('aria-label')).toBe('晴空旅人')
     await wrapper.setProps({ userId: 'user-2' })
-    expect(sky()).not.toBe(original)
+    expect(sky()).toBe('3')
     await wrapper.setProps({ userId: 'user-1', src: 'https://assets.yunle.fun/avatars/user-1.webp' })
     expect(wrapper.get('[data-slot="avatar-image"]').attributes('src')).toBe('https://assets.yunle.fun/avatars/user-1.webp')
     await wrapper.setProps({ src: null })
@@ -77,6 +104,7 @@ describe('memberAvatar', () => {
   it('uses an accessible default when both the owner and image are absent', async () => {
     const wrapper = await mountSuspended(MemberAvatar)
     const fallback = wrapper.get('[data-slot="avatar-fallback"]')
+    expect(fallback.attributes('data-sky')).toBe('0')
     expect(fallback.attributes('role')).toBe('img')
     expect(fallback.attributes('aria-label')).toBe('小云默认头像')
     expect(wrapper.find('[aria-label="云乐坊会员"]').exists()).toBe(false)
