@@ -48,6 +48,12 @@ describe('shared Liquid Glass and high-contrast ink tokens', () => {
     expect(cardRule).not.toContain('backdrop-filter')
   })
 
+  it('keeps the standard backdrop filter last for production CSS minification', async () => {
+    const css = await readFile(resolve(process.cwd(), 'app/assets/css/main.css'), 'utf8')
+    const surface = css.match(/\.ylf-liquid-surface\s*\{([^}]*)\}/)?.[1]
+    expect(surface).toMatch(/-webkit-backdrop-filter: var\(--ylf-liquid-blur\);\s+backdrop-filter: var\(--ylf-liquid-blur\);/)
+  })
+
   it('routes shared overlay contracts through ylf-liquid-surface and avoids hardcoded ink hex values', async () => {
     const [surfaceTs, drawerVue, authButtonsVue, toolbarVue] = await Promise.all([
       readFile(resolve(process.cwd(), 'app/components/ui/surface.ts'), 'utf8'),

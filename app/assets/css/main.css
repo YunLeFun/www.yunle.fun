@@ -500,8 +500,9 @@ body {
   background-image: var(--ylf-liquid-sheen);
   border-color: var(--ylf-liquid-border);
   box-shadow: var(--ylf-liquid-shadow);
-  backdrop-filter: var(--ylf-liquid-blur);
+  /* Keep the standard property last so the CSS minifier retains it. */
   -webkit-backdrop-filter: var(--ylf-liquid-blur);
+  backdrop-filter: var(--ylf-liquid-blur);
 }
 
 .ylf-liquid-surface--strong {
