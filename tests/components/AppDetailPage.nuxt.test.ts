@@ -286,11 +286,11 @@ describe('appDetailPage', () => {
     expect(wrapper.find('[data-platform="ios"]').exists()).toBe(true)
     expect(wrapper.find('[data-platform="android"]').exists()).toBe(true)
     expect(wrapper.get('#downloads [data-platform="macos"] a').attributes('href'))
-      .toBe('https://github.com/YunLeFun/todo/releases/download/macos-v1.0.3/YunTodo-macOS-universal.dmg')
+      .toBe('https://github.com/YunLeFun/todo/releases/download/macos-v1.0.4/YunTodo-macOS-universal.dmg')
     const windows = wrapper.get('#downloads [data-platform="windows"]')
     expect(windows.get('a[href$="/yuntodo-windows-x64.zip"]').text()).toContain('x64')
     expect(windows.get('a[href$="/yuntodo-windows-arm64.zip"]').text()).toContain('ARM64')
-    expect(windows.text()).toContain('v0.3.7')
+    expect(windows.text()).toContain('v0.3.9')
     h.windowsRelease.value = { version: '0.4.10' }
     await flushPromises()
     expect(windows.text()).toContain('v0.4.10')

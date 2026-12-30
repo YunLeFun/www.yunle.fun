@@ -101,7 +101,7 @@ const APP_LANDINGS: Record<string, AppLandingConfig> = {
     clients: {
       macos: {
         minimumVersion: 'macOS 15+',
-        dmgUrl: 'https://github.com/YunLeFun/todo/releases/download/macos-v1.0.3/YunTodo-macOS-universal.dmg',
+        dmgUrl: 'https://github.com/YunLeFun/todo/releases/download/macos-v1.0.4/YunTodo-macOS-universal.dmg',
         actionLabel: '下载通用版 DMG',
         description: '三栏视图，支持快捷键和本地提醒。',
       },
