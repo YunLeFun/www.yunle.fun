@@ -1,5 +1,50 @@
+import type { AppRecord } from '../../app/types/app'
 import { describe, expect, it } from 'vitest'
 import { pruneHome } from '../../app/composables/useCloudHome'
+import { indexHomeApps } from '../../app/utils/home-apps'
+
+const published: AppRecord = {
+  _id: 'record-1',
+  name: '小云状态码',
+  ownerLogin: 'YunLeFun',
+  marketShortName: 'http',
+  slug: 'status-codes',
+  isPublic: true,
+  publicationStatus: 'published',
+  createdAt: 1,
+  updatedAt: 1,
+}
+
+describe('cloud home application references', () => {
+  it('matches old market and app short names without duplicating the catalog or exposing drafts', () => {
+    const draft = { ...published, name: '草稿' }
+    const { apps, byReference } = indexHomeApps([published], [draft], [])
+    expect(apps).toEqual([draft])
+    expect(byReference.get('record-1')).toBe(draft)
+    expect(byReference.get('http')).toBe(published)
+    expect(byReference.get('status-codes')).toBe(published)
+  })
+
+  it('gives exact IDs priority and skips ambiguous names or references with an explicit source', () => {
+    const other = { ...published, _id: 'record-2', marketShortName: 'tools' }
+    const exact = { ...published, _id: 'http', isPublic: false }
+    const { byReference } = indexHomeApps([published, other], [exact], [{ appId: 'tools', ownerLogin: 'someone' }])
+    expect(byReference.get('http')).toBe(exact)
+    expect(byReference.has('tools')).toBe(false)
+    expect(byReference.has('status-codes')).toBe(false)
+  })
+
+  it('never uses a short name to revive an unavailable or scoped app', () => {
+    for (const app of [
+      { ...published, isPublic: false },
+      { ...published, publicationStatus: 'delisted' as const },
+      { ...published, ownerLogin: 'third-party' },
+    ]) {
+      expect(indexHomeApps([app], [], []).byReference.has('http')).toBe(false)
+    }
+    expect(indexHomeApps([], [published], []).byReference.has('http')).toBe(false)
+  })
+})
 
 describe('cloud home edits', () => {
   it('retains native folders and source ownership for all remaining references', () => {

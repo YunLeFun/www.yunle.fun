@@ -7,6 +7,7 @@ import MarketDialog from '~/components/MarketDialog.vue'
 import { resolveAppIconSrc } from '~/config/app-icons'
 import { isSafeHttpUrl } from '~/utils/app-detail'
 import { getAppDetailPath } from '~/utils/appRoutes'
+import { indexHomeApps } from '~/utils/home-apps'
 
 const { recent = false } = defineProps<{ recent?: boolean }>()
 const title = recent ? '最近使用' : '云居'
@@ -17,12 +18,13 @@ const { read, write } = useCloudHome()
 const { run, error, notice, busy } = useMarketAction()
 const dialog = ref<InstanceType<typeof MarketDialog>>()
 const home = ref<Awaited<ReturnType<typeof read>>>()
-const catalog = ref<AppRecord[]>([])
+const catalog = shallowRef(indexHomeApps([], [], []))
 const selected = ref('')
 const query = ref('')
 const layout = computed(() => home.value?.configuration)
-const byId = computed(() => new Map(catalog.value.map(app => [app._id, app])))
-const available = computed(() => catalog.value.filter(app => !layout.value?.installedApps.some(row => row.appId === app._id) && app.name.toLowerCase().includes(query.value.toLowerCase())))
+const byReference = computed(() => catalog.value.byReference)
+const installedIds = computed(() => new Set(layout.value?.installedApps.map(({ appId }) => byReference.value.get(appId)?._id ?? appId)))
+const available = computed(() => catalog.value.apps.filter(app => !installedIds.value.has(app._id) && app.name.toLowerCase().includes(query.value.toLowerCase())))
 const rows = computed(() => (recent ? layout.value?.recentApps : layout.value?.installedApps) || [])
 const choices = computed(() => available.value.map(app => ({ value: app._id, label: app.name })))
 function add() {
@@ -36,8 +38,7 @@ function launchUrl(app?: AppRecord) {
 function load() {
   run(async () => {
     const [state, apps, mine, workshops] = await Promise.all([read(), getOfficialApps(), getMyApps(), getMyWorkshops()])
-    const all = [...apps, ...mine, ...workshops.joined.flatMap(group => group.apps)]
-    catalog.value = [...new Map(all.map(app => [app._id, app])).values()]
+    catalog.value = indexHomeApps(apps, [...mine, ...workshops.joined.flatMap(group => group.apps)], state.configuration.applicationSources)
     home.value = state
   })
 }
@@ -56,11 +57,11 @@ function folderName(id: string) {
   return layout.value?.folders.find(folder => folder.appIds.includes(id))?.name
 }
 function appIcon(id: string) {
-  const app = byId.value.get(id)
+  const app = byReference.value.get(id)
   return app && resolveAppIconSrc(app)
 }
 async function remove(id: string) {
-  if (!recent && !await dialog.value?.ask(`从云居移除「${byId.value.get(id)?.name || id}」？此操作会同步到其他设备。`))
+  if (!recent && !await dialog.value?.ask(`从云居移除「${byReference.value.get(id)?.name || id}」？此操作会同步到其他设备。`))
     return
   change((draft) => {
     if (recent) {
@@ -72,7 +73,7 @@ async function remove(id: string) {
   })
 }
 function launch(id: string) {
-  if (!byId.value.has(id))
+  if (!byReference.value.has(id))
     return
   change((draft) => {
     draft.recentApps = [{ appId: id, usedAt: Date.now() }, ...draft.recentApps.filter(item => item.appId !== id)].slice(0, 100)
@@ -146,12 +147,12 @@ async function clearRecent() {
           <div class="flex min-w-0 flex-1 items-center gap-3">
             <span class="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-(--market-field)">
               <img v-if="appIcon(row.appId)" :src="appIcon(row.appId)" alt="" class="size-full object-cover">
-              <span v-else-if="byId.get(row.appId)?.emoji" aria-hidden="true" class="text-2xl">{{ byId.get(row.appId)?.emoji }}</span>
+              <span v-else-if="byReference.get(row.appId)?.emoji" aria-hidden="true" class="text-2xl">{{ byReference.get(row.appId)?.emoji }}</span>
               <Icon v-else name="i-lucide-box" class="size-5 text-muted" aria-hidden="true" />
             </span>
             <div class="min-w-0">
-              <a v-if="byId.has(row.appId)" :href="launchUrl(byId.get(row.appId))" target="_blank" rel="noopener noreferrer" class="block truncate font-medium hover:text-primary" @click="launch(row.appId)">
-                {{ byId.get(row.appId)?.name }}
+              <a v-if="byReference.has(row.appId)" :href="launchUrl(byReference.get(row.appId))" target="_blank" rel="noopener noreferrer" class="block truncate font-medium hover:text-primary" @click="launch(row.appId)">
+                {{ byReference.get(row.appId)?.name }}
               </a>
               <span v-else class="block truncate text-sm text-muted">应用暂不可用</span>
               <p v-if="!recent && folderName(row.appId)" class="truncate text-sm text-muted">
@@ -162,7 +163,7 @@ async function clearRecent() {
               </p>
             </div>
           </div>
-          <div class="flex shrink-0 sm:gap-2" role="group" :aria-label="byId.get(row.appId)?.name || '应用操作'">
+          <div class="flex shrink-0 sm:gap-2" role="group" :aria-label="byReference.get(row.appId)?.name || '应用操作'">
             <template v-if="!recent">
               <AppButton size="sm" icon="i-lucide-folder" title="整理" variant="ghost" class="text-muted max-sm:size-11" :disabled="busy" @click="group(row.appId)">
                 <span class="max-sm:sr-only">整理</span>
