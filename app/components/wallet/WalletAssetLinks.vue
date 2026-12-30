@@ -25,8 +25,9 @@ const entries = computed(() => walletAssets.map((item) => {
   <nav aria-label="钱包资产" class="grid" :class="compact ? 'grid-cols-2 gap-2' : balances ? 'grid-cols-2 gap-3' : 'gap-3 sm:grid-cols-2'">
     <NuxtLink
       v-for="item in entries" :key="item.to" :to="item.to"
-      :class="[liquidTile, compact ? 'rounded-[14px] p-2.5' : 'rounded-2xl p-3 sm:p-4']"
+      :class="[liquidTile, compact ? 'wallet-quick-asset rounded-[14px] p-2.5' : 'rounded-2xl p-3 sm:p-4']"
       class="group min-w-0 outline-none hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition motion-safe:hover:-translate-y-0.5"
+      :data-asset="item.asset"
       :data-testid="compact ? item.asset === 'coin' ? 'account-wallet-link' : 'account-points-link' : undefined"
       :aria-label="item.labelText"
       @click="emit('navigate')"
@@ -51,3 +52,16 @@ const entries = computed(() => walletAssets.map((item) => {
     </NuxtLink>
   </nav>
 </template>
+
+<style scoped>
+.wallet-quick-asset {
+  --asset-tint: var(--ylf-accent-cyan-soft);
+  background-image:
+    var(--ylf-liquid-tile-sheen),
+    linear-gradient(125deg, color-mix(in srgb, var(--asset-tint) 58%, transparent), transparent);
+}
+
+.wallet-quick-asset[data-asset='coin'] {
+  --asset-tint: var(--ylf-accent-sun-soft);
+}
+</style>

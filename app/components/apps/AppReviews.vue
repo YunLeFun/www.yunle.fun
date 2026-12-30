@@ -22,6 +22,7 @@ const empty = computed(() => reviews.value?.reviews.length === 0)
 const loginLink = computed(() => ({ path: '/login', query: { redirect: route.path } }))
 const content = ref('')
 const reason = ref('other')
+const reasons = Object.entries(reportReasons).map(([value, label]) => ({ value, label }))
 const detail = ref('')
 const target = ref('')
 const reportTitle = computed(() => target.value === props.appKey ? '举报应用' : '举报评价')
@@ -142,9 +143,9 @@ function report() {
           {{ reportTitle }}
         </h2>
         <MarketFeedback :error="error" />
-        <label class="grid gap-2 text-sm">举报原因
-          <select v-model="reason" :disabled="busy" class="rounded-xl border border-default bg-default p-3 text-base"><option v-for="(label, key) in reportReasons" :key="key" :value="key">{{ label }}</option></select>
-        </label>
+        <AppFormField label="举报原因">
+          <AppSelect v-model="reason" :items="reasons" :disabled="busy" />
+        </AppFormField>
         <textarea v-model.trim="detail" :disabled="busy" class="w-full rounded-xl border border-default bg-default p-3" placeholder="补充说明（选填）" aria-label="举报说明" maxlength="500" />
         <div class="flex flex-wrap justify-end gap-2">
           <AppButton color="neutral" variant="outline" icon="i-lucide-x" label="取消" :disabled="busy" @click="setTarget('')" />

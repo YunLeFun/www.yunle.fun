@@ -8,7 +8,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { liquidPill, liquidTile } from '@/components/ui/surface'
+import { liquidPill } from '@/components/ui/surface'
 import { accountLabel } from '~/utils/displayName'
 
 interface DrawerNavItem {
@@ -78,7 +78,7 @@ async function handleLogout() {
 <template>
   <Sheet v-model:open="open">
     <SheetContent
-      class="ylf-nav-drawer flex w-[min(20.5rem,86vw)] flex-col gap-0 overflow-x-hidden border-l border-border/70 p-0"
+      class="ylf-nav-drawer ylf-menu-surface flex w-[min(20.5rem,86vw)] flex-col gap-0 overflow-x-hidden border-l border-border/70 p-0"
       side="right"
     >
       <SheetHeader class="ylf-nav-drawer__header flex h-16 shrink-0 flex-row items-center justify-between border-b border-border/60 px-5 py-0">
@@ -98,11 +98,10 @@ async function handleLogout() {
         </SheetDescription>
       </SheetHeader>
 
-      <div class="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
+      <div class="flex flex-1 flex-col gap-4 overflow-y-auto px-3 py-4">
         <section
           v-if="user"
-          class="ylf-nav-drawer__item rounded-[16px] p-2"
-          :class="liquidTile"
+          class="ylf-nav-drawer__item border-b border-border/50 pb-2"
           style="--i: 0"
           aria-label="当前账号"
         >
@@ -146,10 +145,8 @@ async function handleLogout() {
 
         <NuxtLink
           to="/apps"
-          class="ylf-nav-drawer__item ylf-nav-drawer__featured ylf-liquid-tile group flex items-center gap-3 rounded-[16px] border px-2 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          :class="appsActive
-            ? 'border-foreground/15 bg-foreground/[0.04] dark:border-white/15 dark:bg-white/[0.04]'
-            : 'border-border/70 bg-muted/30 hover:border-border hover:bg-muted/55'"
+          class="ylf-nav-drawer__item ylf-nav-drawer__featured group flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          :class="appsActive ? 'bg-foreground/[0.07]' : 'bg-foreground/[0.035] hover:bg-foreground/[0.07]'"
           :aria-current="appsActive ? 'page' : undefined"
           :data-active="appsActive ? '' : undefined"
           style="--i: 1"

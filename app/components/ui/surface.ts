@@ -6,7 +6,7 @@ export const liquidCard = `${panelSurface} min-w-0 rounded-3xl border p-4 sm:p-6
 export const panelOverlay = 'bg-[var(--ylf-c-overlay)] backdrop-filter-[var(--ylf-overlay-blur)]'
 
 /** Match Design's dropdown/select geometry and interaction states without replacing Reka behavior. */
-export const menuSurface = 'ylf-liquid-surface text-popover-foreground rounded-[var(--ylf-radius-menu)] [font-family:var(--ylf-font-body)]'
+export const menuSurface = 'ylf-liquid-surface text-popover-foreground ylf-menu-surface rounded-[var(--ylf-radius-menu)] [font-family:var(--ylf-font-body)]'
 
 export const liquidTile = 'ylf-liquid-tile border border-border/70 bg-muted/25'
 

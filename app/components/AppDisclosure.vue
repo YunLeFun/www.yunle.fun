@@ -91,12 +91,6 @@ useEventListener('resize', positionPanel)
 </template>
 
 <style scoped>
-.app-disclosure__panel {
-  background: var(--ylf-c-surface-raised);
-  border-color: var(--ui-border);
-  box-shadow: 0 8px 24px rgb(0 15 40 / 12%);
-}
-
 .app-disclosure__trigger::-webkit-details-marker {
   display: none;
 }

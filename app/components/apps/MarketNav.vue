@@ -4,6 +4,7 @@ import { MY_APPS_PATH } from '~/utils/appRoutes'
 const props = withDefaults(defineProps<{
   section?: keyof typeof sets
   menu?: boolean
+  tabs?: boolean
 }>(), { section: 'apps' })
 
 defineEmits<{ select: [] }>()
@@ -34,9 +35,9 @@ function current(path: string) {
 </script>
 
 <template>
-  <nav aria-label="应用服务" class="market-nav" :class="{ 'market-nav--menu': menu }">
+  <nav aria-label="应用服务" class="market-nav" :class="{ 'market-nav--menu': menu, 'market-nav--tabs': tabs }">
     <NuxtLink v-for="[path, label, icon] in links" :key="path" :to="path" :aria-current="current(path)" :class="{ 'is-selected': current(path) }" @click="$emit('select')">
-      <Icon :name="icon" aria-hidden="true" class="size-4 shrink-0" />
+      <Icon v-if="!tabs" :name="icon" aria-hidden="true" class="size-4 shrink-0" />
       {{ label }}
     </NuxtLink>
   </nav>
@@ -114,5 +115,56 @@ function current(path: string) {
 
 .market-nav--menu a:hover {
   background: var(--ylf-c-bg-soft);
+}
+
+.market-nav--tabs {
+  display: flex;
+  white-space: nowrap;
+  gap: clamp(1rem, 2.75vw, 2.5rem);
+  padding: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  container-type: normal;
+  border: 0;
+  box-shadow: inset 0 -1px var(--ui-border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.market-nav--tabs a {
+  flex: none;
+  min-height: 3rem;
+  padding-inline: 0.5rem;
+  border-radius: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ui-text-muted);
+  outline-offset: -2px;
+}
+
+.market-nav--tabs a:hover,
+.market-nav--tabs a.is-selected {
+  background: transparent;
+  color: var(--ui-text-highlighted);
+}
+
+.market-nav--tabs a.is-selected {
+  font-weight: 600;
+  box-shadow: inset 0 -2px currentColor;
+}
+
+@media (max-width: 42rem) {
+  .market-nav--tabs {
+    gap: 0;
+    margin-inline: -0.5rem;
+  }
+
+  .market-nav--tabs a {
+    flex: 1 0 auto;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    font-size: clamp(0.75rem, 3.35vw, 0.875rem);
+  }
 }
 </style>

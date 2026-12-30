@@ -51,10 +51,10 @@ function scan(event: Event) {
 </script>
 
 <template>
-  <MarketPanel title="扫一扫" description="在本机识别二维码，图片不会上传。" v-bind="{ error, busy }">
-    <section class="ylf-card panel space-y-6 text-center">
-      <div class="mx-auto grid size-24 place-items-center rounded-3xl bg-primary/10 text-primary">
-        <Icon name="i-lucide-scan-qr-code" class="size-14" aria-hidden="true" />
+  <MarketPanel section="profile" title="扫一扫" description="在本机识别二维码，图片不会上传。" v-bind="{ error, busy }">
+    <section class="mx-auto max-w-xl space-y-4 py-6 text-center">
+      <div class="mx-auto grid size-16 place-items-center rounded-3xl bg-primary/10 text-primary">
+        <Icon name="i-lucide-scan-qr-code" class="size-9" aria-hidden="true" />
       </div>
       <div>
         <h2>{{ busy ? '正在识别…' : '识别二维码' }}</h2>

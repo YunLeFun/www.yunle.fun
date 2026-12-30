@@ -2,7 +2,6 @@
 import type { User } from '~/composables/auth/types'
 import type { CloudAchievement } from '~/types/cloud-achievements'
 import { Button } from '@/components/ui/button'
-import { liquidTile } from '@/components/ui/surface'
 import { accountLabel } from '~/utils/displayName'
 import { maskPhone } from '~/utils/mask'
 
@@ -49,8 +48,7 @@ const secondaryIdentity = computed(() =>
     <div class="space-y-2.5 p-2.5">
       <NuxtLink
         to="/profile"
-        class="ylf-account-panel__identity group flex min-h-17 items-center gap-3 rounded-[16px] p-3 transition-colors outline-none hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/[0.05]"
-        :class="liquidTile"
+        class="ylf-account-panel__identity group flex min-h-17 items-center gap-3 rounded-[16px] p-3 outline-none hover:bg-primary/[0.07] focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition-colors"
         data-testid="account-profile-link"
         :data-member-pressed="(isMember && touchingIdentity) || undefined"
         @pointerdown="touchingIdentity = $event.pointerType === 'touch'"
@@ -95,11 +93,11 @@ const secondaryIdentity = computed(() =>
       <div class="grid grid-cols-2 gap-2">
         <NuxtLink
           v-for="item in secondaryLinks" :key="item.to" :to="item.to"
-          class="group flex min-h-11 items-center gap-2 rounded-[12px] px-2 text-sm font-medium outline-none hover:bg-muted/45 focus-visible:ring-2 focus-visible:ring-ring"
+          class="group flex min-h-11 items-center gap-2 rounded-[12px] px-2 text-sm font-medium outline-none hover:bg-primary/[0.07] hover:text-primary focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition-colors"
           :data-testid="item.testId"
           @click="emit('close')"
         >
-          <Icon :name="item.icon" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <Icon :name="item.icon" class="size-4 shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden="true" />
           {{ item.label }}
         </NuxtLink>
       </div>
@@ -109,7 +107,7 @@ const secondaryIdentity = computed(() =>
       <Button
         type="button"
         variant="ghost"
-        class="ylf-account-panel__logout flex min-h-10 w-full justify-start gap-2.5 rounded-[10px] px-3 text-xs font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+        class="ylf-account-panel__logout flex min-h-10 w-full justify-start gap-2.5 rounded-[10px] px-3 text-xs font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/15"
         data-testid="account-logout"
         @click="emit('logout')"
       >

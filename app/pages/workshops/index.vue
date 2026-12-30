@@ -62,27 +62,45 @@ function invite() {
 </script>
 
 <template>
-  <MarketPanel title="个人工坊" description="分享作品，管理成员和邀请。" v-bind="{ busy, notice, error }">
-    <div v-if="mine === undefined" class="ylf-card panel">
+  <MarketPanel title="个人工坊" v-bind="{ busy, notice, error }">
+    <div v-if="mine === undefined" class="min-w-0">
       <AppButton v-if="error" label="重新加载" icon="i-lucide-refresh-cw" variant="soft" @click="run(load)" />
       <span v-else>正在加载工坊…</span>
     </div>
-    <div v-else class="grid items-start gap-5 md:grid-cols-2">
-      <form class="ylf-card panel space-y-4" @submit.prevent="save">
-        <h2>{{ mine ? '管理工坊' : '开启工坊' }}</h2>
+    <div v-else class="grid items-start gap-7 md:grid-cols-2 lg:gap-14">
+      <form class="min-w-0 space-y-4" @submit.prevent="save">
+        <h2 class="flex items-center gap-3">
+          {{ mine ? '管理工坊' : '开启工坊' }}
+          <span v-if="mine" class="text-sm font-normal text-muted">#{{ mine.workshop._id }}</span>
+        </h2>
         <div v-if="mine" class="actions">
-          <AppBadge icon="i-lucide-hash" color="neutral" :label="mine.workshop._id" />
           <AppButton :to="`/workshops/${mine.workshop._id}`" variant="soft" size="sm" icon="i-lucide-layout-grid" label="查看作品" />
           <AppButton label="复制邀请链接" size="sm" icon="i-lucide-copy" variant="outline" color="neutral" :disabled="busy" @click="invite" />
         </div>
-        <label>工坊名称<input v-model.trim="form.name" required maxlength="40" placeholder="我的创作空间"></label>
-        <label>简介<textarea v-model.trim="form.description" maxlength="200" rows="3" /></label>
-        <label>加入方式<select v-model="form.joinPolicy"><option value="approval">需要审批</option><option value="open">直接加入</option><option value="closed">停止加入</option></select></label>
-        <label v-if="mine">工坊状态<select v-model="form.status"><option value="active">开放作品</option><option value="disabled">停用工坊</option></select></label>
+        <AppFormField label="工坊名称" required>
+          <AppInput v-model.trim="form.name" required maxlength="40" placeholder="我的创作空间" :disabled="busy" />
+        </AppFormField>
+        <AppFormField label="简介">
+          <AppTextarea v-model.trim="form.description" maxlength="200" rows="3" :disabled="busy" />
+        </AppFormField>
+        <div class="grid gap-3" :class="{ 'grid-cols-2': mine }">
+          <AppFormField label="加入方式">
+            <AppSelect
+              v-model="form.joinPolicy" :disabled="busy"
+              :items="[{ value: 'approval', label: '需要审批' }, { value: 'open', label: '直接加入' }, { value: 'closed', label: '停止加入' }]"
+            />
+          </AppFormField>
+          <AppFormField v-if="mine" label="工坊状态">
+            <AppSelect
+              v-model="form.status" :disabled="busy"
+              :items="[{ value: 'active', label: '开放作品' }, { value: 'disabled', label: '停用工坊' }]"
+            />
+          </AppFormField>
+        </div>
         <AppButton type="submit" :icon="mine ? 'i-lucide-save' : 'i-lucide-plus'" :label="mine ? '保存设置' : '创建个人工坊'" :disabled="busy" />
       </form>
-      <div class="space-y-5">
-        <section class="ylf-card panel space-y-4">
+      <div class="min-w-0 space-y-4">
+        <section class="min-w-0 space-y-4">
           <h2>已加入的工坊</h2>
           <p v-if="!joined.length" class="text-sm text-muted">
             还没有加入工坊。输入邀请码查看作品和加入方式。
@@ -92,18 +110,21 @@ function invite() {
             <span class="min-w-0 truncate">{{ item.name }}<small class="block truncate text-muted">{{ item.ownerName }}</small></span>
             <Icon name="i-lucide-chevron-right" class="ml-auto size-4 shrink-0" aria-hidden="true" />
           </NuxtLink>
-          <form class="space-y-3" @submit.prevent="navigateTo(`/workshops/${code.toUpperCase()}`)">
-            <label>工坊邀请码<input v-model.trim="code" required pattern="[2-9A-HJ-KM-NP-Za-hj-km-np-z]{6}" maxlength="6" placeholder="输入 6 位邀请码"></label>
+          <form class="flex items-end gap-2" @submit.prevent="navigateTo(`/workshops/${code.toUpperCase()}`)">
+            <AppFormField label="工坊邀请码">
+              <AppInput v-model.trim="code" autocapitalize="characters" spellcheck="false" required pattern="[2-9A-HJ-KM-NP-Za-hj-km-np-z]{6}" maxlength="6" placeholder="输入 6 位邀请码" />
+            </AppFormField>
             <AppButton type="submit" icon="i-lucide-search" variant="soft" label="查看工坊" />
           </form>
         </section>
-        <section v-if="mine" class="ylf-card panel space-y-5">
-          <div v-for="g in groups" :key="g.key" class="space-y-3">
+        <section v-if="mine" class="divide-y divide-default border-t border-default">
+          <div v-for="g in groups" :key="g.key" class="space-y-3 py-4 last:pb-0">
             <h2 class="flex items-center gap-2">
-              {{ g.title }} <AppBadge :label="String(mine[g.key].length)" :icon="g.key === 'pending' ? 'i-lucide-clock-3' : g.key === 'blocked' ? 'i-lucide-ban' : 'i-lucide-users'" :color="g.key === 'pending' && mine.pending.length ? 'warning' : 'neutral'" />
+              {{ g.title }}
+              <span class="text-base font-normal text-muted tabular-nums">{{ mine[g.key].length }}</span>
             </h2>
-            <div v-for="member in mine[g.key]" :key="member.userUid" class="space-y-2">
-              <p class="break-all">
+            <div v-for="member in mine[g.key]" :key="member.userUid" class="flex flex-wrap items-center justify-between gap-2">
+              <p class="min-w-0 break-all">
                 {{ member.userName || member.userUid }}
               </p>
               <div class="actions">

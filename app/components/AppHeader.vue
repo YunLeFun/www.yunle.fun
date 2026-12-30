@@ -242,6 +242,13 @@ const items = computed(() => [
   }
 }
 
+/* WebKit can skip a masked backdrop while the page scrolls. */
+@supports (-webkit-backdrop-filter: blur(1px)) {
+  .ylf-header:not([data-surface='sky'])::before {
+    background-color: var(--ylf-c-bg);
+  }
+}
+
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   .ylf-header:not([data-surface='sky']) {
     background-color: var(--ylf-c-bg);

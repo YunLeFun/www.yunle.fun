@@ -13,8 +13,8 @@ function switchAccount() {
 </script>
 
 <template>
-  <MarketPanel title="账号管理" description="使用 YunLeFun ID 切换账号。" v-bind="{ busy, error }">
-    <section class="ylf-card panel space-y-4">
+  <MarketPanel section="profile" title="账号管理" description="使用 YunLeFun ID 切换账号。" v-bind="{ busy, error }">
+    <section class="min-w-0 space-y-4">
       <h2>{{ accountLabel(user) }}</h2>
       <p class="text-sm text-muted">
         切换后，本窗口会使用新账号。请先保存未提交的编辑。

@@ -101,6 +101,8 @@
   --ylf-glass-bg: rgb(255 255 255 / 82%);
   --ylf-liquid-bg: rgb(255 255 255 / 78%);
   --ylf-liquid-bg-strong: rgb(255 255 255 / 86%);
+  --ylf-menu-bg: rgb(255 255 255 / 97%);
+  --ylf-menu-shadow: 0 16px 44px -10px rgb(15 23 42 / 18%);
   --ylf-liquid-blur: blur(24px) saturate(180%);
   --ylf-liquid-border: rgb(15 23 42 / 9%);
   --ylf-liquid-specular-top: rgb(255 255 255 / 92%);
@@ -181,6 +183,8 @@
   --ylf-glass-border: rgb(255 255 255 / 10%);
   --ylf-liquid-bg: rgb(16 16 16 / 78%);
   --ylf-liquid-bg-strong: rgb(14 14 14 / 85%);
+  --ylf-menu-bg: rgb(18 22 30 / 98%);
+  --ylf-menu-shadow: 0 18px 48px -12px rgb(0 0 0 / 65%);
   --ylf-liquid-blur: blur(28px) saturate(170%);
   --ylf-liquid-border: rgb(255 255 255 / 11%);
   --ylf-liquid-specular-top: rgb(255 255 255 / 18%);

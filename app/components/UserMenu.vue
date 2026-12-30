@@ -200,7 +200,7 @@ onBeforeUnmount(() => {
         side="bottom"
         :side-offset="8"
         :collision-padding="12"
-        class="w-auto overflow-hidden rounded-[var(--ylf-radius-panel)] p-0"
+        class="ylf-account-popover w-auto overflow-hidden rounded-[var(--ylf-radius-panel)] p-0"
         @interact-outside="keepTriggerInsidePopover"
       >
         <div
@@ -248,7 +248,7 @@ onBeforeUnmount(() => {
         v-if="mobileOpen"
         side="bottom"
         :show-close-button="false"
-        class="overflow-hidden rounded-t-[var(--ylf-radius-sheet)] p-0"
+        class="ylf-menu-surface overflow-hidden rounded-t-[var(--ylf-radius-sheet)] p-0"
       >
         <SheetHeader class="sr-only">
           <SheetTitle>账户快捷菜单</SheetTitle>
@@ -270,6 +270,21 @@ onBeforeUnmount(() => {
 
   <AuthActionButtons v-else />
 </template>
+
+<style>
+@media (prefers-reduced-motion: no-preference) {
+  .ylf-account-popover[data-state='open'] {
+    animation: ylf-account-enter 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@keyframes ylf-account-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+</style>
 
 <style scoped>
 .ylf-user-menu-trigger {

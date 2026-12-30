@@ -18,7 +18,7 @@ defineOptions({ inheritAttrs: false })
 const props = withDefaults(defineProps<{
   class?: HTMLAttributes['class']
   disabled?: boolean
-  items: SelectItemValue[]
+  items: readonly SelectItemValue[]
   labelKey?: string
   placeholder?: string
   valueKey?: string
@@ -57,20 +57,22 @@ const selectedItem = computed(() => normalizedItems.value.find(item => item.valu
     <SelectTrigger
       v-bind="$attrs"
       :id="controlId"
-      class="w-full"
+      class="w-full min-w-0 data-[state=open]:border-ring motion-safe:[&>svg]:transition-transform [&[data-state=open]>svg]:rotate-180"
       :class="props.class"
       :aria-describedby="ariaDescribedby"
       :aria-invalid="ariaInvalid"
       :aria-required="ariaRequired"
     >
       <span v-if="selectedItem?.color" class="ylf-select-swatch" :style="{ backgroundColor: selectedItem.color }" aria-hidden="true" />
-      <SelectValue :placeholder="placeholder" />
+      <SelectValue :placeholder="placeholder" class="min-w-0 flex-1">
+        <span class="truncate" :title="selectedItem?.label">{{ selectedItem?.label ?? placeholder }}</span>
+      </SelectValue>
     </SelectTrigger>
-    <SelectContent position="popper">
-      <SelectGroup>
-        <SelectItem v-for="item in normalizedItems" :key="item.value" :value="item.value">
+    <SelectContent position="popper" align="start" :side-offset="5" :collision-padding="10">
+      <SelectGroup class="p-0">
+        <SelectItem v-for="item in normalizedItems" :key="item.value" :value="item.value" class="pl-2.5 [overflow-wrap:anywhere] data-[state=checked]:bg-primary/10 data-[state=checked]:text-primary">
           <span v-if="item.color" class="ylf-select-swatch" :style="{ backgroundColor: item.color }" aria-hidden="true" />
-          {{ item.label }}
+          <span class="line-clamp-2" :title="item.label">{{ item.label }}</span>
         </SelectItem>
       </SelectGroup>
     </SelectContent>

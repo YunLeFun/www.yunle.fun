@@ -4,8 +4,8 @@ import MarketPanel from '~/components/apps/MarketPanel.vue'
 useSeoMeta({ title: '网页诊断', robots: 'noindex' })
 const events = ref<{ time: string, level: string, name: string }[]>([])
 const paused = ref(false)
-const filter = ref('')
-const visible = computed(() => events.value.filter(row => !filter.value || row.level === filter.value))
+const filter = ref('全部')
+const visible = computed(() => events.value.filter(row => filter.value === '全部' || row.level === filter.value))
 function record(level: string, name: string) {
   if (!paused.value)
     events.value = [{ time: new Date().toLocaleTimeString(), level, name }, ...events.value].slice(0, 100)
@@ -47,10 +47,10 @@ function copy() {
 </script>
 
 <template>
-  <MarketPanel title="网页诊断" description="仅在本页保留最近 100 条事件。" v-bind="{ notice, error }">
-    <section class="ylf-card panel space-y-4">
-      <div class="actions items-end">
-        <label>事件<select v-model="filter"><option value="">全部</option><option>网络</option><option>请求</option><option>错误</option></select></label>
+  <MarketPanel section="profile" title="网页诊断" description="仅在本页保留最近 100 条事件。" v-bind="{ notice, error }">
+    <section class="min-w-0 space-y-3">
+      <div class="grid grid-cols-3 items-end gap-2 sm:grid-cols-[10rem_auto_auto_auto] sm:justify-start">
+        <AppSelect v-model="filter" aria-label="事件" class="col-span-full sm:col-auto" :items="['全部', '网络', '请求', '错误']" />
         <AppButton :label="paused ? '继续' : '暂停'" :icon="paused ? 'i-lucide-play' : 'i-lucide-pause'" variant="soft" @click="paused = !paused" />
         <AppButton label="复制" color="neutral" variant="outline" icon="i-lucide-copy" :disabled="!visible.length" @click="copy" />
         <AppButton label="清空" color="error" variant="soft" icon="i-lucide-trash-2" :disabled="!events.length" @click="events = []" />

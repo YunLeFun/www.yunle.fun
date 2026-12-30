@@ -30,11 +30,13 @@ async function change(action: 'join' | 'leave') {
 </script>
 
 <template>
-  <MarketPanel :title="view?.workshop.name || '工坊邀请'" :description="view?.workshop.description || '查看工坊成员专属的作品。'" v-bind="{ busy, error, notice }">
-    <section v-if="view" class="ylf-card panel space-y-5">
+  <MarketPanel back="/workshops" back-label="返回个人工坊" :title="view?.workshop.name || '工坊邀请'" :description="view?.workshop.description || '查看工坊成员专属的作品。'" v-bind="{ busy, error, notice }">
+    <section v-if="view" class="min-w-0 space-y-4">
       <div class="actions justify-between">
-        <h2>{{ view.workshop.ownerName }}</h2>
-        <AppBadge color="neutral" icon="i-lucide-hash" :label="id" />
+        <h2 class="flex flex-wrap items-center gap-2">
+          {{ view.workshop.ownerName }}
+          <AppBadge color="neutral" icon="i-lucide-hash" :label="id" />
+        </h2>
         <AppButton v-if="view.access === 'owner'" to="/workshops" icon="i-lucide-settings" variant="soft" label="管理工坊" />
         <AppButton v-else-if="view.access === 'active'" icon="i-lucide-log-out" color="error" variant="soft" label="退出工坊" :disabled="busy" @click="change('leave')" />
         <AppBadge v-else-if="view.access === 'pending'" icon="i-lucide-clock-3" color="warning" label="等待坊主审批" />
@@ -49,6 +51,7 @@ async function change(action: 'join' | 'leave') {
     <p v-else-if="busy">
       正在读取工坊…
     </p>
+    <AppButton v-else-if="error" icon="i-lucide-refresh-cw" variant="soft" label="重新加载" @click="run(load)" />
     <MarketDialog ref="dialog" />
   </MarketPanel>
 </template>
