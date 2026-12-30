@@ -112,6 +112,31 @@ describe('unified tiered /apps hub', () => {
     expect(services.attributes('open')).toBeUndefined()
   })
 
+  it('keeps products and search results outside the sky when quick searches change its height', async () => {
+    const wrapper = await mountSuspended(AppsHubPage)
+    await flushPromises()
+    const sky = wrapper.get('.apps-hub-page__sky')
+    const directory = wrapper.get('.apps-hub-page__container')
+    const search = sky.get('input[type="search"]')
+    expect(sky.get('.apps-flight-link').attributes('href')).toBe('#cloud-flight')
+    expect(directory.get('h2').text()).toBe('官方旗舰产品')
+
+    await sky.get('.apps-intent-chip').trigger('click')
+    await flushPromises()
+    expect((search.element as HTMLInputElement).value).toBe('待办')
+    expect(sky.find('.apps-flight-link').exists()).toBe(false)
+    expect(directory.get('[data-testid="apps-search-results"]').text()).toContain('云待办')
+
+    await search.trigger('keydown', { key: 'Escape', isComposing: true })
+    expect((search.element as HTMLInputElement).value).toBe('待办')
+    await search.trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    expect((search.element as HTMLInputElement).value).toBe('')
+    expect(sky.findAll('.apps-intent-chip')).toHaveLength(4)
+    expect(directory.get('h2').text()).toBe('官方旗舰产品')
+    wrapper.unmount()
+  })
+
   it('supports SSO quick filter including yunjian alias and client-only random spotlight', async () => {
     const wrapper = await mountSuspended(AppsHubPage)
     await flushPromises()

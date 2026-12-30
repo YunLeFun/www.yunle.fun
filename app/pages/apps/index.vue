@@ -7,6 +7,7 @@ import { CURATED_PRODUCT_GROUPS } from '#shared/config/products'
 import AppCloudFlight from '~/components/apps/AppCloudFlight.vue'
 import AppDiscoveryGrid from '~/components/apps/AppDiscoveryGrid.vue'
 import AppExplorerIcon from '~/components/apps/AppExplorerIcon.vue'
+import AppFlightLink from '~/components/apps/AppFlightLink.vue'
 import MarketNav from '~/components/apps/MarketNav.vue'
 import { useSsoAccountState } from '~/composables/useSsoAccountState'
 import { isFallbackAppRecord } from '~/config/app-landings'
@@ -270,6 +271,7 @@ function applyIntent(label: string) {
 function clearSearch() {
   query.value = ''
   scope.value = 'all'
+  document.getElementById(searchId)?.focus()
 }
 
 function clearCloudFilters() {
@@ -361,20 +363,16 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="apps-hub-page">
-    <AppContainer class="apps-hub-page__container">
+    <AppContainer class="apps-hub-page__sky">
       <header class="apps-hub-page__header">
-        <div class="flex items-center gap-1 sm:gap-4">
+        <div class="flex flex-wrap items-center gap-x-1.5 sm:gap-x-3">
           <h1 class="ylf-display ylf-hero-shadow apps-hub-page__title">
             应用
           </h1>
-          <a v-if="!isSearching" href="#cloud-flight" class="apps-flight-link">
-            <PaperPlane class="w-8" />
-            云端直飞
-            <Icon name="i-lucide-arrow-down" aria-hidden="true" />
-          </a>
+          <AppFlightLink v-if="!isSearching" />
         </div>
-        <p class="ylf-hero-shadow col-span-full text-sm text-white/90 sm:text-[0.9375rem]">
-          官方旗舰产品、开发者服务与打开即玩的云端应用。
+        <p class="ylf-hero-shadow col-span-full text-sm sm:text-base">
+          官方旗舰产品、开发者服务<span class="inline-block">与打开即玩的云端应用。</span>
         </p>
 
         <AppDisclosure label="应用服务" align="end" class="apps-hub-page__services">
@@ -386,10 +384,7 @@ onBeforeUnmount(() => {
             <MarketNav menu @select="select" />
           </template>
         </AppDisclosure>
-      </header>
-
-      <section class="apps-search" aria-label="搜索全部应用">
-        <div class="apps-search__bar">
+        <section class="apps-search" aria-label="搜索全部应用">
           <label :for="searchId" class="sr-only">搜索旗舰产品、云应用或用途</label>
           <AppInput
             :id="searchId"
@@ -398,31 +393,32 @@ onBeforeUnmount(() => {
             icon="i-lucide-search"
             size="xl"
             placeholder="搜索产品、云应用、用途或技术栈…"
-            class="h-12 w-full rounded-[14px] bg-[var(--ylf-c-surface-raised)]"
-          />
-          <AppButton
-            v-if="isSearching"
-            label="清除"
-            color="neutral"
-            variant="ghost"
-            size="md"
-            @click="clearSearch"
-          />
-        </div>
-
-        <div v-if="!isSearching" class="apps-search__intents" aria-label="常用搜索词">
-          <button
-            v-for="intent in quickIntents"
-            :key="intent"
-            type="button"
-            class="apps-intent-chip"
-            @click="applyIntent(intent)"
+            class="apps-search__field"
+            @keydown.esc="!$event.isComposing && clearSearch()"
           >
-            {{ intent }}
-          </button>
-        </div>
-      </section>
+            <template v-if="isSearching" #trailing>
+              <button type="button" class="apps-search__clear" @click="clearSearch">
+                清除
+              </button>
+            </template>
+          </AppInput>
 
+          <div v-if="!isSearching" class="apps-search__intents" role="group" aria-label="常用搜索词">
+            <button
+              v-for="intent in quickIntents"
+              :key="intent"
+              type="button"
+              class="apps-intent-chip"
+              @click="applyIntent(intent)"
+            >
+              {{ intent }}
+            </button>
+          </div>
+        </section>
+      </header>
+    </AppContainer>
+
+    <AppContainer class="apps-hub-page__container">
       <div v-if="error && isSearching" role="alert" class="ylf-card flex flex-wrap items-center justify-between gap-3 rounded-[var(--ylf-radius-lg)] p-4">
         <span class="text-sm text-muted">{{ error }}</span>
         <AppButton
@@ -518,7 +514,7 @@ onBeforeUnmount(() => {
             <h2 id="apps-flagship-title" class="apps-section-title">
               官方旗舰产品
             </h2>
-            <p class="text-sm text-muted">
+            <p class="text-sm text-balance text-muted">
               需要下载客户端、跨端同步或开发者接入的长期维护产品。
             </p>
           </div>
@@ -566,7 +562,7 @@ onBeforeUnmount(() => {
                           size="xs"
                         />
                       </div>
-                      <p class="mt-1.5 text-sm leading-relaxed text-muted">
+                      <p class="mt-1.5 text-sm leading-relaxed text-balance text-muted">
                         {{ item.landing.tagline }}
                       </p>
                     </div>
@@ -782,7 +778,13 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .apps-hub-page {
-  overflow-x: clip;
+  display: contents;
+}
+
+.apps-hub-page__sky {
+  grid-area: 1 / 1;
+  z-index: 1;
+  padding-block: clamp(1.375rem, 2.4vw, 2.25rem);
 }
 
 .apps-hub-page__container,
@@ -795,11 +797,12 @@ onBeforeUnmount(() => {
 .apps-hub-page__container {
   display: grid;
   gap: 2rem;
-  padding-top: clamp(1.75rem, 4vw, 2.75rem);
+  padding-top: clamp(1.25rem, 2vw, 1.625rem);
   padding-bottom: 5.5rem;
 }
 
 .apps-hub-page__header {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -807,8 +810,7 @@ onBeforeUnmount(() => {
   color: #fff;
 }
 
-.apps-hub-page__header:has(details[open]) {
-  position: relative;
+.apps-hub-page__sky:has(details[open]) {
   z-index: 20;
 }
 
@@ -816,7 +818,7 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   white-space: nowrap;
   color: #fff;
-  font-size: clamp(2rem, 1.6rem + 1.6vw, 2.75rem);
+  font-size: clamp(2rem, 1.6rem + 1.9vw, 3.25rem);
   letter-spacing: 0.02em;
 }
 
@@ -837,38 +839,105 @@ onBeforeUnmount(() => {
 
 .apps-search {
   display: grid;
-  gap: 0.75rem;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin-top: 1.125rem;
 }
 
-.apps-search__bar {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
+@media (min-width: 768px) {
+  .apps-search {
+    width: 48%;
+  }
+}
+
+.apps-search__field {
+  height: 3rem;
+  border-radius: 0.9375rem;
+  background: var(--ylf-c-surface-raised);
+  border-color: transparent;
+  box-shadow: 0 5px 16px rgb(7 35 91 / 12%);
+  color: var(--ui-text-highlighted);
+}
+
+.apps-search__field:focus-within {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+
+.apps-search__field :deep(input) {
+  font-size: 1rem;
+}
+
+.apps-search__field :deep(input::-webkit-search-cancel-button) {
+  display: none;
+}
+
+.apps-search__field :deep([data-align='inline-start']) {
+  padding-left: 1rem;
+  font-size: 1.25rem;
+}
+
+.apps-search__field :deep(.iconify) {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.apps-search__clear {
+  padding-inline: 0.75rem;
+  min-height: 2.5rem;
+  font-weight: 600;
+  color: var(--ui-primary);
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 .apps-search__intents {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: clamp(0.375rem, 1vw, 0.875rem);
 }
 
 .apps-intent-chip {
-  min-height: 2rem;
+  min-height: 2.25rem;
   border-radius: 9999px;
-  border: 1px solid var(--ui-border-muted);
-  background: var(--ui-bg-elevated);
-  padding: 0 0.8rem;
-  font-size: 0.8125rem;
-  color: var(--ui-text-muted);
+  border: 1px solid rgb(255 255 255 / 26%);
+  background: rgb(255 255 255 / 8%);
+  padding-inline: clamp(0.625rem, 1.2vw, 1.125rem);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: white;
   cursor: pointer;
   transition:
-    border-color var(--ylf-duration-fast) var(--ylf-ease-standard),
+    background-color var(--ylf-duration-fast) var(--ylf-ease-standard),
     color var(--ylf-duration-fast) var(--ylf-ease-standard);
 }
 
-.apps-intent-chip:hover {
-  border-color: var(--ui-primary);
-  color: var(--ui-primary);
+.apps-intent-chip:is(:hover, :focus-visible) {
+  background: white;
+  color: #174a91;
+}
+
+@media (max-width: 420px) {
+  .apps-search__intents {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .apps-intent-chip {
+    padding-inline: 0.125rem;
+    font-size: 0.8125rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .apps-search__field :deep([data-align='inline-start']) {
+    padding-left: 0.625rem;
+  }
+
+  .apps-search__field :deep(input::placeholder) {
+    font-size: 0.8125rem;
+  }
 }
 
 .apps-section-title {
@@ -884,12 +953,13 @@ onBeforeUnmount(() => {
 
 .apps-flagship__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
   gap: 1.15rem;
 }
 
 .flagship-card {
   display: flex;
+  container-type: inline-size;
   flex-direction: column;
   gap: 0.95rem;
   border-radius: var(--ylf-radius-lg);
@@ -912,6 +982,12 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: flex-start;
   gap: 0.95rem;
+}
+
+.flagship-card__head :deep(.ylf-badge) {
+  max-width: 100%;
+  white-space: normal;
+  text-wrap: balance;
 }
 
 .flagship-card__icon {
@@ -958,33 +1034,21 @@ onBeforeUnmount(() => {
   text-underline-offset: 0.2em;
 }
 
-.apps-flight-link {
-  display: inline-flex;
-  min-height: 2.75rem;
-  align-items: center;
-  gap: 0.4rem;
-  padding-inline: 0.625rem;
-  border-radius: 0.75rem;
-  color: white;
-  font-size: 0.875rem;
-  font-weight: 600;
+@container (max-width: 17rem) {
+  .flagship-card__actions {
+    gap: 0.375rem;
+  }
+
+  .flagship-card__actions :deep([data-slot='button']) {
+    padding-inline: 0.5rem;
+  }
+
+  .flagship-card__changelog {
+    font-size: 0.75rem;
+  }
 }
 
 @media (max-width: 375px) {
-  .apps-flight-link {
-    padding-inline: 0.25rem;
-    gap: 0.25rem;
-    white-space: nowrap;
-  }
-
-  .apps-flight-link > svg {
-    width: 1.5rem;
-  }
-
-  .apps-flight-link :deep(.iconify) {
-    display: none;
-  }
-
   .apps-hub-page__services :deep(.app-disclosure__trigger) {
     padding-inline: 0.25rem;
     font-size: 0.8125rem;
@@ -992,20 +1056,6 @@ onBeforeUnmount(() => {
 
   .flagship-card {
     padding: 1rem;
-  }
-}
-
-.apps-flight-link:is(:hover, :focus-visible) {
-  background: rgb(255 255 255 / 15%);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .apps-flight-link > svg {
-    transition: transform 360ms var(--ylf-ease-spring);
-  }
-
-  .apps-flight-link:is(:hover, :focus-visible) > svg {
-    transform: translate(3px, -3px) rotate(-9deg);
   }
 }
 

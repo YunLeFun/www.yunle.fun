@@ -26,12 +26,13 @@ watch(hasSky, (visible) => {
     <AppHeader :transparent-top="isHome" />
     <LazySiteAnnouncement :hydrate-after="5000" />
 
-    <main id="main-content" :class="{ 'site-main--sky': hasSky, 'site-main--home-bleed': isHome }" tabindex="-1">
-      <LazyCloudsCloudJourneySky
-        v-if="showSky"
-        :journey="journeyPath"
-        :hydrate-on-interaction="['pointermove', 'pointerdown', 'scroll', 'touchstart', 'keydown']"
-      />
+    <main
+      id="main-content"
+      :class="{ 'site-main--sky': hasSky, 'site-main--home-bleed': isHome, 'site-main--apps': journeyPath === '/apps' }"
+      tabindex="-1"
+    >
+      <!-- 天空不接收指针事件，首屏可见时就接管服务端节点，避免首次切页时重建。 -->
+      <LazyCloudsCloudJourneySky v-if="showSky" :journey="journeyPath" hydrate-on-visible />
       <div class="site-main__content">
         <slot />
       </div>
@@ -49,5 +50,16 @@ watch(hasSky, (visible) => {
 .site-main--sky > .site-main__content {
   position: relative;
   z-index: 1;
+}
+
+/* 应用页的天空与搜索区叠在首行，行高由内容撑开，目录始终在下一行。 */
+.site-main--apps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-x: clip;
+}
+
+.site-main--apps > .site-main__content {
+  display: contents;
 }
 </style>

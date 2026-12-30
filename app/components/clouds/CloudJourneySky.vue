@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import YlfCloud from '@yunlefun/vue/components/YlfCloud.vue'
 import { getCloudJourneyPath } from '~/utils/cloud-journey'
 
 const props = withDefaults(defineProps<{
@@ -163,6 +164,11 @@ onBeforeUnmount(() => {
 
       <!-- L6: 地平线低雾呼吸层 -->
       <div class="cloud-journey__veil" />
+
+      <div v-if="journeyPath === '/apps'" class="cloud-journey__horizon">
+        <YlfCloud shape="heap" preserveAspectRatio="none" />
+        <YlfCloud shape="bank" preserveAspectRatio="none" />
+      </div>
     </div>
 
     <!-- S: 静态可读性压暗保护层（不随相机缩放） -->
@@ -185,24 +191,38 @@ onBeforeUnmount(() => {
 }
 
 .cloud-journey[data-journey='/apps'] {
-  height: clamp(23rem, 31vw, 26rem);
+  position: relative;
+  grid-area: 1 / 1;
+  height: auto;
+  --horizon-glow: radial-gradient(ellipse 36% 76% at 68% 139%, var(--cloud-light) 12%, transparent 88%);
 }
 
 .cloud-journey__sky {
   position: absolute;
   inset: 0;
-  background-image:
-    var(--ylf-paper-grain),
-    linear-gradient(180deg, var(--cloud-sky-top) 0%, var(--cloud-sky-horizon) 64%, var(--cloud-light) 100%);
-  background-repeat: repeat, no-repeat;
-  background-size:
-    64px 64px,
-    100% 100%;
+  background:
+    var(--ylf-paper-grain) 0 0 / 64px 64px,
+    var(--horizon-glow),
+    linear-gradient(
+      170deg,
+      color-mix(in srgb, var(--cloud-sky-top) 45%, #063b91) 0%,
+      color-mix(in srgb, var(--cloud-sky-top) 62%, #1754b7) 52%,
+      var(--cloud-sky-horizon) 135%
+    );
+}
+
+[data-sky-phase='night'] .cloud-journey[data-journey='/apps'] .cloud-journey__sky {
+  background:
+    var(--ylf-paper-grain) 0 0 / 64px 64px,
+    var(--horizon-glow),
+    var(--ylf-sky-starfield),
+    radial-gradient(ellipse 90% 130% at 0 106%, #276aca, transparent 88%),
+    linear-gradient(175deg, #081c4c, #163777 40%, #577fd3 92%);
 }
 
 .cloud-journey[data-journey='/'] .cloud-journey__sky {
-  background-image:
-    var(--ylf-paper-grain),
+  background:
+    var(--ylf-paper-grain) 0 0 / 64px 64px,
     linear-gradient(
       168deg,
       var(--cloud-sky-top) 14%,
@@ -250,8 +270,36 @@ onBeforeUnmount(() => {
   transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.cloud-journey[data-journey='/apps'] .cloud-journey__camera {
-  transform: translate3d(0, -10%, 0) scale(1.06);
+/* 保留首页的漂移进度，目录仅在右下角露出两层云。 */
+.cloud-journey[data-journey='/apps'] .cloud-journey__drift {
+  visibility: hidden;
+  animation-play-state: paused;
+  will-change: auto;
+}
+
+.cloud-journey__horizon {
+  position: absolute;
+  inset: auto -16% 0 57%;
+  height: min(8vw, 7rem);
+  --ylf-cloud-haze: 0.38;
+  --ylf-cloud-haze-color: color-mix(in srgb, var(--cloud-sky-horizon) 56%, #6eabff);
+}
+
+.cloud-journey__horizon .ylf-cloud {
+  position: absolute;
+  height: 210%;
+  rotate: -7deg;
+}
+
+.cloud-journey__horizon .ylf-cloud:first-child {
+  top: -10%;
+  right: -25%;
+  opacity: 0.84;
+}
+
+.cloud-journey__horizon .ylf-cloud:last-child {
+  top: -42%;
+  right: 0;
 }
 
 .cloud-journey.is-traveling .cloud-journey__camera {
@@ -416,9 +464,9 @@ onBeforeUnmount(() => {
 }
 
 .cloud-journey[data-journey='/apps'] .cloud-journey__scrim {
-  inset: 0 0 auto;
-  height: 12rem;
-  background: linear-gradient(to bottom, rgb(6 40 88 / 68%), rgb(6 40 88 / 62%) 57%, transparent);
+  background:
+    linear-gradient(90deg, rgb(3 30 85 / 36%) 45%, transparent 68%),
+    linear-gradient(rgb(3 30 85 / 26%), transparent 52%);
 }
 
 .cloud-journey__fade {
@@ -428,9 +476,8 @@ onBeforeUnmount(() => {
   background: linear-gradient(to bottom, transparent, var(--ylf-atmo-page-bleed));
 }
 
-.cloud-journey[data-journey='/apps'] .cloud-journey__fade {
-  height: 9rem;
-  background: linear-gradient(to bottom, transparent, var(--ui-bg));
+.cloud-journey[data-journey='/apps'] :is(.cloud-journey__fade, .cloud-journey__glow, .cloud-journey__veil) {
+  display: none;
 }
 
 .cloud-journey.is-paused *,
@@ -495,7 +542,15 @@ onBeforeUnmount(() => {
 
 @media (max-width: 767px) {
   .cloud-journey[data-journey='/apps'] {
-    height: 19.75rem;
+    --horizon-glow: none;
+  }
+
+  .cloud-journey[data-journey='/apps'] .cloud-journey__scrim {
+    background: rgb(3 30 85 / 46%);
+  }
+
+  .cloud-journey__horizon {
+    display: none;
   }
 
   .cloud-journey[data-journey='/'] {
