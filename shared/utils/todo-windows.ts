@@ -1,4 +1,4 @@
-export const todoWindowsFallbackVersion = '0.3.9'
+export const todoWindowsFallbackVersion = '0.3.10'
 
 export function todoWindowsDownloads(version: string) {
   const base = `https://github.com/YunLeFun/todo/releases/download/windows-v${version}`
