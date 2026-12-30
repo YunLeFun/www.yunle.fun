@@ -14,6 +14,17 @@ function parseRuleVars(css: string, selector: string) {
 }
 
 describe('home atmosphere styles and cloud palette', () => {
+  it('keeps the plane on its path after takeoff instead of snapping back to the static SVG transform', async () => {
+    const source = await readFile(new URL('../../app/components/home/HomePaperPlane.vue', import.meta.url), 'utf8')
+    const css = parse(source).descriptor.styles[0]!.content
+    const plane = css.match(/\.home-flight__plane\s*\{([^}]*)\}/)?.[1]
+    expect(plane).toContain('offset-path: url(#ylf-home-route)')
+    expect(plane).toContain('offset-distance: 100%')
+    expect(plane).toContain('transform: none')
+    expect(plane).toContain('will-change: contents')
+    expect(css.slice(css.indexOf('@keyframes home-takeoff'))).not.toContain('offset-path:')
+  })
+
   it('keeps cross-component homepage bleed and transparent header selectors unscoped in main.css', async () => {
     const [mainCss, layoutSource, indexSource, headerSource] = await Promise.all([
       readFile(new URL('../../app/assets/css/main.css', import.meta.url), 'utf8'),

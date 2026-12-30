@@ -220,8 +220,14 @@ function onTicketChange(open: boolean) {
 
   @supports (offset-path: url(#ylf-home-route)) {
     .home-flight__plane {
+      /* 飞行和停靠共用路径与朝向，SVG 的 translate 只用于静态回退。 */
+      transform: none;
+      offset-path: url(#ylf-home-route);
+      offset-distance: 100%;
       offset-anchor: 0 0;
       offset-rotate: auto 23deg;
+      /* 避免把缩小的机翼缓存为位图，收尾时再切回清晰的矢量边缘。 */
+      will-change: contents;
       animation: home-takeoff var(--takeoff);
     }
 
@@ -241,10 +247,8 @@ function onTicketChange(open: boolean) {
   animation-play-state: paused;
 }
 
-/* 动画结束后由 SVG 自身定位，避免不同视口的路径坐标舍入误差。 */
 @keyframes home-takeoff {
   from {
-    offset-path: url(#ylf-home-route);
     offset-distance: 0%;
     transform: scale(0.2);
     opacity: 0;
@@ -254,11 +258,6 @@ function onTicketChange(open: boolean) {
   }
   65% {
     transform: scale(0.38);
-  }
-  to {
-    offset-path: url(#ylf-home-route);
-    offset-distance: 100%;
-    transform: scale(1);
   }
 }
 
