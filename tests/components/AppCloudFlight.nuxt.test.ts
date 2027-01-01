@@ -116,4 +116,27 @@ describe('cloud flight', () => {
     await wrapper.get('[aria-label="下一班应用"]').trigger('click')
     expect(wrapper.get('.cloud-flight__destination').attributes('data-app-id')).toBe(ssoExplorerApps[1]!.appId)
   })
+
+  it('pauses automatic advances and animations when site-wide motion preference is paused', async () => {
+    const { setPaused } = useMotionPreference()
+    setPaused(false)
+    const wrapper = await setup(false)
+    vi.useFakeTimers()
+    h.intersection?.([{ isIntersecting: true }])
+    await nextTick()
+
+    expect(wrapper.get('[aria-label="暂停应用轮播"]').attributes('aria-pressed')).toBe('false')
+
+    setPaused(true)
+    await nextTick()
+    expect(wrapper.get('.cloud-flight').classes()).toContain('is-paused')
+    expect(wrapper.get('.cloud-flight').classes()).toContain('is-static')
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(wrapper.get('.cloud-flight__destination').attributes('data-app-id')).toBe(ssoExplorerApps[0]!.appId)
+
+    // Manual navigation remains responsive while paused.
+    await wrapper.get('[aria-label="下一班应用"]').trigger('click')
+    expect(wrapper.get('.cloud-flight__destination').attributes('data-app-id')).toBe(ssoExplorerApps[1]!.appId)
+    setPaused(false)
+  })
 })
