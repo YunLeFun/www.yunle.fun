@@ -356,7 +356,7 @@ async function publish() {
             <AppSelect v-model="form[setting.key]" :items="setting.items" :disabled="busy" />
           </AppFormField>
           <p v-if="form.audience === 'public' && form.kind === 'first_party'" class="mt-2 text-sm leading-5 text-muted">
-            公开的第一方应用需使用 yunle.fun 域名。
+            公开的第一方应用需使用 yunle.fun、yunyoujun.cn 或其子域名。
           </p>
         </fieldset>
         <form v-if="owned?.audience === 'public'" class="editor-public grid gap-3.5" @submit.prevent="publish">
