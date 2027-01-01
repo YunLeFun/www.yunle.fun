@@ -68,13 +68,15 @@ function scan(event: Event) {
         <AppButton label="拍摄二维码" size="lg" icon="i-lucide-camera" :disabled="busy" @click="camera?.click()" />
         <AppButton label="从相册选择" size="lg" color="neutral" variant="outline" icon="i-lucide-image" :disabled="busy" @click="album?.click()" />
       </div>
-      <div v-if="result" class="space-y-4 border-t border-default pt-5 text-left" aria-live="polite">
-        <AppBadge label="识别成功" color="success" icon="i-lucide-circle-check" />
-        <p class="break-all">
-          {{ result }}
-        </p>
-        <AppButton v-if="link" :href="link" icon="i-lucide-link" label="打开链接" rel="noreferrer noopener" />
-      </div>
+      <AppStatusRegion politeness="polite">
+        <div v-if="result" class="space-y-4 border-t border-default pt-5 text-left">
+          <AppBadge label="识别成功" color="success" icon="i-lucide-circle-check" />
+          <p class="break-all">
+            {{ result }}
+          </p>
+          <AppButton v-if="link" :href="link" icon="i-lucide-link" label="打开链接" rel="noreferrer noopener" />
+        </div>
+      </AppStatusRegion>
     </section>
   </MarketPanel>
 </template>

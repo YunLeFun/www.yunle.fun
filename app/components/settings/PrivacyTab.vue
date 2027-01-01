@@ -36,7 +36,14 @@ const NOTIFY_ROWS: SwitchRow[] = [
 ]
 
 // 保存成功后在对应开关旁短暂亮起「已保存」，比全局提示更贴近操作位置
+const ALL_ROWS = [...LIST_ROWS, ...NOTIFY_ROWS]
 const savedField = ref<SwitchField | null>(null)
+const savedAnnouncement = computed(() => {
+  if (!savedField.value)
+    return ''
+  const row = ALL_ROWS.find(item => item.field === savedField.value)
+  return row ? `${row.label}已保存` : '已保存'
+})
 let savedTimer: ReturnType<typeof setTimeout> | undefined
 function flashSaved(field: SwitchField) {
   savedField.value = field
@@ -88,6 +95,7 @@ async function save(field: SwitchField, value: boolean) {
 
 <template>
   <div class="space-y-6">
+    <AppStatusRegion politeness="polite" atomic class="sr-only" :message="savedAnnouncement" />
     <TestAccountNotice v-if="syncRestricted" feature="profile-sync" />
     <Card>
       <CardHeader>
@@ -115,7 +123,7 @@ async function save(field: SwitchField, value: boolean) {
               </p>
             </div>
             <Transition name="privacy-saved">
-              <span v-if="savedField === row.field" class="privacy-saved" role="status">
+              <span v-if="savedField === row.field" class="privacy-saved">
                 <Icon name="i-lucide-check" class="size-3.5" aria-hidden="true" />
                 已保存
               </span>
@@ -157,7 +165,7 @@ async function save(field: SwitchField, value: boolean) {
               </p>
             </div>
             <Transition name="privacy-saved">
-              <span v-if="savedField === row.field" class="privacy-saved" role="status">
+              <span v-if="savedField === row.field" class="privacy-saved">
                 <Icon name="i-lucide-check" class="size-3.5" aria-hidden="true" />
                 已保存
               </span>

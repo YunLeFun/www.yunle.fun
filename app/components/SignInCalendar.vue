@@ -161,12 +161,14 @@ onBeforeUnmount(() => {
         <span v-for="day in weekLen" :key="day" class="h-2 flex-1 rounded-full" :class="day <= weekProgress ? 'bg-primary' : 'bg-primary/10'" />
       </div>
     </div>
-    <div v-if="!status || !historyReady" class="flex items-center justify-between gap-2 text-sm text-muted" role="status">
-      <span>{{ syncing || historyLoading ? '正在同步签到信息…' : !status ? '签到状态暂时无法同步' : '签到日历暂时无法加载' }}</span>
-      <AppButton v-if="!syncing && !historyLoading" variant="outline" color="neutral" size="sm" icon="i-lucide-refresh-cw" @click="syncCalendar(true)">
-        重试
-      </AppButton>
-    </div>
+    <AppStatusRegion politeness="polite">
+      <div v-if="!status || !historyReady" class="flex items-center justify-between gap-2 text-sm text-muted">
+        <span>{{ syncing || historyLoading ? '正在同步签到信息…' : !status ? '签到状态暂时无法同步' : '签到日历暂时无法加载' }}</span>
+        <AppButton v-if="!syncing && !historyLoading" variant="outline" color="neutral" size="sm" icon="i-lucide-refresh-cw" @click="syncCalendar(true)">
+          重试
+        </AppButton>
+      </div>
+    </AppStatusRegion>
 
     <!-- 热力图 -->
     <div

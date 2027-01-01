@@ -5,8 +5,10 @@ defineProps<{ phase: PaymentPhase }>()
 </script>
 
 <template>
-  <div :key="phase" class="payment-stage max-h-[calc(100dvh-2rem)] min-w-0 space-y-5 overflow-y-auto p-5 sm:p-6" :data-phase="phase" aria-live="polite">
-    <slot />
+  <div class="max-h-[calc(100dvh-2rem)] min-w-0 overflow-y-auto" aria-live="polite">
+    <div :key="phase" class="payment-stage min-w-0 space-y-5 p-5 sm:p-6" :data-phase="phase">
+      <slot />
+    </div>
   </div>
 </template>
 

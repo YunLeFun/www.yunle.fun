@@ -50,7 +50,6 @@ useSeoMeta({
 // 方案 B：登录态就绪后自动领取每日签到云币（替代手动签到），到账时以 toast 呈现。
 // 服务端 signIn 幂等（按东八区自然日只入账一次），autoClaim 再按 uid 去重，重复触发安全。
 const toast = useAppToast()
-const hasToasts = computed(() => Boolean(toast.toasts?.value?.length))
 const user = useState<{ id?: string } | null>('auth_user', () => null)
 const hasUser = computed(() => Boolean(user.value?.id))
 const isAuthLayout = computed(() => route.meta.layout === 'auth')
@@ -100,7 +99,9 @@ onMounted(() => {
     <NuxtPage />
   </NuxtLayout>
 
-  <LazyAppToastHost v-if="hasToasts" />
+  <ClientOnly>
+    <LazyAppToastHost />
+  </ClientOnly>
 
   <!--
     登录态会在客户端路由中间件中于 hydration 前恢复，而首页预渲染时 auth_user 恒为空。
@@ -115,6 +116,12 @@ onMounted(() => {
   </ClientOnly>
 
   <!-- 戳云满 10 / 50 / 100 下时的「云朵收藏家」小徽章 -->
+  <AppStatusRegion
+    politeness="polite"
+    atomic
+    class="sr-only"
+    :message="cloudMilestone ? `云朵收藏家，已经戳过 ${cloudMilestone} 下云朵` : ''"
+  />
   <ClientOnly>
     <LazyCloudCollectorBadge
       v-if="cloudMilestone"

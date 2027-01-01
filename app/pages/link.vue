@@ -22,6 +22,33 @@ const outcome = computed(() => {
   const state = status.value
   return state === 'error' || state === 'approved' || state === 'denied' ? outcomes[state] : null
 })
+const politeStatusMessage = computed(() => {
+  switch (status.value) {
+    case 'loading':
+      return '正在读取授权请求…'
+    case 'ready':
+      return `已读取 ${device.value?.displayName || '桌面应用'} 的授权请求，请确认是否授权`
+    case 'approving':
+      return '正在提交授权…'
+    case 'denying':
+      return '正在拒绝授权…'
+    case 'approved':
+      return `授权成功。请回到 ${device.value?.displayName || '桌面应用'} 完成登录。`
+    case 'denied':
+      return '已拒绝授权。桌面应用不会获得你的账号权限。'
+    default:
+      return ''
+  }
+})
+const alertMessage = computed(() => {
+  if (status.value === 'error')
+    return message.value || '无法授权'
+  if (confirming.value && message.value)
+    return message.value
+  if (entering.value && (invalid.value || message.value))
+    return message.value || '授权码应为 8 位字母或数字，请核对后再试。'
+  return ''
+})
 
 const resultHeading = useTemplateRef('resultHeading')
 watch(resultHeading, heading => heading?.focus(), { flush: 'post' })
@@ -29,6 +56,9 @@ watch(resultHeading, heading => heading?.focus(), { flush: 'post' })
 
 <template>
   <AuthPassFrame as="form" class="device-pass" @submit.prevent="describe">
+    <AppStatusRegion politeness="polite" atomic class="sr-only" :message="politeStatusMessage" />
+    <AppStatusRegion politeness="assertive" atomic class="sr-only" :message="alertMessage" />
+
     <template v-if="entering">
       <h1 class="ylf-title">
         连接桌面应用
@@ -51,7 +81,7 @@ watch(resultHeading, heading => heading?.focus(), { flush: 'post' })
         aria-describedby="device-hint"
         @input="message = ''"
       />
-      <p id="device-hint" class="mt-3 flex items-start gap-1.5 text-xs leading-5 sm:text-[0.8125rem]" :class="invalid || message ? 'text-destructive' : 'text-muted'" aria-live="polite">
+      <p id="device-hint" class="mt-3 flex items-start gap-1.5 text-xs leading-5 sm:text-[0.8125rem]" :class="invalid || message ? 'text-destructive' : 'text-muted'">
         <template v-if="invalid || message">
           {{ message || '授权码应为 8 位字母或数字，请核对后再试。' }}
         </template>
@@ -64,12 +94,12 @@ watch(resultHeading, heading => heading?.focus(), { flush: 'post' })
 
     <template v-else-if="confirming && device">
       <AuthDeviceDetails :device="device" :account="account" />
-      <p v-if="message" role="alert" class="mt-3 text-sm text-destructive">
+      <p v-if="message" class="mt-3 text-sm text-destructive">
         {{ message }}
       </p>
     </template>
 
-    <div v-else-if="outcome" :role="status === 'error' ? 'alert' : 'status'">
+    <div v-else-if="outcome">
       <h1 ref="resultHeading" tabindex="-1" class="ylf-title flex items-center gap-2">
         <component :is="outcome.icon" :class="outcome.color" class="size-6" aria-hidden="true" />
         {{ outcome.title }}
@@ -96,7 +126,7 @@ watch(resultHeading, heading => heading?.focus(), { flush: 'post' })
         :disabled="!complete || status === 'loading'"
         :aria-busy="status === 'loading' || undefined"
       >
-        <span aria-live="polite">{{ status === 'loading' ? '正在读取授权请求…' : '继续' }}</span>
+        <span>{{ status === 'loading' ? '正在读取授权请求…' : '继续' }}</span>
         <ArrowRightIcon v-if="status === 'input'" aria-hidden="true" />
       </Button>
       <template v-else-if="confirming">
