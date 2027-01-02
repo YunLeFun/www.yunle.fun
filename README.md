@@ -29,6 +29,12 @@ pnpm dev
 - 统一认证（OAuth 2.1 / Device Grant）客户端注册位于 `YunLeFun/api`（`services/auth`、`https://auth.yunle.fun`），本仓 `app/config/sso-explorer.ts` 保持与之对齐。
 - 网站由 EdgeOne Pages 运行 `pnpm build`（Nitro `node-server`）主部署，Cloudflare Pages 用于兼容预览；`cloudfunctions/` 已退役。
 
+## 文档与指标
+
+- [设计实现与迁移](./docs/design-system.md) — 材质分工、公共 Token 与 `@yunlefun/ui` 接入约定
+- [指标与获客归因说明](./docs/metrics.md) — 已落地归因机制、埋点缺口、核心指标与脱敏红线
+- [Stitch Loop 接入指南](./docs/stitch-loop.md) — 自动化 Loop 范围、推荐目标与 PR Review Gate
+
 ## 参与贡献与许可
 
 提交代码前请阅读 [CONTRIBUTING.md](./CONTRIBUTING.md)，安全漏洞请按 [SECURITY.md](./SECURITY.md) 私下报告。[MIT](./LICENSE) © YunLeFun contributors

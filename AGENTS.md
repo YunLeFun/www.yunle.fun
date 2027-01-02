@@ -9,3 +9,4 @@ Irreducible project boundaries not fully enforced by lint/tests:
 - **Auth & enumeration safety**: Email auto-signup is intentionally disabled (`AutoSignUpWithProviderUser: FALSE` + `shouldCreateUser: false`). Login/OTP errors must use neutral Chinese UX without leaking account existence or raw provider `message`/`helpMessage`.
 - **Production safety**: `main` deploys to EdgeOne Pages (primary) and Cloudflare Pages (preview). Never run production backend deployments or mutate production auth/API infrastructure without explicit maintainer approval.
 - **Checks**: Run targeted `vitest`/`eslint` during iteration, and `pnpm lint`, `pnpm typecheck`, `pnpm test` (`pnpm build` when touching Nuxt build/routing config).
+- **Stitch Loop & Metrics**: Follow [docs/stitch-loop.md](./docs/stitch-loop.md) and [docs/metrics.md](./docs/metrics.md) for automated Loop scope, metrics, counter-metrics, and PR review gates.
