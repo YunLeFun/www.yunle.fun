@@ -20,6 +20,7 @@ vi.stubGlobal('fetchAppsPlatform', h.fetchAppsPlatform)
 
 const { default: personalHandler } = await import('../../server/api/apps-platform/personal.get')
 const { default: mineHandler } = await import('../../server/api/apps-platform/mine.get')
+const { default: mineBySlugHandler } = await import('../../server/api/apps-platform/mine/[slug].get')
 const { default: workshopsHandler } = await import('../../server/api/apps-platform/workshops.get')
 
 const publicApp: AppRecord = {
@@ -120,6 +121,32 @@ describe('apps platform read proxies', () => {
       '/v1/apps/mine',
       'viewer-token',
     )
+  })
+
+  it('forwards single-app owner lookups to /v1/apps/mine/:slug with no-store and validates slugs', async () => {
+    h.fetchAppsPlatform.mockResolvedValue({ app: privateApp })
+
+    await expect(mineBySlugHandler({ params: { slug: 'workshop-app' } } as never)).resolves.toEqual({ app: privateApp })
+    expect(h.disableCaching).toHaveBeenCalledOnce()
+    expect(h.fetchAppsPlatform).toHaveBeenCalledWith(
+      expect.anything(),
+      '/v1/apps/mine/workshop-app',
+      'viewer-token',
+    )
+
+    h.fetchAppsPlatform.mockClear()
+    await expect(mineBySlugHandler({ params: { slug: '../secret' } } as never)).rejects.toMatchObject({
+      statusCode: 400,
+    })
+    await expect(mineBySlugHandler({ params: { slug: '..' } } as never)).rejects.toMatchObject({
+      statusCode: 400,
+    })
+    expect(h.fetchAppsPlatform).not.toHaveBeenCalled()
+
+    h.fetchAppsPlatform.mockRejectedValueOnce(Object.assign(new Error('not found'), { statusCode: 404 }))
+    await expect(mineBySlugHandler({ params: { slug: 'missing' } } as never)).rejects.toMatchObject({
+      statusCode: 404,
+    })
   })
 
   it('returns only summarized membership counts and authorized workshop app views', async () => {

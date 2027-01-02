@@ -3,6 +3,7 @@ import type { AppRecord } from '../app/types/app'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useApps } from '../app/composables/useApps'
+import { clearOwnedAppsClientCache } from '../app/utils/owned-apps-client'
 import { clearPublicAppsClientCache } from '../app/utils/public-apps-client'
 
 const { requestFetch, currentUser } = vi.hoisted(() => ({ requestFetch: vi.fn(), currentUser: { value: null as { id: string, login: string } | null } }))
@@ -29,6 +30,7 @@ function app(ownerLogin: string, isPublic = true): AppRecord {
 describe('namespaced application lookup and direct api.yunle.fun calls', () => {
   beforeEach(() => {
     clearPublicAppsClientCache()
+    clearOwnedAppsClientCache()
     requestFetch.mockReset()
     currentUser.value = null
   })
@@ -55,15 +57,136 @@ describe('namespaced application lookup and direct api.yunle.fun calls', () => {
     await expect(useApps().getAppBySlug('sponsors', 'alice')).rejects.toMatchObject({ statusCode: 503 })
   })
 
-  it('reads private metadata directly from api.yunle.fun using the authenticated owner token', async () => {
+  it('reads private metadata directly from /v1/apps/mine/:slug using the authenticated owner token', async () => {
     currentUser.value = { id: 'alice-id', login: 'Alice' }
-    requestFetch.mockResolvedValue({ items: [app('Alice', false)] })
+    requestFetch.mockResolvedValue({ app: app('Alice', false) })
     await expect(useApps().getAppBySlug('sponsors', 'alice')).resolves.toEqual(app('Alice', false))
-    expect(requestFetch).toHaveBeenCalledWith('https://api.yunle.fun/v1/apps/mine', {
+    expect(requestFetch).toHaveBeenCalledTimes(1)
+    expect(requestFetch).toHaveBeenCalledWith('https://api.yunle.fun/v1/apps/mine/sponsors', {
       headers: { Authorization: 'Bearer test-owner-token' },
       timeout: 10_000,
       retry: 0,
     })
+  })
+
+  it('short-circuits getUserApps fallback when authenticated owner lookup returns 404', async () => {
+    currentUser.value = { id: 'alice-id', login: 'Alice' }
+    requestFetch.mockRejectedValueOnce({ statusCode: 404 })
+
+    await expect(useApps().getAppBySlug('missing', 'alice')).resolves.toBeNull()
+    expect(requestFetch).toHaveBeenCalledTimes(1)
+    expect(requestFetch).toHaveBeenCalledWith('https://api.yunle.fun/v1/apps/mine/missing', {
+      headers: { Authorization: 'Bearer test-owner-token' },
+      timeout: 10_000,
+      retry: 0,
+    })
+  })
+
+  it('rethrows non-404 errors from /v1/apps/mine/:slug without falling back to getUserApps', async () => {
+    currentUser.value = { id: 'alice-id', login: 'Alice' }
+    for (const statusCode of [401, 403, 503]) {
+      requestFetch.mockRejectedValueOnce({ statusCode })
+      await expect(useApps().getAppBySlug('sponsors', 'alice')).rejects.toMatchObject({ statusCode })
+    }
+    expect(requestFetch).toHaveBeenCalledTimes(3)
+    expect(requestFetch.mock.calls.every(call => String(call[0]).includes('/v1/apps/mine/sponsors'))).toBe(true)
+  })
+
+  it('deduplicates concurrent getMyAppBySlug calls, caches within TTL, respects bypassCache, and isolates users', async () => {
+    currentUser.value = { id: 'alice-id', login: 'Alice' }
+    let resolveFetch!: (value: { app: AppRecord }) => void
+    requestFetch.mockReturnValueOnce(new Promise<{ app: AppRecord }>((resolve) => {
+      resolveFetch = resolve
+    }))
+
+    const appsApi = useApps()
+    const p1 = appsApi.getMyAppBySlug('sponsors')
+    const p2 = appsApi.getMyAppBySlug('sponsors')
+    await vi.waitFor(() => expect(requestFetch).toHaveBeenCalledTimes(1))
+
+    resolveFetch({ app: app('Alice', false) })
+    await expect(Promise.all([p1, p2])).resolves.toEqual([app('Alice', false), app('Alice', false)])
+
+    // Subsequent call within TTL returns cached record without issuing a request.
+    await expect(appsApi.getMyAppBySlug('sponsors')).resolves.toEqual(app('Alice', false))
+    expect(requestFetch).toHaveBeenCalledTimes(1)
+
+    // bypassCache forces a fresh lookup.
+    const updatedAliceApp = { ...app('Alice', false), name: 'Sponsors v2' }
+    requestFetch.mockResolvedValueOnce({ app: updatedAliceApp })
+    await expect(appsApi.getMyAppBySlug('sponsors', { bypassCache: true })).resolves.toEqual(updatedAliceApp)
+    expect(requestFetch).toHaveBeenCalledTimes(2)
+
+    // Switching to another user must never read Alice's cached private record.
+    currentUser.value = { id: 'bob-id', login: 'Bob' }
+    requestFetch.mockResolvedValueOnce({ app: app('Bob', false) })
+    await expect(appsApi.getMyAppBySlug('sponsors')).resolves.toEqual(app('Bob', false))
+    expect(requestFetch).toHaveBeenCalledTimes(3)
+
+    // Clearing cache invalidates entries for subsequent lookups.
+    clearOwnedAppsClientCache()
+    requestFetch.mockResolvedValueOnce({ app: app('Bob', true) })
+    await expect(appsApi.getMyAppBySlug('sponsors')).resolves.toEqual(app('Bob', true))
+    expect(requestFetch).toHaveBeenCalledTimes(4)
+  })
+
+  it('seeds owned-app cache from getMyApps and invalidates on deleteApp', async () => {
+    currentUser.value = { id: 'alice-id', login: 'Alice' }
+    const catalog = Array.from({ length: 20 }, (_, i) => ({
+      ...app('Alice', false),
+      _id: `alice-app-${i}`,
+      slug: i === 0 ? 'sponsors' : `app-${i}`,
+      writeVersion: 'v1',
+    }))
+
+    requestFetch.mockResolvedValueOnce({ items: catalog })
+    await useApps().getMyApps()
+    expect(requestFetch).toHaveBeenCalledTimes(1)
+
+    // Cached from getMyApps -> 0 additional requests.
+    await expect(useApps().getAppBySlug('sponsors', 'alice')).resolves.toEqual(catalog[0])
+    expect(requestFetch).toHaveBeenCalledTimes(1)
+
+    // deleteApp invalidates the owned-app cache.
+    requestFetch.mockResolvedValueOnce({})
+    await useApps().deleteApp('alice-app-0', 'v1')
+    requestFetch.mockRejectedValueOnce({ statusCode: 404 })
+    await expect(useApps().getAppBySlug('sponsors', 'alice')).resolves.toBeNull()
+    expect(requestFetch).toHaveBeenCalledTimes(3)
+    expect(requestFetch).toHaveBeenLastCalledWith('https://api.yunle.fun/v1/apps/mine/sponsors', {
+      headers: { Authorization: 'Bearer test-owner-token' },
+      timeout: 10_000,
+      retry: 0,
+    })
+  })
+
+  it('transfers O(1) single-app payload instead of O(N) full-list scans on cold lookup and retries', async () => {
+    currentUser.value = { id: 'alice-id', login: 'Alice' }
+    let recordsTransferred = 0
+    const singleRecord = app('Alice', false)
+    requestFetch.mockImplementation((url: string) => {
+      if (url === 'https://api.yunle.fun/v1/apps/mine/sponsors') {
+        recordsTransferred += 1
+        return { app: singleRecord }
+      }
+      if (url === 'https://api.yunle.fun/v1/apps/mine/new-app') {
+        throw Object.assign(new Error('not found'), { statusCode: 404 })
+      }
+      throw new Error(`unexpected full-list fetch: ${url}`)
+    })
+
+    // Cold detail lookup: 1 request, 1 record transferred (down from 2 full-list fetches / 2N records).
+    await expect(useApps().getAppBySlug('sponsors', 'alice')).resolves.toEqual(singleRecord)
+    expect(requestFetch).toHaveBeenCalledTimes(1)
+    expect(recordsTransferred).toBe(1)
+
+    // Missing / ?new=1 retry loop (3 attempts): 3 single-app requests, 0 getUserApps fallbacks (down from 6 full-list fetches).
+    requestFetch.mockClear()
+    for (let attempt = 0; attempt < 3; attempt++)
+      await expect(useApps().getAppBySlug('new-app', 'alice', { bypassCache: attempt > 0 })).resolves.toBeNull()
+
+    expect(requestFetch).toHaveBeenCalledTimes(3)
+    expect(requestFetch.mock.calls.every(call => call[0] === 'https://api.yunle.fun/v1/apps/mine/new-app')).toBe(true)
   })
 
   it('keeps old slug references resolvable via direct public lookup', async () => {

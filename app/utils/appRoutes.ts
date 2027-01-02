@@ -26,6 +26,16 @@ export function matchesAppOwner(app: Pick<AppRecord, 'ownerLogin'>, ownerLogin: 
   return app.ownerLogin.toLowerCase() === ownerLogin.toLowerCase()
 }
 
+export function matchesOwnerSession(
+  user: { id?: string | null, login?: string | null } | null | undefined,
+  ownerLogin?: string,
+): boolean {
+  if (!user || !ownerLogin)
+    return false
+  const target = ownerLogin.toLowerCase()
+  return [user.login, user.id].some(value => value?.toLowerCase() === target)
+}
+
 /** 应用更新日志站内统一入口。 */
 export function getAppChangelogPath(slug: string) {
   const canonicalProduct = resolveCanonicalProductSlug(slug)
