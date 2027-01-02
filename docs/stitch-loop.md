@@ -4,7 +4,7 @@
 
 > 当前状态：**已启用**（2027-01-02 已核验云端 Workspace、4 个活跃 `CREATE_SUGGESTIONS` Loop 并补齐指标/护栏 Context）。
 >
-> - **Workspace**：`YunLeFun`（`workspaces/f6b8f885-4e3f-481d-9aa7-22ce2b958412`，组织 `YunLeFun`，仓库 `YunLeFun/www.yunle.fun`）
+> - **Workspace**：`www.yunle.fun`（`workspaces/f6b8f885-4e3f-481d-9aa7-22ce2b958412`，组织 `YunLeFun`，仓库 `YunLeFun/www.yunle.fun`）
 > - **活跃 Loops**：`cmYQqR1Aruw`（Security，health `+2`）、`PoOHPJMPLjo`（Performance，health `-2`）、`hjdLz2xT-xI`（Accessibility，health `-2`）、`-ZB3StCQxn4`（Product Excellence，health `-1`）
 > - **已上传 Context**：`7b0a77da-0f40-429f-8a26-e44f4b8e78e5`（`repo-metrics-and-guardrails`）
 
