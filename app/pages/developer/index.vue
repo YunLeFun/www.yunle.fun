@@ -113,7 +113,7 @@ const featureIconColors = [
       class="overflow-hidden"
     >
       <div class="ylf-cta-glow" />
-      <LazyStarsBg />
+      <LazyStarsBg hydrate-on-visible />
     </AppPageCta>
   </div>
 </template>

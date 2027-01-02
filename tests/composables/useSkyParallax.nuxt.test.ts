@@ -1,7 +1,7 @@
 // @vitest-environment nuxt
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, nextTick, shallowRef } from 'vue'
+import { defineComponent, isReadonly, nextTick, shallowRef } from 'vue'
 import { useSkyParallax } from '../../app/composables/useSkyParallax'
 
 describe('useSkyParallax', () => {
@@ -106,6 +106,55 @@ describe('useSkyParallax', () => {
     expect(setScenePropSpy).toHaveBeenCalledTimes(1)
     expect(setScenePropSpy).toHaveBeenCalledWith('--scroll', '120.0')
 
+    wrapper.unmount()
+  })
+
+  it('exposes a read-only isVisible ref that updates with IntersectionObserver', async () => {
+    let observerCallback: IntersectionObserverCallback | undefined
+    class MockIntersectionObserver {
+      constructor(cb: IntersectionObserverCallback) {
+        observerCallback = cb
+      }
+
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('IntersectionObserver', MockIntersectionObserver)
+
+    let exposedVisible: ReturnType<typeof useSkyParallax>['isVisible'] | undefined
+    const TargetHost = defineComponent({
+      setup() {
+        const hero = shallowRef<HTMLElement | null>(null)
+        const { isVisible } = useSkyParallax(hero)
+        exposedVisible = isVisible
+        return { hero }
+      },
+      template: '<section ref="hero" />',
+    })
+
+    const wrapper = mount(TargetHost, { attachTo: document.body })
+    await nextTick()
+
+    expect(exposedVisible).toBeDefined()
+    expect(isReadonly(exposedVisible!)).toBe(true)
+    expect(exposedVisible!.value).toBe(true)
+
+    observerCallback?.(
+      [{ isIntersecting: false } as IntersectionObserverEntry],
+      {} as IntersectionObserver,
+    )
+    await nextTick()
+    expect(exposedVisible!.value).toBe(false)
+
+    observerCallback?.(
+      [{ isIntersecting: true } as IntersectionObserverEntry],
+      {} as IntersectionObserver,
+    )
+    await nextTick()
+    expect(exposedVisible!.value).toBe(true)
+
+    vi.unstubAllGlobals()
     wrapper.unmount()
   })
 })

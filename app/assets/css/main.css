@@ -1505,6 +1505,13 @@ header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed)
   color: #fff;
 }
 
+/* 首页 hero 滚出视口后，直接从父容器暂停尚未水合的云朵与热气球动画。 */
+.ylf-home-hero.is-paused .ylf-home-hero__scene *,
+.ylf-home-hero.is-paused .ylf-home-hero__scene *::before,
+.ylf-home-hero.is-paused .ylf-home-hero__scene *::after {
+  animation-play-state: paused !important;
+}
+
 /* ------------------------------------------------------------------ *
  * 全局动效暂停（WCAG 2.2 SC 2.2.2）：冻结持续性环境与展示动画，
  * 同时保持焦点指示器、下拉菜单和轮播手动翻页等交互反馈响应灵敏。
