@@ -34,6 +34,25 @@ const searchResults = computed(() => {
     .slice(0, 6)
 })
 
+const searchAnnouncement = ref('')
+let searchAnnounceTimer: ReturnType<typeof setTimeout> | undefined
+
+watch([searchQuery, searchResults], () => {
+  clearTimeout(searchAnnounceTimer)
+  const query = searchQuery.value.trim()
+  if (!query) {
+    searchAnnouncement.value = ''
+    return
+  }
+  searchAnnounceTimer = setTimeout(() => {
+    searchAnnouncement.value = searchResults.value.length
+      ? `找到 ${searchResults.value.length} 条相关帮助内容`
+      : '没有找到相关帮助内容'
+  }, 350)
+})
+
+onBeforeUnmount(() => clearTimeout(searchAnnounceTimer))
+
 const helpLinks = [
   {
     label: '开始使用',
@@ -103,7 +122,14 @@ useSeoMeta({
             size="xl"
           />
 
-          <div v-if="searchQuery.trim()" class="docs-search__results" aria-live="polite">
+          <AppStatusRegion
+            politeness="polite"
+            atomic
+            class="sr-only"
+            :message="searchAnnouncement"
+          />
+
+          <div v-if="searchQuery.trim()" class="docs-search__results">
             <ul v-if="searchResults.length">
               <li v-for="result in searchResults" :key="result.path">
                 <NuxtLink :to="result.path">

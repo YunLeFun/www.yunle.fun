@@ -68,13 +68,16 @@ watch(() => [props.userId, props.type], () => {
           {{ title }}
         </h3>
 
-        <div v-if="!loaded && loading" class="flex justify-center py-10">
-          <Icon name="i-lucide-loader-2" class="animate-spin text-2xl text-muted" />
-        </div>
-        <div v-else-if="items.length === 0" class="py-10 text-center text-sm text-muted">
-          {{ hidden ? `对方已隐藏${title}列表` : `还没有${title}` }}
-        </div>
-        <div v-else class="max-h-[60vh] space-y-1 overflow-y-auto">
+        <AppStatusRegion politeness="polite" atomic>
+          <div v-if="!loaded && loading" class="flex justify-center py-10">
+            <Icon name="i-lucide-loader-2" class="animate-spin text-2xl text-muted" aria-hidden="true" />
+            <span class="sr-only">正在加载{{ title }}列表…</span>
+          </div>
+          <div v-else-if="items.length === 0" class="py-10 text-center text-sm text-muted">
+            {{ hidden ? `对方已隐藏${title}列表` : `还没有${title}` }}
+          </div>
+        </AppStatusRegion>
+        <div v-if="items.length > 0" class="max-h-[60vh] space-y-1 overflow-y-auto">
           <div
             v-for="item in items"
             :key="item.userId"

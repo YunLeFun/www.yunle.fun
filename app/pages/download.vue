@@ -90,9 +90,11 @@ const faqItems = ref([
       <template #title>
         下载应用<span class="download-title-dot">.</span>
       </template>
-      <p v-if="downloadError" role="status" class="mb-4 text-center text-sm text-muted-foreground">
-        暂时无法获取最新下载信息，您仍可使用网页版。
-      </p>
+      <AppStatusRegion politeness="polite">
+        <p v-if="downloadError" class="mb-4 text-center text-sm text-muted-foreground">
+          暂时无法获取最新下载信息，您仍可使用网页版。
+        </p>
+      </AppStatusRegion>
       <AppPageGrid class="download-platforms">
         <AppPageCard
           v-for="(platform, index) in platforms"

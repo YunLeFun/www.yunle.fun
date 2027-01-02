@@ -27,6 +27,45 @@ watch(() => props.selectedCategory, () => {
 
 const choices = computed(() => [{ id: 'all' as const, label: '全部' }, ...props.categories])
 const hasActiveFilter = computed(() => Boolean(props.query) || props.selectedCategory !== 'all')
+const announcedStatus = ref('')
+let announceTimer: ReturnType<typeof setTimeout> | undefined
+
+function updateAnnouncement() {
+  announcedStatus.value = hasActiveFilter.value ? `找到 ${props.resultCount} 个应用` : ''
+}
+
+watch(
+  [() => props.query, () => props.selectedCategory, () => props.resultCount],
+  ([newQuery, newCategory], oldValues) => {
+    const oldQuery = oldValues?.[0]
+    const oldCategory = oldValues?.[1]
+    if (!hasActiveFilter.value) {
+      clearTimeout(announceTimer)
+      announceTimer = undefined
+      announcedStatus.value = ''
+      return
+    }
+    if (oldQuery !== undefined && newQuery !== oldQuery) {
+      clearTimeout(announceTimer)
+      announceTimer = setTimeout(() => {
+        announceTimer = undefined
+        updateAnnouncement()
+      }, 350)
+      return
+    }
+    if (oldCategory !== undefined && newCategory !== oldCategory) {
+      clearTimeout(announceTimer)
+      announceTimer = undefined
+      updateAnnouncement()
+      return
+    }
+    if (!announceTimer)
+      updateAnnouncement()
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(() => clearTimeout(announceTimer))
 
 function updateQuery(value: string | number | null | undefined) {
   emit('update:query', String(value ?? ''))
@@ -74,8 +113,15 @@ function clearFilters() {
       </button>
     </div>
 
+    <AppStatusRegion
+      politeness="polite"
+      atomic
+      class="sr-only"
+      :message="announcedStatus"
+    />
+
     <div v-if="hasActiveFilter" class="app-discovery-toolbar__status">
-      <span aria-live="polite">找到 {{ resultCount }} 个应用</span>
+      <span aria-hidden="true">找到 {{ resultCount }} 个应用</span>
       <AppButton
         label="清除筛选"
         icon="i-lucide-x"

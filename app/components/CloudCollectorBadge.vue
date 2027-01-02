@@ -31,7 +31,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 <template>
   <Transition name="cloud-badge" appear @after-leave="emit('done')">
-    <div v-if="open" class="cloud-badge" role="status">
+    <div v-if="open" class="cloud-badge">
       <span class="cloud-badge__art">
         <YlfCuteCloud shape="round" face mood="happy" />
         <span v-if="!reducedMotion" class="cloud-badge__confetti" aria-hidden="true">

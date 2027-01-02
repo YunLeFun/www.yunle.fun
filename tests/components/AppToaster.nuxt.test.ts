@@ -36,17 +36,21 @@ const ToastHarness = defineComponent({
 })
 
 describe('app toaster', () => {
-  it('renders local reka-ui notifications and exposes an accessible close action', async () => {
+  it('keeps reka-ui toast viewport mounted before and after notifications and exposes an accessible close action', { timeout: 10_000 }, async () => {
     const wrapper = await mountSuspended(ToastHarness)
 
-    expect(document.body.querySelector('[data-slot="toast-viewport"]')).toBeNull()
-
-    await wrapper.get('button').trigger('click')
     await flushPromises()
     await vi.waitFor(() => expect(document.body.querySelector('[data-slot="toast-viewport"]')).not.toBeNull(), { timeout: 5000 })
 
+    const initialViewport = document.body.querySelector<HTMLElement>('[data-slot="toast-viewport"]')
+    expect(initialViewport).not.toBeNull()
+    expect(initialViewport?.textContent?.trim()).toBe('')
+
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+
     const viewport = document.body.querySelector<HTMLElement>('[data-slot="toast-viewport"]')
-    expect(viewport).not.toBeNull()
+    expect(viewport).toBe(initialViewport)
     expect(viewport?.closest('[role="region"]')?.parentElement).toBe(document.body)
     expect(viewport?.classList.contains('z-[100]')).toBe(true)
     expect(viewport?.textContent).toContain('保存成功')
@@ -57,6 +61,10 @@ describe('app toaster', () => {
     expect(action?.target).toBe('_blank')
     expect(action?.rel).toBe('noopener noreferrer')
     expect(viewport?.querySelector('[aria-label="关闭通知"]')).not.toBeNull()
+
+    useAppToast().clear()
+    await flushPromises()
+    expect(document.body.querySelector('[data-slot="toast-viewport"]')).toBe(initialViewport)
 
     wrapper.unmount()
   })

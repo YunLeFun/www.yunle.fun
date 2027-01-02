@@ -44,6 +44,13 @@ const presets = computed(() => [10, 50, 100].filter(value => value >= (policy.va
 const disabledInput = exchange.submitting
 const phase = computed(() => exchange.submitting.value ? 'sending' : pending.value ? 'pending' : 'review')
 const dialogTitle = computed(() => phase.value === 'sending' ? '正在兑换' : phase.value === 'pending' ? '确认兑换结果' : '确认兑换 AI 点数')
+const pendingAnnouncement = computed(() => {
+  if (exchange.restricted.value || !pending.value)
+    return ''
+  return exchange.submitting.value
+    ? '正在确认兑换'
+    : '有一笔兑换待确认，重试只处理这笔兑换，不会重复扣币。'
+})
 
 watchEffect(() => {
   const limited = exchange.restricted.value
@@ -102,17 +109,21 @@ onMounted(() => {
       </span>
     </div>
 
-    <div v-if="success" class="exchange-success ylf-rise mt-5 flex items-center gap-3 p-4" role="status">
-      <WalletExchangeMotion phase="credited" class="receipt-motion" />
-      <div>
-        <p class="font-semibold">
-          {{ formatAiPoints(success.creditedMicroPoints) }} AI 点数已到账
-        </p>
-        <p class="mt-1 text-sm">
-          已使用 {{ success.coinAmount.toLocaleString() }} 云币。
-        </p>
+    <AppStatusRegion politeness="polite">
+      <div v-if="success" class="exchange-success ylf-rise mt-5 flex items-center gap-3 p-4">
+        <WalletExchangeMotion phase="credited" class="receipt-motion" />
+        <div>
+          <p class="font-semibold">
+            {{ formatAiPoints(success.creditedMicroPoints) }} AI 点数已到账
+          </p>
+          <p class="mt-1 text-sm">
+            已使用 {{ success.coinAmount.toLocaleString() }} 云币。
+          </p>
+        </div>
       </div>
-    </div>
+    </AppStatusRegion>
+
+    <AppStatusRegion politeness="polite" atomic class="sr-only" :message="pendingAnnouncement" />
 
     <TestAccountNotice v-if="exchange.restricted.value" feature="ai-point-exchange" class="mt-6" />
     <div v-else-if="exchange.loading.value && !policy" class="mt-6 space-y-3" aria-busy="true" aria-label="正在加载兑换规则">
@@ -120,7 +131,7 @@ onMounted(() => {
       <div class="ylf-shimmer h-11 rounded-xl" />
     </div>
     <div v-else-if="pending" class="mt-6 space-y-4">
-      <div class="space-y-2 rounded-xl border border-default p-4" role="status">
+      <div class="space-y-2 rounded-xl border border-default p-4">
         <p class="flex items-center gap-2 text-sm font-medium">
           <Icon name="i-lucide-clock" class="size-4 text-muted" />
           {{ exchange.submitting.value ? '正在确认兑换' : '有一笔兑换待确认' }}
@@ -198,15 +209,18 @@ onMounted(() => {
           {{ coin.balance.value > policy.maxCoin ? '单次上限' : '全部可用' }}
         </AppButton>
       </div>
-      <p id="exchange-hint" class="min-h-5 text-xs" :class="inputError ? 'text-error' : 'text-muted'" :role="inputError ? 'alert' : undefined">
+      <p id="exchange-hint" class="min-h-5 text-xs" :class="inputError ? 'text-error' : 'text-muted'">
         {{ inputError || `每次可兑换 ${policy.minCoin}–${policy.maxCoin.toLocaleString()} 云币，AI 点数不支持兑回云币。` }}
       </p>
-      <div v-if="coin.error.value" class="flex flex-wrap items-center justify-between gap-2 text-sm text-error" role="alert">
-        云币余额未能更新
-        <AppButton size="sm" variant="outline" color="neutral" :loading="coin.loading.value" @click="coin.refresh()">
-          刷新余额
-        </AppButton>
-      </div>
+      <AppStatusRegion politeness="assertive" atomic class="sr-only" :message="inputError" />
+      <AppStatusRegion politeness="assertive">
+        <div v-if="coin.error.value" class="flex flex-wrap items-center justify-between gap-2 text-sm text-error">
+          云币余额未能更新
+          <AppButton size="sm" variant="outline" color="neutral" :loading="coin.loading.value" @click="coin.refresh()">
+            刷新余额
+          </AppButton>
+        </div>
+      </AppStatusRegion>
       <div class="exchange-footer flex flex-wrap items-center justify-between gap-3 pt-4">
         <p class="text-xs text-muted tabular-nums">
           {{ valid ? `兑换后可用 ${formatAiPointBalance(props.availableMicroPoints + previewPoints)} 点` : `当前可用 ${formatAiPointBalance(props.availableMicroPoints)} 点` }}
@@ -227,9 +241,11 @@ onMounted(() => {
         重新加载
       </AppButton>
     </div>
-    <p v-if="!exchange.restricted.value && !pending && policy?.enabled && exchange.error.value && !modalOpen" class="mt-3 text-sm text-error" role="alert">
-      {{ exchange.error.value }}
-    </p>
+    <AppStatusRegion v-if="!exchange.restricted.value" politeness="assertive">
+      <p v-if="!pending && policy?.enabled && exchange.error.value && !modalOpen" class="mt-3 text-sm text-error">
+        {{ exchange.error.value }}
+      </p>
+    </AppStatusRegion>
 
     <AppModal v-if="!exchange.restricted.value" v-model:open="modalOpen" :title="dialogTitle" description="确认扣除的云币和收到的 AI 点数" :dismissible="!exchange.submitting.value" :close="!exchange.submitting.value">
       <div v-if="confirmation" class="max-h-[calc(100dvh-2rem)] min-w-0 space-y-5 overflow-y-auto p-6">
@@ -258,10 +274,12 @@ onMounted(() => {
             </div>
           </dl>
         </div>
-        <p v-if="phase !== 'review'" class="rounded-xl bg-primary/5 p-3 text-sm leading-relaxed" role="status">
-          {{ exchange.submitting.value ? '正在确认兑换结果，请稍候…' : '结果待确认，重试不会重复扣币。' }}
-        </p>
-        <p v-else class="rounded-xl bg-primary/5 p-3 text-sm leading-relaxed text-muted">
+        <AppStatusRegion politeness="polite">
+          <p v-if="phase !== 'review'" class="rounded-xl bg-primary/5 p-3 text-sm leading-relaxed">
+            {{ exchange.submitting.value ? '正在确认兑换结果，请稍候…' : '结果待确认，重试不会重复扣币。' }}
+          </p>
+        </AppStatusRegion>
+        <p v-if="phase === 'review'" class="rounded-xl bg-primary/5 p-3 text-sm leading-relaxed text-muted">
           兑换后无法兑回云币，请确认数量。
         </p>
         <div class="flex flex-wrap justify-end gap-3">

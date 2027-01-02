@@ -73,11 +73,13 @@ function report() {
       <AppButton v-if="user" color="neutral" variant="ghost" size="sm" icon="i-lucide-flag" label="举报应用" :disabled="busy" @click="setTarget(appKey)" />
       <AppButton v-else-if="reviews && !empty" :to="loginLink" variant="soft" size="sm" icon="i-lucide-pencil-line" label="登录后评价" />
     </div>
-    <MarketFeedback v-if="!target" v-bind="{ error, notice }" />
+    <MarketFeedback :error="target ? '' : error" :notice="target ? '' : notice" />
     <AppButton v-if="!reviews && error && !target" variant="soft" icon="i-lucide-refresh-cw" label="重新加载" @click="run(load)" />
-    <p v-if="!reviews && !error && !target" role="status" class="py-6 text-sm text-muted">
-      正在加载评价…
-    </p>
+    <AppStatusRegion politeness="polite">
+      <p v-if="!reviews && !error && !target" class="py-6 text-sm text-muted">
+        正在加载评价…
+      </p>
+    </AppStatusRegion>
     <div v-if="empty && !user" class="review-invite flex flex-wrap items-center gap-x-5 gap-y-4 rounded-[var(--ylf-radius)] border border-default p-5 sm:p-6">
       <div class="flex min-w-0 flex-1 items-center gap-4">
         <span aria-hidden="true" class="review-invite__art">
