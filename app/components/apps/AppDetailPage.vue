@@ -23,7 +23,7 @@ import {
   resolveAppDetailMeta,
   selectRelatedApps,
 } from '~/utils/app-detail'
-import { getAppDetailPath, getOfficialEntryPath, MY_APPS_PATH } from '~/utils/appRoutes'
+import { getAppDetailPath, getOfficialEntryPath, matchesOwnerSession, MY_APPS_PATH } from '~/utils/appRoutes'
 import { accountLabel } from '~/utils/displayName'
 import { seedPublicAppCache } from '~/utils/public-apps-client'
 import { getCachedPublicProfileDirect } from '~/utils/public-profile-client'
@@ -150,6 +150,7 @@ const { copiedKey: copiedField, copy: copyToClipboard } = useCopyFeedback<'url' 
 const flashedKey = shallowRef<string | null>(null)
 let flashTimer: ReturnType<typeof setTimeout> | undefined
 let loadSequence = 0
+let startedLoadScopeKey: string | null = null
 
 onBeforeUnmount(() => {
   loadSequence += 1
@@ -413,6 +414,7 @@ useHead(() => {
 })
 
 async function loadApp(options: { silent?: boolean, bypassCache?: boolean, maxRetries?: number } = {}) {
+  startedLoadScopeKey = detailScopeKey.value
   const sequence = ++loadSequence
   const expectedPath = route.path
   if (!options.silent && !appData.value)
@@ -519,6 +521,8 @@ watch([() => appData.value?._id, () => appData.value?.isPublic], async ([appId, 
 onMounted(() => {
   if (ssrFailed.value || ssrRemovalReason.value)
     return
+  if (startedLoadScopeKey === detailScopeKey.value)
+    return
   if (appData.value && !ownerParam.value && !skipSsrForNew.value) {
     if (isFallbackRecord.value) {
       void loadApp({ silent: true, maxRetries: 1 })
@@ -534,7 +538,7 @@ onMounted(() => {
 })
 
 onUserSession(() => {
-  if (ownerParam.value)
+  if (ownerParam.value && matchesOwnerSession(user.value, ownerParam.value))
     void loadApp({ silent: Boolean(appData.value) })
 })
 

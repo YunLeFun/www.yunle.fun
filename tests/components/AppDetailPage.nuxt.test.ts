@@ -4,7 +4,7 @@ import type { AppRecord } from '../../app/types/app'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import AppDetailPage from '../../app/components/apps/AppDetailPage.vue'
 
 const h = vi.hoisted(() => ({
@@ -43,7 +43,18 @@ mockNuxtImport('usePublicApps', () => () => ({ getOfficialApps: h.getOfficialApp
 mockNuxtImport('useAppTips', () => () => ({ getAppSupport: h.getAppSupport, tip: h.tip }))
 mockNuxtImport('useFollow', () => () => ({ getRelation: h.getRelation, follow: vi.fn(), unfollow: vi.fn() }))
 mockNuxtImport('useAppToast', () => () => ({ add: h.toastAdd }))
-mockNuxtImport('onUserSession', () => () => {})
+mockNuxtImport('onUserSession', () => (fn: () => void) => {
+  if (h.user.value) {
+    fn()
+    return
+  }
+  const stop = watch(() => h.user.value?.id, (id) => {
+    if (id) {
+      stop()
+      fn()
+    }
+  })
+})
 
 vi.mock('../../app/utils/public-profile-client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../app/utils/public-profile-client')>()
@@ -826,5 +837,90 @@ describe('appDetailPage', () => {
 
     await wrapper.get('[data-testid="yunbox-inspect-ok"]').trigger('click')
     expect(wrapper.text()).toContain('允许推送')
+  })
+
+  it('invokes getAppBySlug once when authenticated owner mounts /u/:owner/apps/:slug with session ready', async () => {
+    const ownedApp: AppRecord = {
+      ...aiSfcApp,
+      _id: 'alice-sponsors',
+      ownerId: 'alice-id',
+      ownerUid: 'alice-id',
+      ownerLogin: 'alice',
+      slug: 'sponsors',
+      marketShortName: undefined,
+      name: 'Alice Sponsors',
+      isPublic: false,
+      isOfficial: false,
+      audience: 'owner',
+    }
+    h.route.path = '/u/alice/apps/sponsors'
+    h.route.params = { owner: 'alice', slug: 'sponsors' }
+    h.user.value = { id: 'alice-id', login: 'alice' }
+    h.getAppBySlug.mockResolvedValue(ownedApp)
+
+    const wrapper = await mountDetailPage()
+    await flushPromises()
+
+    expect(h.getAppBySlug).toHaveBeenCalledTimes(1)
+    expect(h.getAppBySlug).toHaveBeenCalledWith('sponsors', 'alice', { bypassCache: false })
+    expect(wrapper.get('h1').text()).toBe('Alice Sponsors')
+  })
+
+  it('loads personal app once for anonymous or non-owner visitor without reloading when non-owner session becomes ready', async () => {
+    const publicPersonalApp: AppRecord = {
+      ...aiSfcApp,
+      _id: 'alice-sponsors',
+      ownerId: 'alice-id',
+      ownerUid: 'alice-id',
+      ownerLogin: 'alice',
+      slug: 'sponsors',
+      marketShortName: undefined,
+      name: 'Alice Sponsors',
+      isPublic: true,
+      isOfficial: false,
+      audience: 'public',
+    }
+    h.route.path = '/u/alice/apps/sponsors'
+    h.route.params = { owner: 'alice', slug: 'sponsors' }
+    h.user.value = null
+    h.getAppBySlug.mockResolvedValue(publicPersonalApp)
+
+    const wrapper = await mountDetailPage()
+    await flushPromises()
+
+    expect(h.getAppBySlug).toHaveBeenCalledTimes(1)
+    expect(h.getAppBySlug).toHaveBeenCalledWith('sponsors', 'alice', { bypassCache: false })
+
+    // Different signed-in user session becoming ready must not trigger a redundant reload.
+    h.user.value = { id: 'bob-id', login: 'bob' }
+    await flushPromises()
+    expect(h.getAppBySlug).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('h1').text()).toBe('Alice Sponsors')
+
+    // Mounting directly as a different logged-in user also loads exactly once.
+    h.getAppBySlug.mockClear()
+    const bobWrapper = await mountDetailPage()
+    await flushPromises()
+    expect(h.getAppBySlug).toHaveBeenCalledTimes(1)
+    expect(bobWrapper.get('h1').text()).toBe('Alice Sponsors')
+  })
+
+  it('preserves ?new=1 retry schedule and bypassCache on personal app routes without duplicate initial loads', async () => {
+    vi.useFakeTimers()
+    h.route.path = '/u/alice/apps/brand-new'
+    h.route.params = { owner: 'alice', slug: 'brand-new' }
+    h.route.query = { new: '1' }
+    h.user.value = { id: 'alice-id', login: 'alice' }
+    h.getAppBySlug.mockResolvedValue(null)
+
+    const wrapper = await mountDetailPage()
+    await vi.runAllTimersAsync()
+    await flushPromises()
+
+    expect(h.getAppBySlug).toHaveBeenCalledTimes(6)
+    expect(h.getAppBySlug.mock.calls.every(call =>
+      call[0] === 'brand-new' && call[1] === 'alice' && call[2]?.bypassCache === true,
+    )).toBe(true)
+    expect(wrapper.text()).toContain('找不到这个应用')
   })
 })

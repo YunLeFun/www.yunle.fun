@@ -7,6 +7,7 @@ import type { UserProfile } from '~/types/social'
 import { isTestAccountFeatureRestriction } from '~/utils/account-feature-restriction'
 import { normalizeAvatarSource } from '~/utils/avatar'
 import { profileNickname } from '~/utils/displayName'
+import { clearOwnedAppsClientCache } from '~/utils/owned-apps-client'
 import { seedPublicProfileCache } from '~/utils/public-profile-client'
 import {
   generateTemporaryUsername,
@@ -71,6 +72,7 @@ export function useTcbAuthCore() {
     error.value = null
     clearAccountAccess()
     clearWalletCache()
+    clearOwnedAppsClientCache()
   }
 
   const fetchUser = async () => {
@@ -125,6 +127,9 @@ export function useTcbAuthCore() {
 
       const oidcEmail = isPlaceholderAuthEmail(info.email) ? null : (info.email || null)
       const oidcPhone = info.phone_number || null
+
+      if (user.value?.id && user.value.id !== info.sub)
+        clearOwnedAppsClientCache()
 
       const previousLogin = user.value?.id === info.sub ? (user.value.login?.trim() || null) : null
       const preservedFinalizedLogin = previousLogin && !isTemporaryUsername(previousLogin) ? previousLogin : null

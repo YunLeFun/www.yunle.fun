@@ -1,5 +1,11 @@
 import type { AppRecord, MyWorkshopOverview, WorkshopAccess, WorkshopPublicInfo, WorkshopSurface } from '~/types/app'
-import { matchesAppOwner } from '~/utils/appRoutes'
+import { matchesAppOwner, matchesOwnerSession } from '~/utils/appRoutes'
+import {
+  clearOwnedAppsClientCache,
+  getCachedOwnedApp,
+  getOwnedAppsCacheGeneration,
+  seedOwnedAppsCache,
+} from '~/utils/owned-apps-client'
 import {
   clearPublicAppsClientCache,
   getCachedPublicApp,
@@ -77,8 +83,10 @@ export function useApps() {
    * 获取当前用户的所有应用
    */
   async function getMyApps(): Promise<AppRecord[]> {
-    if (!user.value)
+    const currentUser = user.value
+    if (!currentUser)
       return []
+    const generation = getOwnedAppsCacheGeneration()
     const headers = await authorizationHeaders()
     const response = useDirect
       ? await requestFetch<{ items: AppRecord[] }>(`${apiOrigin}/v1/apps/mine`, {
@@ -87,6 +95,8 @@ export function useApps() {
           retry: 0,
         })
       : await requestFetch<{ items: AppRecord[] }>('/api/apps-platform/mine', { headers })
+    if (import.meta.client && user.value?.id === currentUser.id && generation === getOwnedAppsCacheGeneration())
+      seedOwnedAppsCache(currentUser.id, response.items)
     return response.items
   }
 
@@ -126,10 +136,9 @@ export function useApps() {
   async function getAppBySlug(slug: string, ownerLogin?: string, options: { bypassCache?: boolean } = {}): Promise<AppRecord | null> {
     // 所有者可读取自己的私有应用；其他访客只能读该空间的公开投影。
     if (ownerLogin) {
-      if (user.value && [user.value.login, user.value.id].some(login => login?.toLowerCase() === ownerLogin.toLowerCase())) {
-        const mine = await getMyAppBySlug(slug)
-        if (mine && matchesAppOwner(mine, ownerLogin))
-          return mine
+      if (matchesOwnerSession(user.value, ownerLogin)) {
+        const mine = await getMyAppBySlug(slug, options)
+        return mine && matchesAppOwner(mine, ownerLogin) ? mine : null
       }
       const apps = await getUserApps(ownerLogin, options)
       return apps.find(app => app.isPublic && app.slug === slug && matchesAppOwner(app, ownerLogin)) || null
@@ -175,10 +184,43 @@ export function useApps() {
   /**
    * 获取当前用户自己的应用（按 slug，含私有），用于 owner 场景。
    */
-  async function getMyAppBySlug(slug: string): Promise<AppRecord | null> {
-    if (!user.value)
+  async function getMyAppBySlug(slug: string, options: { bypassCache?: boolean } = {}): Promise<AppRecord | null> {
+    const currentUser = user.value
+    if (!currentUser)
       return null
-    return (await getMyApps()).find(app => app.slug === slug) || null
+    const normalizedSlug = slug.trim()
+    if (!normalizedSlug)
+      return null
+
+    const fetchMyApp = async (): Promise<AppRecord | null> => {
+      const headers = await authorizationHeaders()
+      try {
+        const response = useDirect
+          ? await requestFetch<{ app: AppRecord }>(
+              `${apiOrigin}/v1/apps/mine/${encodeURIComponent(normalizedSlug)}`,
+              {
+                headers,
+                timeout: 10_000,
+                retry: 0,
+              },
+            )
+          : await requestFetch<{ app: AppRecord }>(
+              `/api/apps-platform/mine/${encodeURIComponent(normalizedSlug)}`,
+              { headers },
+            )
+        return response.app ?? null
+      }
+      catch (error) {
+        if (errorStatus(error) === 404)
+          return null
+        throw error
+      }
+    }
+
+    if (import.meta.client)
+      return getCachedOwnedApp(currentUser.id, normalizedSlug, fetchMyApp, options)
+
+    return fetchMyApp()
   }
 
   /**
@@ -251,6 +293,7 @@ export function useApps() {
     if (!useDirect) {
       await requestFetch(`/api/apps-platform/${encodeURIComponent(id)}`, { method: 'DELETE', headers })
       clearPublicAppsClientCache()
+      clearOwnedAppsClientCache()
       return
     }
 
@@ -266,6 +309,7 @@ export function useApps() {
       retry: 0,
     })
     clearPublicAppsClientCache()
+    clearOwnedAppsClientCache()
   }
 
   return {

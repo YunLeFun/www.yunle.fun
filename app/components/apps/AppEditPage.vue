@@ -4,6 +4,7 @@ import type { AppRecord } from '~/types/app'
 import MarketDialog from '~/components/MarketDialog.vue'
 import { resolveAppIconSrc } from '~/config/app-icons'
 import { getMyAppEditPath, matchesAppOwner, MY_APPS_PATH } from '~/utils/appRoutes'
+import { clearOwnedAppsClientCache } from '~/utils/owned-apps-client'
 import { clearPublicAppsClientCache } from '~/utils/public-apps-client'
 import AppCategoryField from './AppCategoryField.vue'
 import AppEditorPreview from './AppEditorPreview.vue'
@@ -189,6 +190,7 @@ function save() {
     const path = item ? `apps/${encodeURIComponent(item._id)}/submissions` : 'apps/submissions'
     const { app } = await request<{ app: Owned }>(path, { body, version: item?.writeVersion })
     clearPublicAppsClientCache()
+    clearOwnedAppsClientCache()
     if (!item) {
       await navigateTo(getMyAppEditPath(app.slug), { replace: true })
     }
@@ -206,6 +208,8 @@ async function publish() {
     if (!app?.writeVersion)
       throw new Error('请刷新应用版本后再投稿。')
     await request(`apps/${encodeURIComponent(app._id)}/public-market`, { body: { shortName: shortName.value }, version: app.writeVersion })
+    clearPublicAppsClientCache()
+    clearOwnedAppsClientCache()
     await navigateTo(MY_APPS_PATH)
   })
 }
