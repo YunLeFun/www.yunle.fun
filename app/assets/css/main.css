@@ -1487,3 +1487,46 @@ header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed)
   outline-offset: -2px;
   box-shadow: none;
 }
+
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed)
+  .ylf-header__actions
+  .app-motion-toggle[aria-pressed='true'] {
+  border-color: rgb(255 255 255 / 28%);
+  background: rgb(255 255 255 / 16%);
+  color: #fff;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+header.ylf-header[data-surface='sky']:has(+ main.site-main--home-bleed)
+  .ylf-header__actions
+  .app-motion-toggle[aria-pressed='true']:hover {
+  background: rgb(255 255 255 / 26%);
+  color: #fff;
+}
+
+/* ------------------------------------------------------------------ *
+ * 全局动效暂停（WCAG 2.2 SC 2.2.2）：冻结持续性环境与展示动画，
+ * 同时保持焦点指示器、下拉菜单和轮播手动翻页等交互反馈响应灵敏。
+ * ------------------------------------------------------------------ */
+html[data-motion='paused'] .home-hero-sky__stars span,
+html[data-motion='paused'] .home-hero-sky__rays,
+html[data-motion='paused'] .home-hero-sky__halo,
+html[data-motion='paused'] .home-hero-sky__sun::before,
+html[data-motion='paused'] .home-hero-sky__sun::after,
+html[data-motion='paused'] .home-hero-sky__cloud,
+html[data-motion='paused'] .home-hero-balloons__link,
+html[data-motion='paused'] .home-flight *,
+html[data-motion='paused'] .home-cta__cloud,
+html[data-motion='paused'] .cloud-journey *,
+html[data-motion='paused'] .cloud-journey *::before,
+html[data-motion='paused'] .cloud-journey *::after,
+html[data-motion='paused'] .cloud-flight__plane,
+html[data-motion='paused'] .ylf-cloud__eye,
+html[data-motion='paused'] .ylf-sky-hero__stars span,
+html[data-motion='paused'] .ylf-sky-hero__cloud,
+html[data-motion='paused'] .ylf-float,
+html[data-motion='paused'] .ylf-ray,
+html[data-motion='paused'] .ylf-bob {
+  animation-play-state: paused !important;
+}

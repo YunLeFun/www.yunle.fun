@@ -24,7 +24,9 @@ const focused = shallowRef(false)
 const paused = shallowRef(false)
 const inView = shallowRef(false)
 const visibility = useDocumentVisibility()
-const running = computed(() => pageCount.value > 1 && !props.reducedMotion && !paused.value
+const { isPaused: globalMotionPaused } = useMotionPreference()
+const effectiveReducedMotion = computed(() => props.reducedMotion || globalMotionPaused.value)
+const running = computed(() => pageCount.value > 1 && !effectiveReducedMotion.value && !paused.value
   && !hovered.value && !focused.value && inView.value && visibility.value === 'visible')
 
 useIntersectionObserver(host, ([entry]) => {
@@ -62,7 +64,7 @@ function togglePlayback() {
     v-if="apps.length"
     ref="host"
     class="cloud-flight"
-    :class="{ 'is-paused': !running, 'is-static': reducedMotion }"
+    :class="{ 'is-paused': !running, 'is-static': effectiveReducedMotion }"
     aria-label="云端直飞，发现统一账号应用"
     aria-roledescription="轮播"
     @mouseenter="hovered = true"
@@ -125,8 +127,9 @@ function togglePlayback() {
           <Icon name="i-lucide-chevron-right" aria-hidden="true" />
         </button>
         <button
-          v-if="!reducedMotion && pageCount > 1"
+          v-if="!effectiveReducedMotion && pageCount > 1"
           type="button"
+          :aria-pressed="paused"
           :aria-label="paused ? '播放应用轮播' : '暂停应用轮播'"
           @click="togglePlayback"
         >

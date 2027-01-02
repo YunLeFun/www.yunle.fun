@@ -11,7 +11,9 @@ export function useSkyParallax(
   target: Ref<HTMLElement | null>,
   styleTarget: Ref<HTMLElement | null> = target,
 ) {
-  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const osReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const { isPaused: globalMotionPaused } = useMotionPreference()
+  const reducedMotion = computed(() => osReducedMotion.value || globalMotionPaused.value)
   let frame = 0
   let pointer = { x: 0, y: 0 }
   let cachedBox: DOMRect | null = null

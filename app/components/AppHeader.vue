@@ -172,6 +172,7 @@ const items = computed(() => [
       </nav>
 
       <div class="ylf-header__actions ml-auto flex items-center gap-1.5">
+        <LazyAppMotionToggle hydrate-on-visible />
         <LazyAppColorModeButton hydrate-on-visible />
         <!--
         首页保持可预渲染；认证区域在服务端与客户端均预留相同最小尺寸，

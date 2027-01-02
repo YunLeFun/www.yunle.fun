@@ -74,5 +74,6 @@ describe('app header', () => {
 
     expect(wrapper.get('header').attributes('data-surface')).toBe('sky')
     expect(wrapper.get('[data-testid="header-auth-slot"]').classes()).toContain('shrink-0')
+    expect(wrapper.find('[data-testid="motion-toggle"]').exists()).toBe(true)
   })
 })
