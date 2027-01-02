@@ -1,4 +1,6 @@
 // @vitest-environment nuxt
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -106,5 +108,56 @@ describe('cloud journey pure css/svg sky', () => {
     expect(nextSky.attributes('data-journey')).toBe('/apps')
     expect(wrapper.get('#main-content').classes()).toContain('site-main--sky')
     expect(wrapper.get('#main-content').classes()).not.toContain('site-main--home-bleed')
+  })
+
+  it('hydrates CloudJourneySky on visibility and toggles .is-paused when scrolled offscreen', async () => {
+    const layoutSource = await readFile(resolve(process.cwd(), 'app/layouts/default.vue'), 'utf8')
+    expect(layoutSource).toContain('<LazyCloudsCloudJourneySky')
+    expect(layoutSource).toContain('hydrate-on-visible')
+    expect(layoutSource).not.toMatch(/<LazyCloudsCloudJourneySky[^>]*hydrate-on-interaction/)
+
+    let observerCallback: IntersectionObserverCallback | undefined
+    class MockIntersectionObserver {
+      constructor(cb: IntersectionObserverCallback) {
+        observerCallback = cb
+      }
+
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('IntersectionObserver', MockIntersectionObserver)
+
+    try {
+      setRoute('/')
+      const wrapper = await mountSuspended(DefaultLayout, {
+        route: '/',
+        global: {
+          stubs: { AppHeader: true, SiteAnnouncement: true, AppFooter: true },
+        },
+      })
+      wrappers.push(wrapper)
+      await flushPromises()
+
+      const sky = wrapper.get('.cloud-journey')
+      expect(sky.classes()).not.toContain('is-paused')
+
+      observerCallback?.(
+        [{ isIntersecting: false } as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      )
+      await nextTick()
+      expect(sky.classes()).toContain('is-paused')
+
+      observerCallback?.(
+        [{ isIntersecting: true } as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      )
+      await nextTick()
+      expect(sky.classes()).not.toContain('is-paused')
+    }
+    finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

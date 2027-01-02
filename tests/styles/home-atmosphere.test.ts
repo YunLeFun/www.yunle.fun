@@ -39,6 +39,11 @@ describe('home atmosphere styles and cloud palette', () => {
     expect(mainCss).toContain('rgb(12 28 58 / 68%)')
     expect(mainCss).toContain('.ylf-user-menu-trigger__chevron')
     expect(mainCss).toMatch(/\[data-slot='button'\]\[aria-label\]:is\([\s\S]*:hover[\s\S]*:focus-visible[\s\S]*\[aria-expanded='true'\][\s\S]*\.ylf-user-menu-trigger--open[\s\S]*\)\s*\{\s*background:\s*rgb\(12 28 58 \/ 36%\);\s*color:\s*#fff;/)
+    expect(mainCss).toMatch(
+      /\.ylf-home-hero\.is-paused\s+\.ylf-home-hero__scene\s+\*,\s*\.ylf-home-hero\.is-paused\s+\.ylf-home-hero__scene\s+\*::before,\s*\.ylf-home-hero\.is-paused\s+\.ylf-home-hero__scene\s+\*::after\s*\{\s*animation-play-state:\s*paused\s*!important;\s*\}/,
+    )
+    expect(indexSource).toContain('<LazyHomeHeroSky :hydrate-on-interaction=')
+    expect(indexSource).toContain('<LazyHomeHeroBalloons :hydrate-on-interaction=')
 
     for (const [filename, source] of [
       ['default.vue', layoutSource],

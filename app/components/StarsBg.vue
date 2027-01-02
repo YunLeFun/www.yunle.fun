@@ -53,10 +53,17 @@ const starLayers = computed(() => [
   { stars: stars.value.normal, ...speedMap.normal },
   { stars: stars.value.slow, ...speedMap.slow },
 ])
+
+const root = shallowRef<HTMLElement | null>(null)
+const isVisible = useElementVisibility(root)
 </script>
 
 <template>
-  <div class="pointer-events-none inset-x-5 inset-y-0 absolute z-[-1] overflow-hidden lg:inset-x-9 sm:inset-x-7">
+  <div
+    ref="root"
+    class="stars-bg pointer-events-none inset-x-5 inset-y-0 absolute z-[-1] overflow-hidden lg:inset-x-9 sm:inset-x-7"
+    :class="{ 'is-paused': !isVisible }"
+  >
     <svg
       class="pointer-events-none inset-0 absolute"
       viewBox="0 0 1017 181"
@@ -174,6 +181,17 @@ const starLayers = computed(() => [
   animation: risingStarsAnimation linear infinite;
   animation-duration: var(--star-duration);
   will-change: transform;
+}
+
+.stars-bg.is-paused .star-layer {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star-layer {
+    animation: none;
+    will-change: auto;
+  }
 }
 
 @keyframes risingStarsAnimation {

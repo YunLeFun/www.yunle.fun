@@ -20,7 +20,7 @@ export function useSkyParallax(
   let boxDirty = true
   let pointerDirty = false
   let scrollDirty = true
-  let isVisible = true
+  const isVisible = shallowRef(true)
   let lastPx = ''
   let lastPy = ''
   let lastScroll = ''
@@ -81,8 +81,8 @@ export function useSkyParallax(
   useIntersectionObserver(
     target,
     ([entry]) => {
-      isVisible = entry?.isIntersecting ?? true
-      if (isVisible && target.value) {
+      isVisible.value = entry?.isIntersecting ?? true
+      if (isVisible.value && target.value) {
         if (entry?.boundingClientRect && entry.boundingClientRect.height > 0) {
           cachedBox = entry.boundingClientRect
           boxDirty = false
@@ -140,7 +140,7 @@ export function useSkyParallax(
   useEventListener('scroll', () => {
     boxDirty = true
     scrollDirty = true
-    if (isVisible && target.value)
+    if (isVisible.value && target.value)
       schedule()
   }, { passive: true })
 
@@ -155,4 +155,8 @@ export function useSkyParallax(
     cancelAnimationFrame(frame)
     cachedBox = null
   })
+
+  return {
+    isVisible: readonly(isVisible),
+  }
 }

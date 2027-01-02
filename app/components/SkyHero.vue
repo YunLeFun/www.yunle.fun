@@ -56,7 +56,7 @@ const LAYOUTS: Record<'full' | 'mini' | 'none', HeroCloud[]> = {
 const cloudList = computed(() => LAYOUTS[props.clouds])
 
 const root = shallowRef<HTMLElement | null>(null)
-useSkyParallax(root)
+const { isVisible } = useSkyParallax(root)
 
 const reducedMotion = usePreferredReducedMotion()
 const { collect } = useCloudCollection()
@@ -167,6 +167,7 @@ function poke(cloud: HeroCloud, event: MouseEvent) {
   <section
     ref="root"
     class="ylf-sky-hero relative isolate overflow-hidden rounded-[var(--ylf-radius-xl)]"
+    :class="{ 'is-paused': !isVisible }"
     :data-clouds="clouds"
     :data-cloud-effect="cloudEffect || undefined"
     data-vt="page-header"
@@ -250,6 +251,14 @@ function poke(cloud: HeroCloud, event: MouseEvent) {
 .ylf-sky-hero {
   box-shadow: var(--ylf-paper-panel-shadow);
   container-type: inline-size;
+}
+
+.ylf-sky-hero.is-paused .ylf-sky-hero__drift,
+.ylf-sky-hero.is-paused .ylf-sky-hero__stars,
+.ylf-sky-hero.is-paused :deep(.ylf-skyscene *),
+.ylf-sky-hero.is-paused :deep(.achievement-sky *),
+.ylf-sky-hero.is-paused :deep(.ylf-sky-hero__cloud *) {
+  animation-play-state: paused !important;
 }
 
 .ylf-sky-hero__scrim {
